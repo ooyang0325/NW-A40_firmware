@@ -27,9 +27,25 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Cache ARMv7 cross-compiler .deb packages
+        id: apt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-armhf-debs
+          key: apt-armhf-debs-${{ runner.os }}-${{ runner.arch }}-v1
       - name: Install cross-compiler and ELF verifier dependencies
         run: |
-          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::ForceIPv4=true"
+          DEB_DIR="$HOME/.cache/apt-armhf-debs"
+          mkdir -p "$DEB_DIR/partial"
+          if [ "${{ steps.apt-cache.outputs.cache-hit }}" = "true" ] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
+            if sudo dpkg -i "$DEB_DIR"/*.deb; then
+              echo "Installed ARMv7 toolchain from .deb cache"
+              exit 0
+            fi
+            echo "Cached .deb install failed; falling back to apt-get"
+            sudo rm -f "$DEB_DIR"/*.deb
+          fi
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::ForceIPv4=true -o Dir::Cache::Archives=$DEB_DIR -o APT::Keep-Downloaded-Packages=true"
           if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
             sudo apt-get update $APT_OPTS -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           else
@@ -37,6 +53,8 @@ jobs:
           fi
           sudo apt-get install -y --no-install-recommends $APT_OPTS \
             gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools
+          sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
+          sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
       - name: Run strict C99 host tests and build ARMv7-hf NEON binaries
         working-directory: tools/custom_dsp
         run: |
