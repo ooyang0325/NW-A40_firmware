@@ -382,7 +382,19 @@ static int a2dp_bt_repeated_status_no_glitch(void) {
     static uint8_t pkt0[8192], pkt1[8192], out_with_status[8192];
     size_t i;
     int16_t prev_l, first_l;
+#ifdef __linux__
+    void *lib, *symbol;
+    void (*bind)(struct mock_bt_state *);
+
+    lib=dlopen("libBtMw.so",RTLD_NOW|RTLD_LOCAL);
+    CHECK(lib);
+    symbol=dlsym(lib,"mock_bt_bind");
+    CHECK(symbol);
+    memcpy(&bind,&symbol,sizeof(bind));
+    bind(&sink);
+#else
     mock_bt_bind(&sink);
+#endif
     for (i=0;i<4096;++i) {
         int16_t s=(int16_t)(12000.0*sin(2.0*DSP_PI*1000.0*(double)i/96000.0));
         if (i<2048) {
@@ -412,6 +424,9 @@ static int a2dp_bt_repeated_status_no_glitch(void) {
     CHECK(BtMwAvSrcRequestSendData(8192,pkt0)==0);
     CHECK(BtMwAvSrcRequestSendData(8192,pkt1)==0);
     CHECK(memcmp(sink.written,out_with_status,8192)==0);
+#ifdef __linux__
+    CHECK(dlclose(lib)==0);
+#endif
     return 0;
 }
 #endif
