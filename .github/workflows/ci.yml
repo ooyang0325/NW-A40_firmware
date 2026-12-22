@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install ARMv7 hard-float cross-compiler and Python ELF tools
         run: |
@@ -56,21 +56,22 @@ jobs:
           cat dist/custom_dsp_armv7hf/SHA256SUMS.txt
 
       - name: Upload ARMv7 NEON DSP build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nw-a40-custom-dsp-armv7hf
           path: dist/custom_dsp_armv7hf/
           retention-days: 30
+          if-no-files-found: error
 
   python-analysis-tools-ci:
     name: Firmware Analysis & Patcher Scripts Syntax / CLI Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -80,12 +81,15 @@ jobs:
       - name: Compile-check all tracked Python scripts
         run: |
           python3 - <<'PY'
-          import pathlib, py_compile, sys
-          root = pathlib.Path(".")
-          scripts = sorted(p for p in root.rglob("*.py") if ".git" not in p.parts)
+          import os
+          import py_compile
+          import subprocess
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "*.py"])
+          scripts = [os.fsdecode(path) for path in tracked.split(b"\0") if path]
           print(f"Checking {len(scripts)} Python files...")
-          for p in scripts:
-              py_compile.compile(str(p), doraise=True)
+          for script in scripts:
+              py_compile.compile(script, doraise=True)
           print("All Python scripts compiled cleanly.")
           PY
 
@@ -106,7 +110,7 @@ jobs:
       contents: write
     steps:
       - name: Download ARMv7 NEON DSP artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: nw-a40-custom-dsp-armv7hf
           path: release_assets
@@ -116,9 +120,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          (cd release_assets && sha256sum --check SHA256SUMS.txt)
           tar -czf "nw-a40-custom-dsp-${TAG}-armv7hf.tar.gz" -C release_assets .
           gh release create "${TAG}" \
             "nw-a40-custom-dsp-${TAG}-armv7hf.tar.gz" \
             "release_assets/SHA256SUMS.txt" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
             --title "NW-A40 Custom DSP & Tools ${TAG}" \
             --generate-notes
