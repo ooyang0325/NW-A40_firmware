@@ -1,0 +1,153 @@
+﻿# Architectural Study: `superwilso/Cinder` for NW-A40 (MrWalkman A50-Port) Firmware
+
+**Source Repository:** https://github.com/superwilso/Cinder  
+**Target Hardware:** Sony NW-A50 series (MT8590 ARMv7-hf, glibc 2.23, `libc++` 3.9.0 / `libcxxrt`), with pre-release NW-A30 (Walkman One) support and explicit notes for NW-A40/WM1A/ZX300.
+
+---
+
+## Executive Summary
+
+`superwilso/Cinder` is a ~6 MB native replacement music player (`cinder-home`) for the Sony NW-A55 that **completely replaces Sony's Qt5/QML `HgrmMediaPlayerApp`** while **preserving Sony's proprietary audio, Bluetooth, and USB-DAC daemons** (`hagodaemon` services). Rather than patching `init.hagoromo.rc` or killing `HgrmMediaPlayerApp` (which triggers an `appmgrservice` `android_reboot` watchdog), Cinder registers itself as a valid non-Qt `easel::CuiAppModule` Home app under the name `"HgrmMediaPlayerApp"` by repointing `/system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg`. Inside a single ARMv7-hf `glibc` 2.23 process, Cinder combines:
+1. A **C++14 (`clang++ -stdlib=libc++`) `easel` shell** (`cinder-home/src/main.cpp`) compiled against **libc++ 3.9.0 headers** and a **Xenial glibc 2.23 sysroot**,
+2. **C/C++ Sony IPC shims** (`cinder-audio/src/*_shim.cpp`) that talk to Sony's `pst::services::*` binder services via direct symbol linkage (for exported clients like `EffectCtrlDmp` and `PlayerService`) or recovered virtual-table indices + `dlopen` (for `BtTransmitterServiceClient`, `BtCommonServiceClient`, `UsbDeviceAudioPlayerServiceClient`, `FuncMgrService`), and
+3. A **pure-Rust software-rendered UI staticlib** (`player/cinder-ffi` using `embedded-graphics`, `fontdue`, `ab_glyph`) that renders directly to `/dev/graphics/fb0`.
+
+For our **NW-A40 (MrWalkman A50-port)** project, Cinder provides verified ABIs, vtable indices, enum wire values, and structural gotchas that directly accelerate Milestone 1 (BT Info / LDAC UI), Milestone 2 (`libCustomDsp.so` / DSP integration), and USB-to-BT Transmitter work.
+
+---
+
+## 1. UI Replacement Architecture
+
+### 1.1 Toolkit: No Qt5/QML, No SDL, No EGLFS — Raw `/dev/graphics/fb0` via Rust + `easel::CuiAppModule`
+- **UI Rendering:** Cinder does **not** use Qt5/QML, SDL, or EGLFS. Its UI is a Rust static library (`player/cinder-ffi` → `libcinder_ffi.a`) using `embedded-graphics` (`0.8`), `fontdue` (`0.9`), and `ab_glyph` (`0.2`) ([`player/cinder-ui/Cargo.toml:16-18`](https://github.com/superwilso/Cinder/blob/main/player/cinder-ui/Cargo.toml#L16-L18), [`player/cinder-ffi/Cargo.toml:7-11`](https://github.com/superwilso/Cinder/blob/main/player/cinder-ffi/Cargo.toml#L7-L11)), rendering directly to `/dev/graphics/fb0` via `cinder_render_init()` / `cinder_render_tick()` ([`player/cinder-ffi/include/cinder.h:9-10`](https://github.com/superwilso/Cinder/blob/main/player/cinder-ffi/include/cinder.h#L9-L10)).
+- **Easel Lifecycle Wrapper:** Instead of `easel::QtApplication` (which pulls in `libQt5*.so.5` and `libeaselqt.so`), `cinder-home` subclasses `easel::ApplicationBase` (from `libeaselcore.so`) and passes an `easel::CuiAppModule` (from `libeaselcui.so`, which depends only on `libeaselcore.so`, **no Qt**) to `app.run(argc, argv, "HgrmMediaPlayerApp", std::move(module))` ([`cinder-home/src/main.cpp:4810-4818`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/main.cpp#L4810-L4818), [`analysis/F_appmgr_home/RE_findings.md:107-119`](https://github.com/superwilso/Cinder/blob/main/analysis/F_appmgr_home/RE_findings.md#L107-L119)).
+- **Why `SIGKILL` / bare binaries boot-loop:** Reverse engineering of `libappmgrservice.so` (`LifeCycleController::InvokeAndSetForeground` @ `0x24974`) shows `appmgrservice` spawns the Home app from `.appcfg`, then calls `AppRegistry::WaitLifeCycleChanged(app_id, state=1, timeout)`. If the app dies or fails to reach `state=1` (Foreground) before timeout, `appmgrservice` logs `Failed to make %s foreground (%d). Abort..` and calls `android_reboot` ([`analysis/F_appmgr_home/RE_findings.md:25-35`](https://github.com/superwilso/Cinder/blob/main/analysis/F_appmgr_home/RE_findings.md#L25-L35)). Completing `easel::ApplicationBase::run()` with `CuiAppModule` satisfies this handshake cleanly while leaving the 9 MB `HgrmMediaPlayerApp` Qt binary unlaunched.
+
+### 1.2 Hooking `init` / Keeping Sony Daemons Running
+- **`.appcfg` Replacement (not `init.hagoromo.rc`):** `HgrmMediaPlayerApp` is **not** launched by `init*.rc` directly ([`analysis/4b_init_flow.txt:1-4`](https://github.com/superwilso/Cinder/blob/main/analysis/4b_init_flow.txt#L1-L4)); `init` starts `hagodaemon appmgrservice sub_sm`, and `appmgrservice` reads `/system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg`. Cinder's installer backs up the original `.appcfg` to `.appcfg.real` and atomically replaces `command:` with `/system/vendor/cinder/bin/cinderhome-launch.sh` (keeping `name: HgrmMediaPlayerApp`, `type: Home`, `hidden: false`) ([`cinder-home/deploy/install_cinderhome.sh:1640-1653`](https://github.com/superwilso/Cinder/blob/main/cinder-home/deploy/install_cinderhome.sh#L1640-L1653)).
+- **Bad-Boot Auto-Revert Safety:** `cinderhome-launch.sh` increments `/data/cinder/bootcount` on every boot; `cinder-home` resets it to `0` only after painting and surviving 8 seconds. After `MAXBAD=4` failed/hung boots (or if a USB cable is connected at boot, or `/contents/cinderhome_off` exists), the launcher execs the stock Qt app automatically ([`cinder-home/deploy/install_cinderhome.sh:17-33`](https://github.com/superwilso/Cinder/blob/main/cinder-home/deploy/install_cinderhome.sh#L17-L33)).
+- **Background Daemons (`SoundServiceFw`, `BtTransmitterService`, `UsbDeviceAudioPlayerService`, `MediaStoreService`):** All Sony daemons continue to be started normally by `init` via `/bin/logwrapper /system/vendor/sony/bin/hagodaemon <Service> ...`.
+- **Optional `LD_PRELOAD` Wrapper (`cinder-hagowrap`):** When the optional `preload` component is enabled, Cinder backs up `/system/vendor/sony/bin/hagodaemon` to `hagodaemon.real` and installs `cinder-hagowrap` in its place, plus a 6-line hook in `/system/bin/bootswitcher.sh` calling `/system/bin/cinder-guard.sh` before `bootmode` triggers `class hagoromo` ([`cinder-home/deploy/cinder-preload.sh:15-24`](https://github.com/superwilso/Cinder/blob/main/cinder-home/deploy/cinder-preload.sh#L15-L24), [`cinder-home/deploy/cinder-preload.sh:56-63`](https://github.com/superwilso/Cinder/blob/main/cinder-home/deploy/cinder-preload.sh#L56-L63)). `cinder-hagowrap` injects `LD_PRELOAD` per-service (e.g., `libcinder_mono.so` for `SoundServiceFw`, `BtCommonService.so` for `BtCommonService` AAC/SBC-XQ, and `<Service>.2.so` for secondary hooks) while passing `argv` unchanged ([`cinder-home/src/cinder-hagowrap.c:98-127`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/cinder-hagowrap.c#L98-L127)).
+
+---
+
+## 2. Sony IPC / Binder / Service Integration
+
+Cinder uses **Sony's `pst::services::*` C++ client libraries** (which speak Sony's binder/AF_UNIX transport internally via `libpstcore.so` `pst::core::Framework::GetServiceClient`), rather than reimplementing the raw `pst` binder wire protocol. It uses **two patterns** depending on whether the Sony `.so` exports typed symbols or only a factory:
+
+### 2.1 Direct Linkage (Exported C++ Symbols)
+Linked directly at build time in `cinder-home/build.sh:159-163` ([`cinder-home/build.sh:159-163`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L159-L163)) and wrapped in flat `extern "C"` shims in `cinder-audio/src/`:
+- `libeaselcore.so`, `libeaselcui.so`, `libpstcore.so`, `libappmgrservice.so`
+- `libPlayerServiceClient.so` + `libPlayerServiceClientUtil.so` (`PlayerService::GetInstance()`, `PlayController`, `NodeTrackSequence<UriInfo>`) ([`cinder-audio/src/playerservice_abi.hpp:118-150`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/playerservice_abi.hpp#L118-L150))
+- `libEffectCtrlDmp.so` (`pst::services::sound::EffectCtrlDmp`) ([`cinder-audio/src/effect_abi.hpp:97-191`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_abi.hpp#L97-L191))
+- `libPowerMgrServiceClient.so`, `libVolumeService.so`, `libMediaStoreServiceClient.so`
+
+### 2.2 Factory + Recovered Vtable Slot Calls (Stripped `-fno-rtti` Client Classes)
+`BtTransmitterServiceClient`, `BtCommonServiceClient`, `UsbDeviceAudioPlayerServiceClient`, and `UsbDeviceConnectionServiceClient` export **only** their `CreateInstance()` factory symbol; all methods are virtual slots on the returned client object ([`analysis/G_bt_nfc/RE_findings.md:19-28`](https://github.com/superwilso/Cinder/blob/main/analysis/G_bt_nfc/RE_findings.md#L19-L28)). Cinder calls them via `((fn_type)(*(void***)obj)[SLOT_IDX])(obj, ...)`:
+- **Linked in `cinder-home`:** `libBtCommonService.so`, `libBtTransmitterService.so`, `libUsbDeviceAudioPlayerService.so` ([`cinder-home/build.sh:160`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L160)).
+- **`dlopen`-ed lazily (boot-safety rule):** Optional or risky services (`libUsbMgrServiceFw.so`, `libUsbDeviceConnectionService.so`, `libFuncMgrService.so`, `libasound.so.2`) are loaded via `dlopen()`/`dlsym()` so a missing/incompatible `.so` never prevents the Home app from starting ([`cinder-home/src/usb_dac.h:31-38`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L31-L38), [`cinder-home/src/usb_dac.h:126-135`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L126-L135), [`cinder-home/src/usb_dac_ldac.h:40-46`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac_ldac.h#L40-L46)).
+
+### 2.3 Critical ABI & Runtime Traps Discovered by Cinder
+1. **`pst::core::Framework` Looper Requirement:** Every `pst::services::*` client call is async and receives its reply on `pst::core::Framework`'s event looper. Calling `BtTransmitterServiceClient` or `PlayerService` from a standalone binary without `Framework::StartForApplication` + a running pump thread returns **uninitialized stack garbage** ([`cinder-home/src/probe_ldac.h:10-16`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/probe_ldac.h#L10-L16), [`cinder-home/src/probe_ldac.h:49-65`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/probe_ldac.h#L49-L65)).
+2. **Exact Object Sizing for Hand-Written C++ Headers:** Declaring a Sony class with no data members makes `sizeof(T) == 4`, causing `new T()` to overflow the heap when Sony's `.so` constructor writes member fields. Cinder reserves explicit `alignas(8) unsigned char _device_storage[...]` buffers verified against Ghidra constructor disassembly:
+   - `easel::ApplicationBase`: real 8 B (reserved `0x40` B) ([`cinder-home/src/easel_abi.hpp:35-38`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/easel_abi.hpp#L35-L38))
+   - `easel::CuiAppModule`: real `~0x100` B (writes through `this[0xfa]`, reserved `0x140` B) ([`cinder-home/src/easel_abi.hpp:36-39`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/easel_abi.hpp#L36-L39))
+   - `EffectCtrlDmp`: real `0xA8` (168 B; ctor `memset`s `0xA0` bytes at `this+8`; reserved `0x100` B) ([`cinder-audio/src/effect_abi.hpp:88-95`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_abi.hpp#L88-L95))
+   - `SoundServiceSettingsDmp`: real 4 B (reserved 16 B) ([`cinder-audio/src/sound_settings_abi.hpp:51-53`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/sound_settings_abi.hpp#L51-L53))
+3. **`pst::base::string` & `pst::base::vector<T>`:** These are typedefs for **libc++ 3.9.0** `std::__1::basic_string` (12 B on 32-bit ARM) and `std::__1::vector` (12 B), **not** distinct classes ([`cinder-home/src/probe_bt_info.h:22-30`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/probe_bt_info.h#L22-L30)).
+4. **Crash/Hang Guard (`run_guarded`):** Every Sony IPC call runs inside `sigsetjmp` + `alarm(timeout)` on the calling thread; if a Sony service hangs or faults, `fault_handler` `siglongjmp`s out, marks `g_ipc_dead = true` so the UI stays responsive instead of freezing/rebooting ([`cinder-home/src/main.cpp:544-632`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/main.cpp#L544-L632)).
+
+---
+
+## 3. DSP, LDAC, Bluetooth Info & USB-DAC
+
+### 3.1 Controlling Sony's DSP (EQ, DSEE, Vinyl, DC Phase, Direct Source) — Especially Over Bluetooth
+- **API Surface:** Cinder drives `EffectCtrlDmp` (`libEffectCtrlDmp.so`) via `cinder-audio/src/effect_shim.cpp`:
+  - `SetEq10Band`, `SetEq10BandValue(Eq10Band, gain)` (gain in **half-dB steps**, clamped to `[-20, +20]` — values outside `±20` **zero the band** inside the service rather than clamping!) ([`cinder-audio/src/effect_shim.cpp:31-37`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_shim.cpp#L31-L37), [`cinder-home/src/sound_chain.h:47-51`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/sound_chain.h#L47-L51)).
+  - `SetSelectUsingEq(EqType)` — **mutually exclusive** tone-system selector: `0 = None`, `1 = Eq6Band`, `2 = Eq10Band`, `3 = ToneControl` (settled via `logcat` `UpdateProcCond ... isproc is N`) ([`cinder-audio/src/effect_abi.hpp:64-73`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_abi.hpp#L64-L73)).
+  - `SetDseeHx`, `SetDseeHxCustom`, `SetDseeAi`, `SetVpt`, `SetVptMode`, `SetDcPhaseLinearizer`, `SetDcPhaseFilterType`, `SetVinylizer`, `SetVinylizerType`, `SetDynamicNormalizer`, `SetClearPhaseHeadphone`, `SetClearAudioPlus`, `SetSourceDirect`, `DisableSoundEffects`/`ReenableSoundEffects` ([`cinder-audio/src/effect_shim.cpp:42-119`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_shim.cpp#L42-L119)).
+  - **Float ABI trap:** `GetEq10BandValuedB`, `GetEq6BandValuedB`, `GetToneValuedB` return `float` (in `s0` on `armhf`), not `int` ([`cinder-audio/src/effect_abi.hpp:132-136`](https://github.com/superwilso/Cinder/blob/main/cinder-audio/src/effect_abi.hpp#L132-L136)).
+  - **IPC Write Cache:** Dragging EQ sliders without caching caused 25 IPC round-trips/frame and audio stutter; `sound_chain.h` caches `g_eq_last[10]` and `g_fx_last[40]` so only dirty bands/toggles are sent ([`cinder-home/src/sound_chain.h:10-33`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/sound_chain.h#L10-L33)).
+- **Bluetooth DSP Routing:**
+  - `EffectCtrlDmp::SetBtAudioSoundEffect(true)` is called at the end of every chain apply ([`docs/RESEARCH_bt_dsp_2026-09-30.md:40-44`](https://github.com/superwilso/Cinder/blob/main/docs/RESEARCH_bt_dsp_2026-09-30.md#L40-L44)).
+  - `libSoundServiceFw.so` runs `mobile::FilterChain` *upstream* of `BtTransmitterService`'s socket. Static disassembly of `IsAdaptedDevice(const OutputDevice&)` shows `Eq10band`, `Eq6band`, `EqTone`, and `Alc` explicitly have `...VolTableA2dp` tables; `Vinylizer`, `Heq` (DSEE HX), `DseeAi`, and `Alc` do not override `IsAdaptedDevice` (allowed on all outputs by base `Filter`); `Vpt`, `DcPhaseLinearizer`, `DynamicNormalizer`, and `ClearPhase` check per-device `std::map`s ([`docs/RESEARCH_bt_dsp_2026-09-30.md:52-77`](https://github.com/superwilso/Cinder/blob/main/docs/RESEARCH_bt_dsp_2026-09-30.md#L52-L77)).
+  - **Stock A50 vs Walkman One `FilterChain` difference:** Stock A50 1.02 `libSoundServiceFw.so` omits `eq10band` and `eqtone` from its 12-filter `FilterChain::Create` list (whereas Walkman One 3.02 has `eq10band` and `eqtone`, but omits `eq6band` Clear Bass). Cinder's `libcinder_mono.so` hooks `FilterChain::Create` to insert `eq10band` and `eqtone` on stock A50 ([`cinder-home/src/filter_chain.h:1-25`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/filter_chain.h#L1-L25)), and `cinder-chain.sh` can swap 1 byte in Walkman One's `libSoundServiceFw.so` (offset `0x6f918`: `0xbe -> 0x8e`) to restore `eq6band` in place of `dcphaselinear` ([`cinder-home/deploy/cinder-chain.sh:1-23`](https://github.com/superwilso/Cinder/blob/main/cinder-home/deploy/cinder-chain.sh#L1-L23)).
+- **Wired DAC Hardware EQ & Balance:** On wired output, Cinder can also program the CXD3778GF codec's 5-band hardware biquad EQ directly via `/proc/icx_audio_cxd3778gf_data/tct` (9 blocks × 320 B + 8 B checksum, 40-bit Q3.37 big-endian at 4× family rate: 176.4 / 192 kHz) ([`cinder-home/src/codec_eq.h:1-61`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/codec_eq.h#L1-L61)) and L/R balance via ALSA mixer `l balance volume` / `r balance volume` (`0..88` half-dB attenuation) ([`cinder-home/src/sound_chain.h:106-125`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/sound_chain.h#L106-L125)).
+
+### 3.2 LDAC Quality Settings & Live Bluetooth Connection/Codec Info
+- **Codec Preference & LDAC Quality Wire Values:**
+  `BtTransmitterServiceClient` vtable slots ([`cinder-home/src/bt_link.h:64-137`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L64-L137)):
+  - Slot `20`: `SetLdac(const bool&)`
+  - Slot `21`: `SetAptxClassic(const bool&)`
+  - Slot `22`: `SetAptxHD(const bool&)`
+  - Slot `18`: `SetLdacSoundQuality(const BtLdacSoundQuality&)`
+  - **CRITICAL LDAC Quality Wire Mapping (`0xFF, 0, 1, 2`):** Disassembly of `bt::BtAvSrcComponentIf::SetLdacQuality` (`libBtCompIf.so` @ `0xdc90`) proves the wire values are **NOT** `0, 1, 2, 3`! Passing `0` for Auto forces fixed 990 kbps, and passing `3` is out-of-range and silently clamped to `0` (990 kbps). The real wire values are:
+    - `0xFF` = **Auto (ABR)**
+    - `0` = **990 kbps (HQ)**
+    - `1` = **660 kbps (SQ)**
+    - `2` = **330 kbps (MQ)**
+    ([`cinder-home/src/bt_link.h:92-122`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L92-L122))
+  - Must be called **before** `RequestConnection` / `RequestLastDeviceConnection` (A2DP negotiates codec at setup) ([`cinder-home/src/bt_radio.h:122-125`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_radio.h#L122-L125)).
+- **Live Bluetooth Connection & Negotiated Codec Info:**
+  - **Radio & Paired Devices (`BtCommonServiceClient`):**
+    - Slot `3`: `GetBtStatus()` → `2` = on/idle, `3` = connected, `7` = off, `0` = unknown, `-1` = no client ([`cinder-home/src/bt_switch.h:22-25`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_switch.h#L22-L25), [`cinder-home/src/bt_radio.h:47-55`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_radio.h#L47-L55)).
+    - Slot `20`: `GetPairedDeviceInfo(std::vector<BtPairedDeviceInformation>&)` — 48-byte element stride on 32-bit `libc++` 3.9.0 ([`cinder-home/src/bt_link.h:269-280`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L269-L280)).
+  - **Connected Peer (`BtTransmitterServiceClient`):**
+    - Slot `3`: `GetAvSrcConnectionStatus()` → `0` down, `1` disconnected, `2` idle, `3` connecting, `4` connected/setting up, `5` linked ([`cinder-home/src/bt_link.h:490-500`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L490-L500)).
+    - Slot `4`: `GetAvrcpConnectionStatus()` → `2` = healthy ([`cinder-home/src/bt_link.h:572`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L572)).
+    - Slot `5`: `GetConnectInformation(std::vector<uint8_t>& addr, std::string& name)` — **two** out-params by reference; return `int` is transaction status (`0 = OK`), **not** bool, so check `!addr.empty()` ([`cinder-home/src/bt_link.h:220-235`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L220-L235)).
+  - **Live Negotiated Codec (`BtTransmitterServiceClient` slot `26`):**
+    - `void GetSoundStatus(BtSoundCodec& codec, BtSoundFrequency& freq, BtSoundChannel& chan, bool& ok)` — four scalar out-params (`uint32_t` + `bool`), safe to poll (throttled to 2 s / 60 s steady-state, bypassed on link-up or codec-apply) ([`cinder-home/src/bt_link.h:505-566`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L505-L566)).
+  - **Reconnect Jam Trap:** `BtTransmitterServiceClient` slot `27` `SetConnectRetryMode(true, ...)` causes `RequestConnection` / `RequestLastDeviceConnection` to silently return `rc=0` (rejected) while active; Cinder explicitly disarms it with `SetConnectRetryMode(false, 5, 20)` on startup/connect ([`cinder-home/src/bt_link.h:315-360`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L315-L360), [`cinder-home/src/bt_link.h:434-465`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/bt_link.h#L434-L465)).
+
+### 3.3 USB-DAC Mode & USB-to-BT (LDAC) Bridge
+- **Three-Layer USB-DAC Activation (Jack Output):**
+  1. `FuncMgrService::EnterFuncMode(FM_USBDAC /* 1 */)` (`libFuncMgrService.so`) — updates `ConnMgrService` device 7 (`UacHost`) and `PathMgrService` audio routing; `UsbAudioConnectionMonitor::Open` refuses to open the netlink stream monitor (`AF_NETLINK` proto 24) unless `FuncMode == 1` ([`cinder-home/src/usb_dac.h:161-214`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L161-L214)).
+  2. `UsbDeviceConnectionServiceClient::SetDeviceType(USBDT_UAC /* 3 */)` (slot `5`, `libUsbDeviceConnectionService.so`) and `UsbMgrServiceFwClient::SetUsbFunction(USBFN_UAC /* 1 */)` (slot `3`, `libUsbMgrServiceFw.so`) — switches gadget to `audio_func,adb` without `Resume()` resetting it to MSC ([`cinder-home/src/usb_dac.h:11-30`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L11-L30), [`cinder-home/src/usb_dac.h:89-125`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L89-L125)).
+  3. `UsbDeviceAudioPlayerServiceClient::Start(stream_info_t&)` (slot `4`, `libUsbDeviceAudioPlayerService.so`) / `Stop()` (slot `5`) — actually opens the USB-DAC render path to the jack ([`cinder-home/src/usb_dac.h:216-298`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac.h#L216-L298)).
+- **USB-DAC → LDAC (Bluetooth) Bridge (`cinder-home/src/usb_dac_ldac.h`):**
+  - Stock's block on USB-DAC + Bluetooth is **pure app policy** (a UI overlay + `RequestDisconnection`), not an audio-stack mutex ([`cinder-home/src/usb_dac_ldac.h:7-9`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac_ldac.h#L7-L9)).
+  - **Data Path:** `PC --USB--> UAC gadget ALSA capture card (dlopen libasound.so.2) --> dedicated pthread --> abstract AF_UNIX socket --> BtTransmitterService (LDAC encode via blueangel/libldacBTBC) --> MTK BT chip --> headphones` ([`cinder-home/src/usb_dac_ldac.h:11-15`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac_ldac.h#L11-L15)).
+  - **Control Plane & Socket Handshake:**
+    1. Call `SetLdac(true)` → `SetLdacSoundQuality(q)` → `SetCurrentSource(true)` (slot `12`) → `GetSocketName(std::string&)` (slot `29`, **void return, string by reference — not sret!**) ([`cinder-home/src/probe_ldac.h:74-103`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/probe_ldac.h#L74-L103)).
+    2. Connect to abstract `AF_UNIX` socket `"pst::services::bttransmitterservice"` with **full `sizeof(struct sockaddr_un)` (`addrlen = 110`)** — Sony binds with 72 trailing NULs, so `strlen()`-sized `connect()` gets `ECONNREFUSED` ([`cinder-home/src/probe_ldac.h:137-153`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/probe_ldac.h#L137-L153)).
+    3. Send a **36-byte Type-1 handshake frame** (`uint32 type=1`, `uint32 len=28`, `chans` at `+8+4`, `u8 flag=1` at `+8+20`, `rate` in Hz at `+8+24`) before streaming raw `S16_LE` PCM; sending raw PCM before the handshake crashes `BtTransmitterService` (`operator new[]` on garbage length) ([`cinder-home/src/usb_dac_ldac.h:109-145`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/usb_dac_ldac.h#L109-L145)).
+  - **No Sony DSP in USB-DAC→LDAC bridge:** Because the bridge copies capture PCM directly to `BtTransmitterService`'s socket, it bypasses `libSoundServiceFw.so` `mobile::FilterChain` ([`docs/RESEARCH_bt_dsp_2026-09-30.md:94-105`](https://github.com/superwilso/Cinder/blob/main/docs/RESEARCH_bt_dsp_2026-09-30.md#L94-L105)).
+
+---
+
+## 4. Build System & Toolchain Strategy (MT8590 ARMv7-hf, glibc 2.23)
+
+Cinder's build (`cinder-home/build.sh`) solves the exact ABI/glibc mismatch between a modern Linux host (Ubuntu 24.04 / glibc 2.39) and the Walkman's 2016 rootfs (glibc 2.23 + `clang 3.9` `libc++`):
+1. **C++ ABI = `libc++` 3.9.0 (`std::__1`), `-fno-rtti`:**
+   - Compiled with `clang++-18 --target=arm-linux-gnueabihf -stdlib=libc++ -std=c++14 -fno-rtti` ([`cinder-home/build.sh:146-147`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L146-L147)).
+   - **Must use `libcxx-3.9.0.src/include` headers** (`-nostdinc++ -isystem $LIBCXX_V1`): modern `libc++` 18 has a different `std::function` layout than the device's `libc++.so.1` (3.9.0, 24B functor ptr @ `+16`), which corrupts callbacks on device ([`cinder-home/build.sh:24-29`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L24-L29)).
+   - **`-fno-rtti`:** Required because `easel::ApplicationBase`'s `typeinfo` is a `LOCAL` symbol in `libeaselcore.so` and cannot be linked against ([`cinder-home/build.sh:7-9`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L7-L9)).
+2. **Strict `glibc` 2.23 Sysroot (Ubuntu 16.04 `xenial` `armhf` `.deb`s):**
+   - C and C++ headers are forced via `-nostdinc -isystem <xenial-2.23>` (because `--sysroot` alone still lets `clang` pick host glibc 2.39 headers that emit `__isoc23_scanf` / `*_time64` symbols) ([`cinder-home/build.sh:104-130`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L104-L130)).
+   - 64-bit time/LFS macros are killed via `-U_TIME_BITS -U_FILE_OFFSET_BITS -DSQLITE_DISABLE_LFS` ([`cinder-home/build.sh:109-118`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L109-L118)).
+   - Linker forces Xenial `Scrt1.o`/`crt1.o`/`crti.o`/`crtn.o` via `-B"$CRT"` and checks the final binary with `arm-linux-gnueabihf-readelf -V` (`gate_glibc`) to fail the build if any `GLIBC_2.24+` symbol leaks in ([`cinder-home/build.sh:153-173`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L153-L173)).
+3. **`glibc223_compat.c`:** Provides real exported `stat`/`fstat`/`lstat`/`fstatat` (+`64`) symbols forwarding to `__xstat`/`__fxstat` (`@GLIBC_2.4`) for code (like SQLite) that takes `&stat` ([`cinder-home/src/glibc223_compat.c:1-36`](https://github.com/superwilso/Cinder/blob/main/cinder-home/src/glibc223_compat.c#L1-L36)).
+4. **Rust Staticlib:** Built for `arm-unknown-linux-gnueabihf` (glibc, not musl) so it links into the single `cinder-home` ELF alongside Sony's `.so`s ([`cinder-home/build.sh:115-119`](https://github.com/superwilso/Cinder/blob/main/cinder-home/build.sh#L115-L119)).
+
+---
+
+## 5. Actionable Recommendations for Our NW-A40 (MrWalkman A50-Port) Project
+
+1. **Milestone 1 — v2.21 Bluetooth Info & LDAC Quality UI:**
+   - **Fix LDAC Quality Mapping Immediately:** If our UI or helper calls `BtTransmitterServiceClient::SetLdacSoundQuality` (vtable slot `18`), verify we map Auto → `0xFF`, 990 → `0`, 660 → `1`, 330 → `2` (never `0, 1, 2, 3`).
+   - **Expose Live Negotiated Codec & Peer Info:** Use `BtTransmitterServiceClient` slot `26` (`GetSoundStatus(uint32_t& codec, uint32_t& freq, uint32_t& chan, bool& ok)`) — it takes only scalar out-params (no `libc++` `std::string`/`vector` ABI risk) and works cleanly when called from a process with a running `pst::core::Framework` looper. For peer name/MAC (slot `5`, `GetConnectInformation`), remember it takes **two** out-params by reference (`vector<uint8_t>&`, `string&`) and its `int` return is transaction status (`0 = OK`), not `bool`.
+   - **Disarm `SetConnectRetryMode`:** If our code or Sony's service leaves `SetConnectRetryMode(true, ...)` (slot `27`) armed, `RequestConnection` will silently return `0`.
+   - **Avoid `HgrmMediaPlayerApp` Qt Bloat for Diagnostics/Tools:** For standalone tools, we can either run inside an `easel::CuiAppModule` or start `pst::core::Framework::GetReference().StartForApplication(...)` + a pump thread (like `cinder-probe`), compiled with `clang++ -stdlib=libc++` + `libcxx-3.9.0` headers + Xenial `glibc` 2.23 sysroot.
+
+2. **Milestone 2 — `libCustomDsp.so` UI / Integration (`SoundServiceFw` & `EffectCtrlDmp`):**
+   - **Verify `FilterChain::Create` on NW-A40 A50-Port:** Cinder proved that stock A50 `libSoundServiceFw.so` omits `eq10band`/`eqtone` from `FilterChain::Create`, while Walkman One's `libSoundServiceFw.so` omits `eq6band` (Clear Bass). Since our NW-A40 runs MrWalkman's A50-port, check `FilterChain::Create`'s filter list and `IsAdaptedDevice` tables; `cinder-home/src/filter_chain.h` shows the exact `libc++` 3.9 `std::vector<std::string>` memory layout if we ever need to inject/reorder filters in `LD_PRELOAD`.
+   - **Use `cinder-hagowrap` Pattern Instead of `/etc/ld.so.preload`:** Rather than globally preloading into every process (which risks bricking `init`/system tools if a `.so` fails), wrapping `hagodaemon` to inject `LD_PRELOAD` **only** for `SoundServiceFw` (with `hagodaemon.real` fallback and an `/data/` or `/contents/` off-switch) is a much safer deployment pattern for `libCustomDsp.so`.
+   - **DSP Controls & `logcat` Verification:** Always verify DSP activation on-device via `logcat -d | grep isproc` (`<Effect>::UpdateProcCond ... isproc is 1`), because `EffectCtrlDmp` setters and ALSA mixer controls accept and persist writes even when bypassed or inert. Also clamp 10-band EQ gains to `[-20, +20]` half-dB (values outside `±20` zero the band) and ensure `SetSelectUsingEq(EqType)` (`0..3`) matches the active tone system.
+
+3. **USB-to-BT Transmitter Work:**
+   - **Complete USB-DAC → LDAC Blueprint:** Cinder's `usb_dac_ldac.h` + `probe_ldac.h` give us the exact working recipe:
+     1. Activate UAC mode via `FuncMgrService::EnterFuncMode(1)` + `UsbDeviceConnectionServiceClient::SetDeviceType(3)` (don't rely on `sys.sony.config=uac` alone).
+     2. Drive `BtTransmitterServiceClient` from a `pst::core::Framework`-pumped process (`SetLdac(true)` → `SetLdacSoundQuality` → `SetCurrentSource(true)` → `GetSocketName(std::string&)`).
+     3. Connect to abstract `AF_UNIX` socket with `addrlen = sizeof(struct sockaddr_un)` (`110`, including trailing NULs) and send the **36-byte Type-1 handshake** (`chans`, `flag=1`, `rate`) before streaming `S16_LE` PCM from the UAC ALSA capture card.
+   - **Note on Custom DSP + USB-to-BT:** Because Cinder's bridge pipes ALSA capture PCM straight to `BtTransmitterService`'s socket, it bypasses `SoundServiceFw`'s `FilterChain`. If we want our `libCustomDsp.so` / DSP to process USB-to-BT audio, we can apply DSP **in-process on the capture PCM buffer** in our bridge thread before writing to the `BtTransmitterService` socket!
