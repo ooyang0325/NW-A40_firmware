@@ -11,13 +11,24 @@
 #define DSP_CONTENTS_DIR "/contents/WALKMAN/DSP"
 #define DSP_DATA_DIR "/data/custom_dsp"
 
-typedef struct { double b0, b1, b2, a1, a2; } dsp_biquad;
+typedef struct {
+    double b0, b1, b2, a1, a2;
+    float b0f, b1f, b2f, a1f, a2f;
+} dsp_biquad;
 typedef struct { double d1, d2; } dsp_biquad_state;
+typedef struct { float d1[2], d2[2]; } dsp_biquad_state_f32;
 typedef struct { double a, b; } dsp_bs2b_state;
 
 typedef struct {
     dsp_biquad bands[DSP_MAX_BANDS];
     dsp_biquad_state state[DSP_MAX_BANDS][2];
+    dsp_biquad bands_d[DSP_MAX_BANDS];
+    dsp_biquad_state state_d[DSP_MAX_BANDS][2];
+    dsp_biquad bands_f[DSP_MAX_BANDS];
+    dsp_biquad_state_f32 state_f[DSP_MAX_BANDS];
+    int active_count;
+    int double_count;
+    int float_count;
     double gain[2];
     dsp_bs2b_state cross[2];
     double cross_a, cross_b;

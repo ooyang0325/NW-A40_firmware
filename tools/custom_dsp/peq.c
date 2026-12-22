@@ -35,6 +35,8 @@ int dsp_biquad_design(dsp_biquad *b, const dsp_filter *f, unsigned int rate) {
     default: return DSP_ERROR;
     }
     b->b0 /= a0; b->b1 /= a0; b->b2 /= a0; b->a1 /= a0; b->a2 /= a0;
+    b->b0f = (float)b->b0; b->b1f = (float)b->b1; b->b2f = (float)b->b2;
+    b->a1f = (float)b->a1; b->a2f = (float)b->a2;
     return DSP_OK;
 }
 

@@ -5,10 +5,11 @@ FocusScope {
     width: 480
     height: 800
     signal closed()
+    property var config
     property bool choosingPreset: false
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
-    readonly property bool canEdit: config.ready && !config.busy
+    readonly property bool canEdit: config.ready
     readonly property string preset: config.value("preset", "none") || "none"
     readonly property real balance: Number(config.value("balance", "0")) || 0
     readonly property real preamp: Number(config.value("manual_preamp", "0")) || 0
@@ -16,7 +17,7 @@ FocusScope {
     function goBack() {
         if (choosingPreset)
             choosingPreset = false
-        else if (!config.busy)
+        else
             closed()
     }
 
@@ -36,7 +37,6 @@ FocusScope {
     }
     onChoosingPresetChanged: if (choosingPreset) config.refreshPresets()
 
-    DspConfig { id: config }
     Timer {
         interval: 2000
         running: panel.choosingPreset
@@ -59,7 +59,6 @@ FocusScope {
         DspButton {
             width: 68; height: parent.height
             backArrow: true
-            enabled: panel.choosingPreset || !config.busy
             Accessible.name: "Back"
             onClicked: panel.goBack()
         }

@@ -376,7 +376,80 @@ static int a2dp_bt(void) {
     CHECK(remove(path)==0);
     return 0;
 }
+
+static int a2dp_bt_repeated_status_no_glitch(void) {
+    static struct mock_bt_state sink;
+    static uint8_t pkt0[8192], pkt1[8192], out_with_status[8192];
+    size_t i;
+    int16_t prev_l, first_l;
+    mock_bt_bind(&sink);
+    for (i=0;i<4096;++i) {
+        int16_t s=(int16_t)(12000.0*sin(2.0*DSP_PI*1000.0*(double)i/96000.0));
+        if (i<2048) {
+            pkt0[4*i]=pkt0[4*i+2]=(uint8_t)(uint16_t)s;
+            pkt0[4*i+1]=pkt0[4*i+3]=(uint8_t)((uint16_t)s>>8);
+        } else {
+            size_t j=i-2048;
+            pkt1[4*j]=pkt1[4*j+2]=(uint8_t)(uint16_t)s;
+            pkt1[4*j+1]=pkt1[4*j+3]=(uint8_t)((uint16_t)s>>8);
+        }
+    }
+
+    /* Repeated SetSoundStatus with same rate must not reset or crossfade */
+    CHECK(BtMwAvSrcRequestSetSoundStatus(96000,2,4)==0);
+    CHECK(BtMwAvSrcRequestSendData(8192,pkt0)==0);
+    CHECK(sink.length==8192);
+    prev_l=(int16_t)((uint16_t)sink.written[8188]|((uint16_t)sink.written[8189]<<8));
+    CHECK(BtMwAvSrcRequestSetSoundStatus(96000,2,4)==0);
+    CHECK(BtMwAvSrcRequestSetSoundStatus(96000,2,4)==0);
+    CHECK(BtMwAvSrcRequestSendData(8192,pkt1)==0);
+    CHECK(sink.length==8192);
+    first_l=(int16_t)((uint16_t)sink.written[0]|((uint16_t)sink.written[1]<<8));
+    memcpy(out_with_status,sink.written,8192);
+    CHECK(abs((int)first_l-(int)prev_l)<1000);
+
+    /* Same sequence without repeated SetSoundStatus must match identically */
+    CHECK(BtMwAvSrcRequestSendData(8192,pkt0)==0);
+    CHECK(BtMwAvSrcRequestSendData(8192,pkt1)==0);
+    CHECK(memcmp(sink.written,out_with_status,8192)==0);
+    return 0;
+}
 #endif
+
+static int peq16_bs2b_limiter_stress(void) {
+    dsp_config c; dsp_engine *e=dsp_create(96000);
+    static int16_t in16[2*9600], out16[2*9600];
+    static float inf[2*9600], outf[2*9600];
+    int i, rep;
+    CHECK(e);
+    dsp_config_init(&c);
+    c.bypass=0; c.limiter=1; c.crossfeed.preset=DSP_CROSS_DEFAULT;
+    c.eq.enabled=1; c.eq.auto_preamp=1; c.eq.count=DSP_MAX_BANDS;
+    for (i=0;i<DSP_MAX_BANDS;++i) {
+        dsp_filter_init(&c.eq.filters[i]);
+        c.eq.filters[i].frequency=40.0*pow(1.45,(double)i);
+        c.eq.filters[i].gain_db=(i%2==0) ? 4.5 : -3.5;
+        c.eq.filters[i].q=1.4;
+    }
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for (i=0;i<9600;++i) {
+        double v=0.7*sin(2.0*DSP_PI*997.0*(double)i/96000.0)+0.25*sin(2.0*DSP_PI*120.0*(double)i/96000.0);
+        in16[2*i]=in16[2*i+1]=(int16_t)(v*32767.0);
+        inf[2*i]=inf[2*i+1]=(float)v;
+    }
+    for (rep=0;rep<10;++rep) {
+        CHECK(dsp_process(e,DSP_S16_LE,in16,out16,9600)==DSP_OK);
+    }
+    for (i=0;i<2*9600;++i) {
+        CHECK(out16[i]>=-32768 && out16[i]<=32767);
+    }
+    CHECK(dsp_process(e,DSP_FLOAT_LE,inf,outf,9600)==DSP_OK);
+    for (i=0;i<2*9600;++i) {
+        CHECK(isfinite(outf[i]) && fabs(outf[i])<=1.0f);
+    }
+    dsp_destroy(e);
+    return 0;
+}
 
 static int unity_passthrough(void) {
     dsp_config c; dsp_engine *e=dsp_create(RATE);
@@ -513,11 +586,13 @@ int main(void) {
     if (!result) result=s24_in_s32();
     if (!result) result=limiter_transparency_and_clamp();
     if (!result) result=shelf_high_q();
+    if (!result) result=peq16_bs2b_limiter_stress();
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();
 #endif
 #ifdef DSP_TEST_BT_HOOK
     if (!result) result=a2dp_bt();
+    if (!result) result=a2dp_bt_repeated_status_no_glitch();
 #endif
     if (!result) puts("custom DSP tests: PASS");
     return result;

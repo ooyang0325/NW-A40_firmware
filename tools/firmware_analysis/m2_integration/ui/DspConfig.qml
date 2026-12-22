@@ -11,6 +11,8 @@ Item {
     property string error: ""
     property string sourceText: ""
     property var presets: []
+    property var pending: []
+    property string settledText: ""
     readonly property string dataUrl: "file:///data/custom_dsp/custom_dsp.ini"
     readonly property string contentsUrl: "file:///contents/WALKMAN/DSP/custom_dsp.ini"
     readonly property string listUrl: "file:///tmp/custom_dsp_presets.txt"
@@ -18,7 +20,7 @@ Item {
     function request(method, url, body, done) {
         var xhr = new XMLHttpRequest()
         try {
-            xhr.open(method, url)
+            xhr.open(method, url, true)
             xhr.onreadystatechange = function() {
                 if (xhr.readyState === XMLHttpRequest.DONE)
                     done(xhr.responseText)
@@ -77,15 +79,17 @@ Item {
     }
 
     function refresh() {
-        if (busy || reading)
+        if (busy || reading || settle.running)
             return
         reading = true
         var current = revision
         readActive(function(url, text, mirror) {
             reading = false
-            if (current === revision) {
-                sourceText = text
-                ready = !!text
+            if (current === revision && text) {
+                settledText = text
+                if (sourceText !== text)
+                    sourceText = text
+                ready = true
             }
         })
     }
@@ -98,51 +102,71 @@ Item {
     }
 
     function update(key, value) {
-        change(key, value, false)
+        if (!ready || config.value(key, null) === value)
+            return
+        ++revision
+        error = ""
+        pending.push({ key: key, value: value })
+        sourceText = edit(sourceText, key, value)
+        if (!busy)
+            flush()
     }
 
     function toggle(key, defaultOn) {
-        change(key, defaultOn, true)
+        update(key, isOn(key, defaultOn) ? "off" : "on")
     }
 
-    function change(key, value, invert) {
-        if (!ready || busy)
-            return
+    function applyEdits(text, edits) {
+        for (var i = 0; i < edits.length; ++i)
+            text = edit(text, edits[i].key, edits[i].value)
+        return text
+    }
+
+    function flush() {
         busy = true
-        ++revision
-        error = ""
+        settle.stop()
         readActive(function(url, latest, mirror) {
+            var edits = pending
+            pending = []
             if (!latest) {
-                ready = false
-                busy = false
                 error = "Settings are unavailable."
+                finish(settledText)
                 return
             }
-            sourceText = latest
-            var next = invert ? (isOn(key, value) ? "off" : "on") : value
-            store(url, edit(latest, key, next), function(ok, actual) {
-                sourceText = actual
-                ready = !!actual
+            store(url, applyEdits(latest, edits), function(ok, actual) {
                 if (!ok) {
                     error = "Could not save settings. Check the DSP folder."
-                    busy = false
+                    finish(actual || latest)
                 } else if (mirror) {
                     request("GET", mirror, null, function(other) {
                         if (!other) {
-                            busy = false
+                            finish(actual)
                             return
                         }
-                        store(mirror, edit(other, key, next), function(synced) {
+                        store(mirror, applyEdits(other, edits), function(synced) {
                             if (!synced)
                                 error = "Saved for playback. The backup could not be updated."
-                            busy = false
+                            finish(actual)
                         })
                     })
                 } else {
-                    busy = false
+                    finish(actual)
                 }
             })
         })
+    }
+
+    function finish(text) {
+        settledText = text
+        var next = applyEdits(text, pending)
+        if (sourceText !== next)
+            sourceText = next
+        if (pending.length)
+            flush()
+        else {
+            settle.restart()
+            busy = false
+        }
     }
 
     function refreshPresets() {
@@ -155,13 +179,16 @@ Item {
                         name.indexOf("..") < 0 && name.charAt(0) !== " ")
                     list.push(name)
             }
-            presets = list
+            if (presets.join("\n") !== list.join("\n"))
+                presets = list
         })
     }
 
+    Timer { id: settle; interval: 300 }
+
     Timer {
         interval: 800
-        running: config.polling
+        running: config.polling && !config.busy && !settle.running
         repeat: true
         triggeredOnStart: true
         onTriggered: config.refresh()

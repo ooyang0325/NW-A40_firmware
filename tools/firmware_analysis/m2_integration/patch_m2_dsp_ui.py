@@ -28,13 +28,13 @@ class Slot:
 SLOTS = (
     Slot("SoundEnhancementSetting.qml", 0x66EDF0, 1592,
          "3e12c3f8f277301b061681bcb492896ba2338821972a5cda3ebb85341c7d8d1f",
-         "3648a0a1c6233f992f10e6bc3838d65e2345099b35f29969d47cf1f31b5c7401", True),
+         "b03ebb514f571a02f79d531fa1b5620c27ca5d797872eeadf5199f20030af26e", True),
     Slot("SettingTop.qml", 0x649C04, 4855,
          "cb0dd8ce10a7b07cd334fecee49b8333d42990f1b604eb14429bd98cbcc904ed",
-         "13435875cc1c64f479af94c1cf6f9df8f9816ba7a03940621172f25518c67402", True),
+         None, True),
     Slot("SoundSettingHeader.qml", 0x6713CB, 1730,
          "bcedaba989e128c4bb927cf55d1b5a6978d096f435d0d78fd82df5c2a2c64643",
-         "a2efd2a835affb6d7a1c92781f85f8a60810b31ff9d91e10e8b5a92fa83415fe", False),
+         None, False),
     Slot("MusicPlayerDefault.qml", 0x634B82, 2795,
          "70490789efa925a94aa3a4a1cba07dc6f4c2e654f2a34193db2dd57344284f8b",
          "5f842b02d13b2c4faa9b9bc3913534a43006fe5dd0307ba81747b873be895dfc", False),
@@ -51,7 +51,12 @@ SLOTS = (
 )
 
 ENTRY_URL = f'"{UI_URL}CustomDspSettingsEntry.qml"'
-ENTRY = f'Loader {{ width: 480; height: 84; source: {ENTRY_URL} }}'
+ENTRY = (
+    'Item { width: 480; height: 85\n'
+    f'Loader {{ y: 4; width: parent.width; height: 76; clip: true; source: {ENTRY_URL} }}\n'
+    'Image { anchors.bottom: parent.bottom; source: "qrc:/assets/images/separator_sub2.png" }\n'
+    '}'
+)
 QUICK_URL = f'"{UI_URL}CustomDspQuickToggle.qml"'
 
 
@@ -91,21 +96,7 @@ def inject(source, name):
         text = replace_once(text, anchor, anchor + "\n" + ENTRY)
         text = replace_once(text,
                             "height: (flickableAreaMaxHeight <= soundEnhancementSettingItems.height) ? flickableAreaMaxHeight : soundEnhancementSettingItems.height",
-                            "height: Math.min(Math.max(84, base.height - y), soundEnhancementSettingItems.height)\n        clip: true")
-    elif name == "SettingTop.qml":
-        anchor = 'title: qsTr("020128") + viewstyle.empty_string'
-        start = text.index(anchor)
-        end = text.index("\n            }", start) + len("\n            }")
-        text = replace_once(text, text[start:end], text[start:end] + "\n" + ENTRY)
-    elif name == "SoundSettingHeader.qml":
-        text = replace_once(text, "        readonly property int titleRightMargin: 88\n", "")
-        text = replace_once(text, "right: parent.left; rightMargin: p.titleRightMargin;",
-                            "right: dspEntry.left; rightMargin: 8;")
-        text = replace_once(text, "id: title\n", "id: title\n        elide: Text.ElideRight\n")
-        anchor = "    states: ["
-        text = replace_once(text, anchor,
-                            '    Loader { id: dspEntry; x: 240; y: 1; width: 148; height: 88\n'
-                            f'        source: {ENTRY_URL}; onLoaded: item.shortcut = true }}\n\n{anchor}')
+                            "height: Math.min(Math.max(0, base.height - y), soundEnhancementSettingItems.height)\n        clip: true")
     elif name == "MusicPlayerDefault.qml":
         anchor = "    PlayerMetaDataArea {"
         text = replace_once(text, anchor,

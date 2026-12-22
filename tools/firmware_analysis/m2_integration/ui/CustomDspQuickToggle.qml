@@ -3,7 +3,7 @@ import QtQuick 2.2
 Item {
     id: quick
     readonly property bool bypassed: config.isOn("bypass", false)
-    enabled: config.ready && !config.busy
+    enabled: config.ready
     Accessible.role: Accessible.Button
     Accessible.name: !config.ready ? "Custom DSP unavailable" :
                      bypassed ? "Custom DSP bypassed; tap to activate" :

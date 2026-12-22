@@ -3,7 +3,7 @@ ARM_CC = arm-linux-gnueabihf-gcc
 HOST_CC = C:/msys64/ucrt64/bin/gcc.exe
 PYTHON = python
 CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -pedantic
-ARMFLAGS = -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fPIC -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
+ARMFLAGS = -O3 -fno-math-errno -fno-trapping-math -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fPIC -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
 CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c
 SHIM = alsa_hook_shim.c
 ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed

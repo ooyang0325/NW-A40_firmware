@@ -9,6 +9,7 @@ Rectangle {
     property bool switchRow: false
     property bool chevron: false
     property bool backArrow: false
+    property bool divider: true
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     signal clicked()
@@ -100,7 +101,7 @@ Rectangle {
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 1
-        visible: !button.backArrow
+        visible: button.divider && !button.backArrow
         color: button.activeFocus || (button.compact && button.selected) ? "#90bec8" : "#333333"
     }
 

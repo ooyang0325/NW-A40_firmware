@@ -343,7 +343,7 @@ class TestDspUiPatcher(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "zlib"):
                 ui_patcher.patch_player(broken)
 
-    def test_device_player_uses_screen_local_loaders_and_all_sound_routes(self) -> None:
+    def test_device_player_uses_screen_local_loaders_and_one_sound_entry(self) -> None:
         original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
                     "vendor" / "sony" / "bin" / "HgrmMediaPlayerApp")
         if not original.is_file():
@@ -362,7 +362,10 @@ class TestDspUiPatcher(unittest.TestCase):
                     self.assertIn(b"CustomDspQuickToggle.qml", qml)
                     self.assertIn(b".is_activated", qml)
                 else:
-                    self.assertIn(b"CustomDspSettingsEntry.qml", qml)
+                    self.assertEqual(slot.name, "SoundEnhancementSetting.qml")
+                    self.assertEqual(qml.count(b"CustomDspSettingsEntry.qml"), 1)
+                    self.assertIn(b"Item { width: 480; height: 85\nLoader { y: 4; width: parent.width; height: 76; clip: true", qml)
+                    self.assertIn(b'anchors.bottom: parent.bottom; source: "qrc:/assets/images/separator_sub2.png"', qml)
 
     def test_device_player_combined_with_v221_bt_info(self) -> None:
         original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
@@ -383,10 +386,67 @@ class TestDspUiPatcher(unittest.TestCase):
         self.assertTrue(dec.eof)
         self.assertFalse(dec.unused_data)
         self.assertEqual(len(bt_qml.encode("utf-8")), raw_len)
-        self.assertIn("try { v=Qt.createQmlObject('import V221Bt 1.0; V221Bt {}',base) } catch (e) {}", bt_qml)
-        self.assertIn("model:rows", bt_qml)
-        self.assertIn("item.info = rows[index]", bt_qml)
+        self.assertNotIn("V221Bt", bt_qml)
+        self.assertIn("model: base.infomation", bt_qml)
+        self.assertIn("item.output_device_id === 4", bt_qml)
         self.assertIn("Copyright 2015-2016 Sony Corporation", bt_qml)
+        settings = next(slot for slot in ui_patcher.SLOTS if slot.name == "SettingTop.qml")
+        self.assertIn(b'title: qsTr("230004") + viewstyle.empty_string\n'
+                      b'                    onClicked: goToBTInformation()', ui_patcher.decode_slot(patched, settings))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not available")
+    def test_dsp_writes_are_optimistic_serialized_and_ignore_stale_polls(self) -> None:
+        source = (M2_DIR / "ui" / "DspConfig.qml").read_text(encoding="utf-8")
+        functions = "\n".join(re.findall(r"^    function .*?^    }", source, re.M | re.S))
+        checks = """
+const assert = require("node:assert/strict");
+let ready = true, busy = false, reading = false, revision = 0, error = "";
+let sourceText = "bypass=off\\neq=on\\n", settledText = sourceText, pending = [];
+const config = {value}, dataUrl = "data", contentsUrl = "media";
+const settle = {running: false, stop() { this.running = false; }, restart() { this.running = true; }};
+const requests = [];
+class XMLHttpRequest {
+    static DONE = 4;
+    open(method, url, async) {
+        assert.equal(async, true);
+        this.method = method;
+        this.url = url;
+    }
+    send(body) { requests.push([this, body]); }
+}
+function reply(method, text, body) {
+    const [xhr, sent] = requests.shift();
+    assert.equal(xhr.method, method);
+    if (method === "PUT") assert.equal(sent, body);
+    xhr.responseText = text;
+    xhr.readyState = XMLHttpRequest.DONE;
+    xhr.onreadystatechange();
+}
+const original = sourceText;
+refresh(); // The first GET is still in flight when the user taps.
+toggle("bypass", false);
+assert.equal(value("bypass"), "on");
+reply("GET", original);
+assert.equal(value("bypass"), "on");
+reply("GET", original);
+toggle("eq", true); // Queue this tap while the first PUT is in flight.
+assert.equal(value("eq"), "off");
+const first = "bypass=on\\neq=on\\n", second = "bypass=on\\neq=off\\n";
+reply("PUT", "", first);
+reply("GET", first);
+reply("GET", ""); // No mirror INI.
+assert.equal(sourceText, second); // The first read-back must not undo the queued tap.
+reply("GET", first);
+reply("PUT", "", second);
+reply("GET", second);
+reply("GET", "");
+assert.equal(sourceText, second);
+assert.equal(busy, false);
+refresh();
+assert.equal(requests.length, 0); // Keep the poll paused until writes settle.
+"""
+        proc = subprocess.run(["node", "-"], input=functions + checks, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
 class TestDeployM2Adb(unittest.TestCase):

@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import re
 import struct
 import zlib
 from dataclasses import dataclass
@@ -149,6 +148,114 @@ INFO_HEADER = 0x690ce7
 INFO_ZLIB = 0x690cef
 INFO_END = 0x6913e6
 
+INFO_VIEW = '''import QtQuick 2.3
+import "qrc:/parts"
+import "qrc:/components"
+
+Rectangle {
+    id: base
+    color: "black"
+    anchors.fill: parent
+    property var infomation
+    property string connectionStatus
+    property string audioStatus
+
+    function readStatus() {
+        var root = base
+        while (root.parent)
+            root = root.parent
+        var status = "", audio = ""
+        var items = [root]
+        while (items.length && (!status || !audio)) {
+            var item = items.pop()
+            if (!status && typeof item.btStatusInfo === "string")
+                status = item.btStatusInfo
+            // These are the native playback and SensMe output bindings; 4 is Bluetooth.
+            if (!audio && item.output_device_id === 4)
+                audio = item.output_info_text_bt_audio || item.bt_quality_string || ""
+            for (var i = 0; i < item.children.length; ++i)
+                items.push(item.children[i])
+        }
+        connectionStatus = status
+        audioStatus = audio
+    }
+
+    Timer {
+        interval: 1000
+        running: base.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: base.readStatus()
+    }
+    ScreenTitleArea {
+        id: titleArea
+        titleText: qsTr("230004") + viewstyle.empty_string
+        visibleMusicLibraryTopicon: false
+    }
+    Flickable {
+        id: list
+        anchors { top: titleArea.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        contentWidth: width
+        contentHeight: rows.height + 24
+        Column {
+            id: rows
+            x: 20; y: 12; width: list.width - 40
+            spacing: 24
+            Repeater {
+                model: ["Connection status", "Bluetooth audio"]
+                Column {
+                    property int rowIndex: index
+                    width: rows.width
+                    SCmnLabel {
+                        text: modelData
+                        color: viewstyle.textcolor.L2
+                        font.pixelSize: viewstyle.textsize.S
+                    }
+                    SCmnLabel {
+                        width: parent.width
+                        text: parent.rowIndex === 0 ? (base.connectionStatus || "Unavailable") :
+                              (base.audioStatus || "No Bluetooth audio reported")
+                        wrapMode: Text.Wrap
+                        color: viewstyle.textcolor.L1
+                        font.pixelSize: viewstyle.textsize.L
+                    }
+                    SCmnLabel {
+                        visible: parent.rowIndex === 1 && /LDAC/i.test(base.audioStatus)
+                                 && !/990\\s*k/i.test(base.audioStatus)
+                        text: "LDAC HQ bitrate not reported"
+                        color: viewstyle.textcolor.L2
+                        font.pixelSize: viewstyle.textsize.S
+                    }
+                }
+            }
+            Repeater {
+                model: base.infomation
+                Column {
+                    property var entries: modelData
+                    width: rows.width
+                    Repeater {
+                        model: parent.entries
+                        SCmnLabel {
+                            width: rows.width
+                            text: modelData
+                            wrapMode: Text.Wrap
+                            color: index ? viewstyle.textcolor.L1 : viewstyle.textcolor.L2
+                            font.pixelSize: index ? viewstyle.textsize.L : viewstyle.textsize.S
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SCmnScrollIndicator {
+        anchors { top: list.top; bottom: list.bottom; right: list.right; rightMargin: 4 }
+        flickable: list
+    }
+}
+'''
+
 
 def info_qml(data):
     size = struct.unpack_from(">I", data, INFO_HEADER)[0]
@@ -157,7 +264,7 @@ def info_qml(data):
         raise ValueError("Bluetooth Information RCC header changed")
     obj = zlib.decompressobj()
     raw = obj.decompress(data[INFO_ZLIB:INFO_END])
-    if obj.unused_data or len(raw) != raw_size:
+    if not obj.eof or obj.unused_data or len(raw) != raw_size:
         raise ValueError("Bluetooth Information RCC payload changed")
     return raw.decode("utf-8")
 
@@ -166,23 +273,10 @@ def info_patch(data):
     qml = info_qml(data)
     if "Copyright 2015-2016 Sony Corporation" not in qml:
         raise ValueError("Bluetooth Information QML copyright precondition failed")
-    replacements = {
-        "    property var infomation": (
-            "    property var v: null\n"
-            "    property var rows: (infomation||[]).concat(v ? v.rows : [])\n"
-            "    Component.onCompleted: { try { v=Qt.createQmlObject('import V221Bt 1.0; V221Bt {}',base) } catch (e) {} }\n"
-            "    property var infomation"
-        ),
-        "model:infomation": "model:rows",
-        "item.info = infomation[index]": "item.info = rows[index]",
-    }
-    for before, after in replacements.items():
-        if qml.count(before) != 1:
-            raise ValueError(f"Bluetooth Information QML precondition failed: {before}")
-        qml = qml.replace(before, after, 1)
-    header, body = qml.split("\n", 3)[:3], qml.split("\n", 3)[3]
-    qml = "\n".join(header) + "\n" + re.sub(r" *//[^\n]*", "", body)
-    encoded = qml.encode()
+    header, _ = qml.split("\nimport ", 1)
+    if "property var infomation" not in qml or 'titleText: qsTr("230004")' not in qml:
+        raise ValueError("Bluetooth Information QML interface changed")
+    encoded = (header + "\n" + INFO_VIEW).encode()
     compressed = zlib.compress(encoded, 9)
     if len(compressed) > INFO_END - INFO_ZLIB:
         raise ValueError("Bluetooth Information QML exceeds fixed RCC slot")

@@ -34,7 +34,7 @@ typedef int (*bt_send_fn)(uint16_t, uint8_t *);
 
 static pthread_once_t a2dp_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t a2dp_lock=PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t bt_lock=PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t bt_resolve_lock=PTHREAD_MUTEX_INITIALIZER;
 static dsp_engine *a2dp_engine;
 static unsigned int a2dp_engine_rate=44100;
 static uint32_t a2dp_rate=44100, a2dp_channels=2;
@@ -91,30 +91,48 @@ static void resolve_bt(void) {
 
 int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint8_t codec_flag) {
     bt_status_fn status;
-    pthread_mutex_lock(&bt_lock);
-    if (!real_bt_status) resolve_bt();
-    a2dp_rate=sample_rate;
-    a2dp_channels=channels;
     status=real_bt_status;
-    pthread_mutex_unlock(&bt_lock);
+    if (!status) {
+        pthread_mutex_lock(&bt_resolve_lock);
+        if (!real_bt_status) resolve_bt();
+        status=real_bt_status;
+        pthread_mutex_unlock(&bt_resolve_lock);
+    }
+    __sync_lock_test_and_set(&a2dp_rate,sample_rate);
+    __sync_lock_test_and_set(&a2dp_channels,channels);
     return status ? status(sample_rate,channels,codec_flag) : 1;
 }
 
 int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
+    bt_send_fn send_fn;
+    uint32_t rate, channels;
     int result;
-    pthread_mutex_lock(&bt_lock);
-    if (!real_bt_send) resolve_bt();
-    if (!real_bt_send) {
-        pthread_mutex_unlock(&bt_lock);
-        return 1;
+    send_fn=real_bt_send;
+    if (!send_fn) {
+        pthread_mutex_lock(&bt_resolve_lock);
+        if (!real_bt_send) resolve_bt();
+        send_fn=real_bt_send;
+        pthread_mutex_unlock(&bt_resolve_lock);
     }
-    if (data && a2dp_channels==2 && length>=4 && length%4==0 &&
-        (a2dp_rate==44100 || a2dp_rate==48000 || a2dp_rate==88200 || a2dp_rate==96000) &&
-        dsp_a2dp_write(DSP_S16_LE,a2dp_rate,data,bt_scratch,length/4)==DSP_OK)
-        data=bt_scratch;
-    result=real_bt_send(length,data);
-    pthread_mutex_unlock(&bt_lock);
-    return result;
+    if (!send_fn) return 1;
+    rate=__sync_fetch_and_add(&a2dp_rate,0);
+    channels=__sync_fetch_and_add(&a2dp_channels,0);
+    if (data && channels==2 && length>=4 && (length&3u)==0 &&
+        (rate==44100 || rate==48000 || rate==88200 || rate==96000)) {
+        pthread_once(&a2dp_once,init_a2dp);
+        if (a2dp_engine) {
+            pthread_mutex_lock(&a2dp_lock);
+            if (rate!=a2dp_engine_rate && dsp_set_sample_rate(a2dp_engine,rate)==DSP_OK)
+                a2dp_engine_rate=rate;
+            if (rate==a2dp_engine_rate &&
+                dsp_process(a2dp_engine,DSP_S16_LE,data,bt_scratch,length/4)==DSP_OK)
+                data=bt_scratch;
+            result=send_fn(length,data);
+            pthread_mutex_unlock(&a2dp_lock);
+            return result;
+        }
+    }
+    return send_fn(length,data);
 }
 #else
 int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }

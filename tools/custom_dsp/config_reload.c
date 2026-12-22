@@ -6,6 +6,8 @@
 #ifdef __linux__
 #include <dirent.h>
 #include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <unistd.h>
 #include <sys/syscall.h>
 #endif
@@ -142,15 +144,28 @@ static void publish_presets(void) {
     unlink(tmp);
 }
 
+static void watcher_priority(void) {
+    struct sched_param p;
+    memset(&p,0,sizeof(p));
+#ifdef SCHED_IDLE
+    if (pthread_setschedparam(pthread_self(),SCHED_IDLE,&p)==0) return;
+#endif
+    (void)pthread_setschedparam(pthread_self(),SCHED_OTHER,&p);
+#ifdef SYS_gettid
+    (void)setpriority(PRIO_PROCESS,(int)syscall(SYS_gettid),15);
+#endif
+}
+
 static void *watch_loop(void *arg) {
     dsp_config_watcher *w=(dsp_config_watcher *)arg;
     unsigned tick=0;
+    watcher_priority();
     while (__sync_fetch_and_add(&w->running,0)) {
         int refresh=w->refresh_presets && tick==0;
         if (refresh && w->publish_presets) publish_presets();
         config_poll(w,refresh);
-        tick=(tick+1)%8;
-        usleep(250000);
+        tick=(tick+1)%6;
+        usleep(500000);
     }
     return NULL;
 }
