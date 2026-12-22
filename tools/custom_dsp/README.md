@@ -50,8 +50,13 @@ Bluetooth PCM uses a separate engine in the shim and remains DSP-capable.
 `"flac"`, `"mp3"`, `"ogg"`, `"opus"`, `"m4a"` or `NULL` to auto-detect.
 `dsp_parse_tags_file` and `dsp_parse_config_file` accept file paths.
 
-The shim intercepts `snd_pcm_writei`; use `dsp_alsa_configure` when ALSA
-parameters are known but are not discoverable via `dlsym`. `dsp_a2dp_write`
+The shim intercepts `snd_pcm_writei` and resolves the real writer from the
+loaded ALSA library, including when the wired HAL loads it locally. It uses
+the `ALSA_0.9.0rc4` hardware-parameter getters and refreshes the cached format
+after `snd_pcm_hw_params` or `snd_pcm_close`. Unverified parameters, non-stereo
+streams and unsupported formats (including 24-bit PCM in a 32-bit container)
+pass through untouched. `dsp_alsa_configure` can supply known parameters
+explicitly. `dsp_a2dp_write`
 and `a2dp_pcm_write` are explicit in-place/independent-buffer A2DP hooks.
 `dsp_alsa_set_direct_source`, `dsp_alsa_set_native_dsd` and
 `dsp_alsa_toggle_bypass` operate on the shim's wired engine. The shim looks

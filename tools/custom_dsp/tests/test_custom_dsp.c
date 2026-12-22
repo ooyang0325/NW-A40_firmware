@@ -5,6 +5,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef DSP_TEST_ALSA_HOOK
+#include <dlfcn.h>
+#include <errno.h>
+#include "mock_alsa.h"
+
+long snd_pcm_writei(void *pcm, const void *buffer, unsigned long frames);
+int snd_pcm_hw_params(void *pcm, void *params);
+int snd_pcm_close(void *pcm);
+#endif
+
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x); return 1; } } while (0)
 #define RATE 48000
 #define FRAMES 48000
@@ -167,8 +177,44 @@ static int formats(void) {
     dsp_destroy(e); return 0;
 }
 
+#ifdef DSP_TEST_ALSA_HOOK
+static int wired_alsa(void) {
+    struct mock_pcm pcm={{192000,2,10},NULL,{0},1,0};
+    struct mock_params params={44100,2,6};
+    const unsigned char data[8]={0x12,0x34,0x56,0x20,0xab,0xcd,0xef,0xd0};
+    unsigned char bt[4];
+    void *lib;
+
+    CHECK(dsp_a2dp_write(DSP_S16_LE,44100,data,bt,1)==DSP_OK);
+    CHECK(snd_pcm_writei(&pcm,data,1)==-ENOSYS);
+    lib=dlopen("libasound.so",RTLD_NOW|RTLD_LOCAL);
+    CHECK(lib);
+    CHECK(!dlsym(RTLD_DEFAULT,"snd_pcm_hw_params_current"));
+
+    CHECK(snd_pcm_writei(&pcm,data,1)==1);
+    CHECK(pcm.written_ptr!=data && memcmp(pcm.written,data,8)==0);
+    CHECK(snd_pcm_hw_params(&pcm,&params)==0);
+    CHECK(snd_pcm_writei(&pcm,data,1)==1);
+    CHECK(pcm.written_ptr==data && memcmp(pcm.written,data,8)==0);
+
+    CHECK(snd_pcm_close(&pcm)==0);
+    pcm.params.format=10;
+    pcm.current_error=-EIO;
+    pcm.write_result=-EPIPE;
+    CHECK(snd_pcm_writei(&pcm,data,1)==-EPIPE && pcm.written_ptr==data);
+    pcm.current_error=0;
+    pcm.write_result=0;
+    CHECK(snd_pcm_writei(&pcm,data,1)==0 && pcm.written_ptr!=data);
+    CHECK(dlclose(lib)==0);
+    return 0;
+}
+#endif
+
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
+#ifdef DSP_TEST_ALSA_HOOK
+    if (!result) result=wired_alsa();
+#endif
     if (!result) puts("custom DSP tests: PASS");
     return result;
 }

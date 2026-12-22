@@ -10,10 +10,16 @@ ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
 ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1
 ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
 
-.PHONY: host-test armv7-hf arm-verify clean
+.PHONY: host-test linux-test armv7-hf arm-verify clean
 host-test:
 	"$(HOST_CC)" $(CFLAGS) -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -o tests/test_custom_dsp.exe
 	tests/test_custom_dsp.exe
+
+linux-test:
+	mkdir -p tests/mock
+	$(CC) $(CFLAGS) -fPIC -shared tests/mock_alsa.c -Wl,-soname,libasound.so -Wl,--version-script=tests/mock_alsa.map -o tests/mock/libasound.so
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -DDSP_TEST_ALSA_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
+	CUSTOM_DSP_CONFIG=/dev/null LD_LIBRARY_PATH="$$PWD/tests/mock" ./tests/test_custom_dsp_host
 
 armv7-hf: $(ARM_STUB_LINKS)
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -lm $(ARM_LIBS) -o libCustomDsp.so
@@ -38,4 +44,4 @@ arm-verify:
 	$(PYTHON) tests/verify_arm_abi.py
 
 clean:
-	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)
+	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_host tests/mock/libasound.so tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)

@@ -11,6 +11,7 @@ ALLOWED = {"GLIBC_2.4", "GLIBC_2.7", "GLIBC_2.15"}
 LEGACY_OWNERS = {
     "dlopen": "libdl.so.2",
     "dlsym": "libdl.so.2",
+    "dlvsym": "libdl.so.2",
     "dlclose": "libdl.so.2",
     "dlerror": "libdl.so.2",
     "clock_gettime": "librt.so.1",

@@ -27,11 +27,7 @@ jobs:
 
       - name: Build and run C99 host unit tests (-Wall -Wextra -Werror -pedantic)
         working-directory: tools/custom_dsp
-        run: |
-          gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -D_GNU_SOURCE -I. \
-            peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c \
-            alsa_hook_shim.c tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
-          ./tests/test_custom_dsp_host
+        run: make linux-test
 
       - name: Cross-compile ARMv7-hf NEON libraries and test binary
         working-directory: tools/custom_dsp
