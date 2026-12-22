@@ -286,7 +286,7 @@ class TestDeployM2Adb(unittest.TestCase):
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         rc = deploy_m2_adb.cmd_test_arm(adb)
         self.assertEqual(rc, 1)
-        self.assertTrue(any("rm -f '/tmp/test_custom_dsp_arm'" in " ".join(c) for c in calls))
+        self.assertTrue(any("busybox rm -rf /tmp/tests '/tmp/test_custom_dsp_arm'" in " ".join(c) for c in calls))
 
     def test_install_verifies_sha_and_remounts_ro(self) -> None:
         expected_hashes = {
@@ -327,7 +327,7 @@ class TestDeployM2Adb(unittest.TestCase):
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         rc = deploy_m2_adb.cmd_uninstall(adb)
         self.assertEqual(rc, 0)
-        self.assertTrue(any("mv -f '/system/vendor/sony/bin/hagodaemon.real' '/system/vendor/sony/bin/hagodaemon'" in c for c in calls))
+        self.assertTrue(any("mv '/system/vendor/sony/bin/hagodaemon.real' '/system/vendor/sony/bin/hagodaemon'" in c for c in calls))
         self.assertTrue(any("mount -o remount,ro /system" in c for c in calls))
 
     def test_status_parses_maps(self) -> None:

@@ -52,13 +52,13 @@ esac
 
 if [ "$COUNT" -ge "$MAX_BOOT_FAILS" ]; then
     printf 'auto-disabled after %s consecutive failures\n' "$COUNT" > "${KILL_DATA}.tmp.$$" 2>/dev/null && \
-        mv -f "${KILL_DATA}.tmp.$$" "$KILL_DATA" 2>/dev/null
+        mv "${KILL_DATA}.tmp.$$" "$KILL_DATA" 2>/dev/null
     exec "$REAL_BIN" "$@"
 fi
 
 NEXT=$((COUNT + 1))
 printf '%s\n' "$NEXT" > "${BOOTCOUNT_FILE}.tmp.$$" 2>/dev/null && \
-    mv -f "${BOOTCOUNT_FILE}.tmp.$$" "$BOOTCOUNT_FILE" 2>/dev/null
+    mv "${BOOTCOUNT_FILE}.tmp.$$" "$BOOTCOUNT_FILE" 2>/dev/null
 
 # Reset bootcount once SoundServiceFw stays alive past WATCHDOG_DELAY seconds.
 # Close/redirect stdio so Android logwrapper does not wait on pipe EOF.
@@ -67,7 +67,7 @@ printf '%s\n' "$NEXT" > "${BOOTCOUNT_FILE}.tmp.$$" 2>/dev/null && \
     sleep "$WATCHDOG_DELAY"
     if kill -0 "$TARGET_PID" 2>/dev/null; then
         printf '0\n' > "${BOOTCOUNT_FILE}.tmp.$TARGET_PID" 2>/dev/null && \
-            mv -f "${BOOTCOUNT_FILE}.tmp.$TARGET_PID" "$BOOTCOUNT_FILE" 2>/dev/null
+            mv "${BOOTCOUNT_FILE}.tmp.$TARGET_PID" "$BOOTCOUNT_FILE" 2>/dev/null
     fi
 ) </dev/null >/dev/null 2>&1 &
 

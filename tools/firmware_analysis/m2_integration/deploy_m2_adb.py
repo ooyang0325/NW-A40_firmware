@@ -80,13 +80,14 @@ class AdbClient:
 
     def remote_sha256(self, remote: str) -> Optional[str]:
         out = self.shell(
-            f"if [ -f '{remote}' ]; then sha256sum '{remote}' 2>/dev/null || "
-            f"busybox sha256sum '{remote}' 2>/dev/null; fi",
+            f"if [ -f '{remote}' ]; then busybox sha256sum '{remote}' 2>/dev/null || "
+            f"sha256sum '{remote}' 2>/dev/null; fi",
             check=False,
         )
         if not out:
             return None
-        return out.split()[0].strip().lower()
+        token = out.split()[0].strip().lower()
+        return token if len(token) == 64 else None
 
 
 def _require_files(paths: Iterable[Path]) -> None:
@@ -110,7 +111,7 @@ def cmd_test_arm(adb: AdbClient) -> int:
         adb.push(core_so, remote_core)
         adb.push(hook_so, remote_hook)
         adb.push(test_bin, remote_bin)
-        adb.shell(f"chmod 0755 '{remote_bin}'")
+        adb.shell(f"mkdir -p /tmp/tests && chmod 0755 '{remote_bin}'")
         print("[test-arm] Running test_custom_dsp_arm on device...")
         proc = adb.run(
             ["shell", f"cd /tmp && LD_LIBRARY_PATH=/tmp {remote_bin}"],
@@ -120,14 +121,18 @@ def cmd_test_arm(adb: AdbClient) -> int:
             print(proc.stdout.rstrip())
         if proc.stderr:
             print(proc.stderr.rstrip(), file=sys.stderr)
-        if proc.returncode != 0:
-            print(f"[test-arm] FAILED (exit {proc.returncode})")
-            return proc.returncode
+        if proc.returncode != 0 or "FAIL" in (proc.stdout or "") or "PASS" not in (proc.stdout or ""):
+            rc = proc.returncode if proc.returncode != 0 else 1
+            print(f"[test-arm] FAILED (exit {rc})")
+            return rc
         print("[test-arm] PASSED")
         return 0
     finally:
         print("[test-arm] Cleaning up /tmp...")
-        adb.shell(f"rm -f '{remote_bin}' '{remote_hook}' '{remote_core}'", check=False)
+        adb.shell(
+            f"busybox rm -rf /tmp/tests '{remote_bin}' '{remote_hook}' '{remote_core}'",
+            check=False,
+        )
 
 
 def cmd_install(adb: AdbClient) -> int:
@@ -206,7 +211,7 @@ def cmd_uninstall(adb: AdbClient) -> int:
         if has_backup == "yes":
             print("[uninstall] Restoring hagodaemon.real -> hagodaemon...")
             adb.shell(
-                f"mv -f '{DEVICE_HAGODAEMON_REAL}' '{DEVICE_HAGODAEMON}' && "
+                f"mv '{DEVICE_HAGODAEMON_REAL}' '{DEVICE_HAGODAEMON}' && "
                 f"chmod 0755 '{DEVICE_HAGODAEMON}' && chown 0:0 '{DEVICE_HAGODAEMON}'"
             )
         else:
@@ -214,7 +219,7 @@ def cmd_uninstall(adb: AdbClient) -> int:
 
         print("[uninstall] Removing installed DSP libraries and bootcount state...")
         adb.shell(
-            f"rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' "
+            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' "
             f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}'",
             check=False,
         )
@@ -243,7 +248,8 @@ def cmd_status(adb: AdbClient) -> int:
         f"echo \"bootcount=$(cat '{DEVICE_BOOTCOUNT}' 2>/dev/null || echo none)\"; "
         f"echo \"cfg_contents=$([ -f '{DEVICE_CONTENTS_INI}' ] && echo yes || echo no)\"; "
         f"echo \"cfg_data=$([ -f '{DEVICE_DATA_INI}' ] && echo yes || echo no)\"; "
-        "pid=$(pidof SoundServiceFw 2>/dev/null || ps 2>/dev/null | awk '/SoundServiceFw/{print $1; exit}'); "
+        "pid=$(busybox pidof SoundServiceFw 2>/dev/null || "
+        "for p in /proc/[0-9]*; do if [ \"$(cat $p/comm 2>/dev/null)\" = SoundServiceFw ]; then echo ${p#/proc/}; break; fi; done); "
         "echo \"pid=$pid\"; "
         "if [ -n \"$pid\" ] && [ -r \"/proc/$pid/maps\" ]; then "
         "grep -E 'libCustomDsp(Hook)?\\.so' \"/proc/$pid/maps\" 2>/dev/null || true; "
