@@ -1,55 +1,37 @@
-import QtQuick 2.3
+import QtQuick 2.2
 
-Rectangle {
+DspButton {
     id: entry
-    width: 480
-    height: 72
-    property bool opened: false
-    color: touch.pressed ? "#262626" : "#151515"
+    property bool shortcut: false
+    property Item overlayHost
+    text: "Custom DSP"
+    compact: shortcut
+    chevron: !shortcut
+    detail: shortcut ? "" : !config.ready ? "DSP settings unavailable" :
+            (config.isOn("bypass", false) ? "Bypassed" : "Active") + "  ·  " +
+            (preset.toLowerCase() === "none" ? "Inline EQ" : preset)
+    readonly property string preset: config.value("preset", "none") || "none"
 
-    Accessible.role: Accessible.Button
-    Accessible.name: "Custom DSP"
-    activeFocusOnTab: true
-    Keys.onReturnPressed: opened = true
-    onVisibleChanged: if (!visible) opened = false
+    onClicked: {
+        // The list lives inside a clipped Flickable; the overlay must not.
+        var host = entry
+        while (host.parent)
+            host = host.parent
+        overlayHost = host
+    }
+    onVisibleChanged: if (!visible) overlayHost = null
 
-    Text {
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.leftMargin: 20
-        color: "#f2f2f2"
-        font.pixelSize: 25
-        text: "Custom DSP"
-    }
-    Rectangle {
-        width: 11; height: 11
-        anchors.right: parent.right
-        anchors.rightMargin: 25
-        anchors.verticalCenter: parent.verticalCenter
-        rotation: 45
-        color: "transparent"
-        Rectangle { width: 2; height: parent.height; anchors.right: parent.right; color: "#a4a4a4" }
-        Rectangle { width: parent.width; height: 2; color: "#a4a4a4" }
-    }
-    Rectangle {
-        height: 1
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        color: "#343434"
-    }
-    MouseArea { id: touch; anchors.fill: parent; onClicked: entry.opened = true }
-
-    function overlayParent() {
-        var item = entry
-        while (item.parent)
-            item = item.parent
-        return item
-    }
-
+    DspConfig { id: config; polling: entry.visible && !entry.overlayHost }
     Loader {
-        parent: entry.overlayParent()
+        parent: entry.overlayHost ? entry.overlayHost : entry
         anchors.fill: parent
         z: 10000
-        active: entry.opened
-        sourceComponent: CustomDspPanel { onClosed: entry.opened = false }
+        active: entry.overlayHost !== null
+        sourceComponent: CustomDspPanel { onClosed: entry.closePanel() }
+    }
+
+    function closePanel() {
+        overlayHost = null
+        config.refresh()
     }
 }

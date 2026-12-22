@@ -305,8 +305,11 @@ class TestDspUiPatcher(unittest.TestCase):
         disposable = b"".join(b"// " + hashlib.sha256(bytes([i])).hexdigest().encode() + b"\n"
                               for i in range(12))
         for offset, compressed, name, anchors in (
-            (30, True, "SoundEnhancementSetting.qml", b"Column { id: soundEnhancementSettingItems }\n"),
-            (1200, False, "PlayerWindow.qml", b"Item {\nid: header\n}\n"),
+            (30, True, "SoundEnhancementSetting.qml",
+             b"Flickable {\n"
+             b"height: (flickableAreaMaxHeight <= soundEnhancementSettingItems.height) ? flickableAreaMaxHeight : soundEnhancementSettingItems.height\n"
+             b"Column {\nid: soundEnhancementSettingItems\n}\n}\n"),
+            (1200, False, "MusicPlayerDefault.qml", b"    PlayerMetaDataArea {\n}\n"),
         ):
             source = b"// Test fixture\nimport QtQuick 2.3\nItem {\n" + disposable + anchors + b"}\n"
             body = (struct.pack(">I", len(source)) + zlib.compress(source) if compressed else source)
@@ -332,6 +335,27 @@ class TestDspUiPatcher(unittest.TestCase):
             broken[lo.offset + 8] ^= 0xff
             with self.assertRaisesRegex(ValueError, "zlib"):
                 ui_patcher.patch_player(broken)
+
+    def test_device_player_uses_screen_local_loaders_and_all_sound_routes(self) -> None:
+        original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
+                    "vendor" / "sony" / "bin" / "HgrmMediaPlayerApp")
+        if not original.is_file():
+            self.skipTest("local A50-port player not extracted")
+        stock = original.read_bytes()
+        patched = ui_patcher.patch_player(stock)
+        self.assertEqual(len(patched), 9_055_736)
+        self.assertEqual(ui_patcher.patch_player(patched), patched)
+        for slot in ui_patcher.SLOTS:
+            with self.subTest(slot=slot.name):
+                qml = ui_patcher.decode_slot(patched, slot)
+                if slot.patched is None:
+                    self.assertEqual(qml, ui_patcher.decode_slot(stock, slot))
+                    self.assertNotIn(b"CustomDsp", qml)
+                elif slot.name.startswith("MusicPlayerDefault"):
+                    self.assertIn(b"CustomDspQuickToggle.qml", qml)
+                    self.assertIn(b".is_activated", qml)
+                else:
+                    self.assertIn(b"CustomDspSettingsEntry.qml", qml)
 
 
 class TestDeployM2Adb(unittest.TestCase):
@@ -400,7 +424,8 @@ class TestDeployM2Adb(unittest.TestCase):
                         self.assertEqual(arm.call_count, int(fault == "runtime"))
 
     def run_install(self, existing=(), force_config=False, has_contents=True,
-                    reinstall=False, rollback=False, actual_version="2.30") -> List[str]:
+                    reinstall=False, rollback=False, actual_version="2.30",
+                    remount_error="", sync_error="", fail_verification=False) -> List[str]:
         expected_hashes = {
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
             deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
@@ -429,6 +454,10 @@ class TestDeployM2Adb(unittest.TestCase):
         def fake_runner(cmd, capture_output=True, text=True, check=False):
             joined = " ".join(cmd)
             calls.append(joined)
+            if remount_error and "mount -o remount,ro /system" in joined:
+                return shell_reply(cmd, remount_error, remote_status=1)
+            if sync_error and cmd[-1].startswith("( sync );"):
+                return shell_reply(cmd, sync_error, remote_status=1)
             stdout = ""
             if " pull " in joined:
                 if cmd[-2] == prop:
@@ -465,7 +494,8 @@ class TestDeployM2Adb(unittest.TestCase):
             if f"cp -p '{player}' '{backup}'" in joined:
                 expected_hashes[backup] = expected_hashes[player]
             if f"mv '{player}.custom-dsp-new' '{player}'" in joined:
-                expected_hashes[player] = expected_hashes[f"{player}.custom-dsp-new"]
+                expected_hashes[player] = ("0" * 64 if fail_verification else
+                                           expected_hashes[f"{player}.custom-dsp-new"])
             if "echo exists" in joined:
                 stdout = "exists\n" if any(f"'{p}'" in joined for p in existing) else "missing\n"
             if "if [ -d /contents ]; then echo yes; fi" in joined and has_contents:
@@ -512,7 +542,9 @@ class TestDeployM2Adb(unittest.TestCase):
     def test_install_verifies_sha_and_remounts_ro(self) -> None:
         calls = self.run_install()
         self.assertTrue(any("mount -o remount,rw /system" in c for c in calls))
-        self.assertTrue(any("mount -o remount,ro /system" in c for c in calls))
+        sync = next(i for i, c in enumerate(calls) if "( sync );" in c)
+        mount = next(i for i, c in enumerate(calls) if "mount -o remount,ro /system" in c)
+        self.assertLess(sync, mount)
         self.assertTrue(any("if [ ! -e '/system/vendor/sony/bin/hagodaemon.real' ]" in c for c in calls))
         self.assertTrue(any("cp -p" in c and deploy_m2_adb.DEVICE_PLAYER_REAL in c for c in calls))
         for name in deploy_m2_adb.UI_FILES:
@@ -520,6 +552,23 @@ class TestDeployM2Adb(unittest.TestCase):
         self.assertTrue(any(f"chmod 0660 '{deploy_m2_adb.DEVICE_DATA_INI}'" in c for c in calls))
         for path in (deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI):
             self.assertTrue(any(" push " in c and c.endswith(path) for c in calls))
+
+    def test_install_succeeds_when_synced_read_only_remount_is_busy(self) -> None:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.run_install(remount_error="mount: /system: Device or resource busy")
+        self.assertIn("[install] Note: /system busy until reboot (synced); reboot to remount ro cleanly",
+                      output.getvalue())
+
+    def test_install_does_not_ignore_other_remount_or_sync_failures(self) -> None:
+        with self.assertRaisesRegex(deploy_m2_adb.AdbError, "Permission denied"):
+            self.run_install(remount_error="mount: /system: Permission denied")
+        with self.assertRaisesRegex(deploy_m2_adb.AdbError, "sync: Device or resource busy"):
+            self.run_install(sync_error="sync: Device or resource busy")
+
+    def test_busy_remount_does_not_hide_failed_install_verification(self) -> None:
+        with self.assertRaisesRegex(deploy_m2_adb.AdbError, "SHA-256 mismatch"):
+            self.run_install(fail_verification=True, remount_error="mount: Device or resource busy")
 
     def test_reinstall_patches_backup_without_overwriting_it(self) -> None:
         calls = self.run_install(reinstall=True)

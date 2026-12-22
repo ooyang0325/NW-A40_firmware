@@ -49,6 +49,10 @@ class AdbError(RuntimeError):
     """Raised when an ADB command fails."""
 
 
+class RemountBusyError(AdbError):
+    """Raised when a synced /system cannot be remounted read-only yet."""
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -102,7 +106,14 @@ class AdbClient:
 
     def remount_system(self, rw: bool) -> None:
         mode = "rw" if rw else "ro"
-        self.shell(f"mount -o remount,{mode} /system")
+        if not rw:
+            self.shell("sync")
+        try:
+            self.shell(f"mount -o remount,{mode} /system")
+        except AdbError as exc:
+            if not rw and "device or resource busy" in str(exc).lower():
+                raise RemountBusyError(str(exc)) from exc
+            raise
 
     def remote_sha256(self, remote: str) -> Optional[str]:
         out = self.shell(
@@ -350,6 +361,7 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
 
     print("[install] Remounting /system rw...")
     adb.remount_system(rw=True)
+    verified = False
     try:
         if (adb.remote_sha256(DEVICE_VERSION) != original_version_hash
                 or _version_metadata(adb, DEVICE_VERSION) != metadata):
@@ -425,12 +437,20 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
         updated_hash = sha256_file(build_prop)
         if updated_hash != original_version_hash:
             _replace_version(adb, DEVICE_VERSION, updated_hash, metadata, build_prop)
-        print(f"[install] Installation complete (firmware {version}). Reboot to activate changes.")
-        return 0
+        verified = True
     finally:
         adb.shell(f"busybox rm -f '{staged_player}'", check=False)
         print("[install] Remounting /system ro...")
-        adb.remount_system(rw=False)
+        try:
+            adb.remount_system(rw=False)
+        except RemountBusyError:
+            if verified:
+                print("[install] Note: /system busy until reboot (synced); reboot to remount ro cleanly")
+            else:
+                print("[install] Warning: /system is still writable after the failed install.",
+                      file=sys.stderr)
+    print(f"[install] Installation complete (firmware {version}). Reboot to activate changes.")
+    return 0
 
 
 def cmd_uninstall(adb: AdbClient) -> int:

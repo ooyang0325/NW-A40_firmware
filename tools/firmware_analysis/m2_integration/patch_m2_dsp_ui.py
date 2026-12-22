@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Install Custom DSP QML loaders in the NW-A40 A50-port fixed Qt RCC slots."""
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import os
@@ -19,23 +21,38 @@ class Slot:
     offset: int
     size: int
     original: str
-    patched: str
+    patched: str | None
     compressed: bool
 
 
 SLOTS = (
     Slot("SoundEnhancementSetting.qml", 0x66EDF0, 1592,
          "3e12c3f8f277301b061681bcb492896ba2338821972a5cda3ebb85341c7d8d1f",
-         "6053393aa7d8cfa93aab36467f7ccb6a6112e5f52f3d7c60e9962beb61ab6b5d", True),
+         "3648a0a1c6233f992f10e6bc3838d65e2345099b35f29969d47cf1f31b5c7401", True),
+    Slot("SettingTop.qml", 0x649C04, 4855,
+         "cb0dd8ce10a7b07cd334fecee49b8333d42990f1b604eb14429bd98cbcc904ed",
+         "13435875cc1c64f479af94c1cf6f9df8f9816ba7a03940621172f25518c67402", True),
+    Slot("SoundSettingHeader.qml", 0x6713CB, 1730,
+         "bcedaba989e128c4bb927cf55d1b5a6978d096f435d0d78fd82df5c2a2c64643",
+         "a2efd2a835affb6d7a1c92781f85f8a60810b31ff9d91e10e8b5a92fa83415fe", False),
+    Slot("MusicPlayerDefault.qml", 0x634B82, 2795,
+         "70490789efa925a94aa3a4a1cba07dc6f4c2e654f2a34193db2dd57344284f8b",
+         "5f842b02d13b2c4faa9b9bc3913534a43006fe5dd0307ba81747b873be895dfc", False),
+    Slot("MusicPlayerDefaultForSimpleMode.qml", 0x635671, 2353,
+         "e5c64f8b2cc20057eda253490deb34936ea2a4899c0221ed534238ccc2cefd6e",
+         "c102f0455511d7848ff98376a5ee5520cc244e4372cf3f7f8a713f27226a23c1", True),
+    # Refuse v2.30's shell-wide loaders even if the other slots look pristine.
     Slot("PlayerWindow.qml", 0x5E3108, 2357,
          "31d8d549dcff2c47826d86509cf6945fc97b99639794f7d461ecbad6ea0bb32b",
-         "945fc8484384977e9faadb5e6a9dba00234be5f9afbdbe0760afa289e22d7146", False),
+         None, False),
     Slot("PlayerWindowForSimpleMode.qml", 0x5E2D0C, 1016,
          "ba6c815f1b47b07a6f5d554d1749f97d291b12fbb2a8c92c12d8592372ea464a",
-         "2a143bc69b92caa6c7a41b2e2209db835cf9c0293c2257c7d7bcf3ed5aa6fdd4", True),
+         None, True),
 )
 
-ENTRY = f'Loader {{ source: "{UI_URL}CustomDspSettingsEntry.qml" }}'
+ENTRY_URL = f'"{UI_URL}CustomDspSettingsEntry.qml"'
+ENTRY = f'Loader {{ width: 480; height: 84; source: {ENTRY_URL} }}'
+QUICK_URL = f'"{UI_URL}CustomDspQuickToggle.qml"'
 
 
 def decode_slot(data, slot):
@@ -49,7 +66,7 @@ def decode_slot(data, slot):
     if not slot.compressed:
         return body
     raw_size = struct.unpack_from(">I", body)[0]
-    if not 0 < raw_size <= 16384:
+    if not 0 < raw_size <= 65536:
         raise ValueError(f"{slot.name}: invalid raw QML size {raw_size}")
     try:
         decoder = zlib.decompressobj()
@@ -72,17 +89,44 @@ def inject(source, name):
     if name == "SoundEnhancementSetting.qml":
         anchor = "id: soundEnhancementSettingItems"
         text = replace_once(text, anchor, anchor + "\n" + ENTRY)
+        text = replace_once(text,
+                            "height: (flickableAreaMaxHeight <= soundEnhancementSettingItems.height) ? flickableAreaMaxHeight : soundEnhancementSettingItems.height",
+                            "height: Math.min(Math.max(84, base.height - y), soundEnhancementSettingItems.height)\n        clip: true")
+    elif name == "SettingTop.qml":
+        anchor = 'title: qsTr("020128") + viewstyle.empty_string'
+        start = text.index(anchor)
+        end = text.index("\n            }", start) + len("\n            }")
+        text = replace_once(text, text[start:end], text[start:end] + "\n" + ENTRY)
+    elif name == "SoundSettingHeader.qml":
+        text = replace_once(text, "        readonly property int titleRightMargin: 88\n", "")
+        text = replace_once(text, "right: parent.left; rightMargin: p.titleRightMargin;",
+                            "right: dspEntry.left; rightMargin: 8;")
+        text = replace_once(text, "id: title\n", "id: title\n        elide: Text.ElideRight\n")
+        anchor = "    states: ["
+        text = replace_once(text, anchor,
+                            '    Loader { id: dspEntry; x: 240; y: 1; width: 148; height: 88\n'
+                            f'        source: {ENTRY_URL}; onLoaded: item.shortcut = true }}\n\n{anchor}')
+    elif name == "MusicPlayerDefault.qml":
+        anchor = "    PlayerMetaDataArea {"
+        text = replace_once(text, anchor,
+                            '    Loader { width: (musicPlayerDefault.width - p.coverArtDimension) / 2; height: 44\n'
+                            f'        active: musicPlayerDefault.is_activated; source: {QUICK_URL} }}\n'
+                            + anchor)
+    elif name == "MusicPlayerDefaultForSimpleMode.qml":
+        start = text.index("    id: sound_quality_info")
+        end = text.index("    sound_quality_text:", start)
+        strip = text[start:end]
+        text = replace_once(text, strip, strip.replace("width: 440", "width: 412")
+                            .replace("leftMargin: 20", "leftMargin: 48"))
+        anchor = "  PlayerMetaDataAreaForSimpleMode"
+        text = replace_once(text, anchor,
+                            '  Loader { active: base.is_activated\n'
+                            '    y: output_audio_info.visible ? p.cover_art_top_margin_in_output_audio_connect : 0\n'
+                            '    width: output_audio_info.visible ? (base.width - p.cover_art_dimension_in_output_audio_connect) / 2 : 48\n'
+                            '    height: output_audio_info.visible ? 44 : p.cover_art_top_margin\n'
+                            f'    source: {QUICK_URL} }}\n' + anchor)
     else:
-        simple = name == "PlayerWindowForSimpleMode.qml"
-        top = 33 if simple else 6
-        visible = "visible: !header_blind.is_bliding; " if simple else ""
-        quick = (f'Loader {{ width: 62; height: 48; z: 1; {visible}'
-                 f'anchors {{ top: header.bottom; left: parent.left; topMargin: {top}; leftMargin: 5 }}\n'
-                 f'source: "{UI_URL}CustomDspQuickToggle.qml" }}')
-        text = text.rstrip()
-        if not text.endswith("}") or text.count("id: header\n") != 1:
-            raise ValueError(f"{name}: expected one playback header and a root closing brace")
-        text = text[:-1] + quick + "\n}\n"
+        raise ValueError(f"Unknown QML patch target: {name}")
     # Keep the original copyright header; discard standalone comments and
     # indentation from these fingerprinted inputs to reclaim the RCC capacity.
     prefix, body = text.split("\nimport ", 1)
@@ -104,9 +148,11 @@ def patch_player(data):
             states.append("patched")
             continue
         if fingerprint != slot.original:
-            raise ValueError(f"{slot.name}: incompatible original QML")
+            raise ValueError(f"{slot.name}: incompatible original QML; start from its original backup")
         if struct.unpack_from(">I", data, slot.offset)[0] != slot.size:
             raise ValueError(f"{slot.name}: unexpected original RCC slot size")
+        if slot.patched is None:
+            continue
         raw = inject(source, slot.name)
         body = (struct.pack(">I", len(raw)) + zlib.compress(raw, 9)
                 if slot.compressed else raw)

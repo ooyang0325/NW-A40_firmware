@@ -1,12 +1,20 @@
 # Milestone 2 (v2.30) On-Device Integration — Sony NW-A40 (MrWalkman A50-Port)
 
-This directory integrates the native ARMv7-hf DSP engine with the Walkman player. Open **Sound Settings → Custom DSP** for the full control panel, or tap **DSP / BYP** in Now Playing for quick A/B comparison.
+This directory integrates the native ARMv7-hf DSP engine with the Walkman player. Open **Settings → Sound Settings → Custom DSP**, or tap **Custom DSP** in the header of the swipe-down Sound Settings views. Tap **DSP / BYP** in Now Playing to compare active and bypassed playback.
 
 ## Architecture
 
 - **Per-service wrapper:** Only `SoundServiceFw` receives the DSP `LD_PRELOAD`. The `appmgrservice` parent starts `HgrmMediaPlayerApp` without preload and exports the local QML XHR flags for compatibility. Sony's Qt 5.3.2 library predates those flags; upstream Qt 5.3.2 implements local GET/PUT without them.
-- **Player patch:** Fixed Qt RCC edits load the external QML assets from Sound Settings and the normal/Simple Mode player shells. The patcher fingerprints the original resources, verifies zlib integrity, and does not change ELF size or offsets. Sony binaries are pulled locally at installation; none are part of the source distribution.
+- **Player patch:** The DSP badge loads inside the active normal/Simple Mode Now Playing pages, not their shared player shells. The main and detailed audio settings lists get an 84-pixel Custom DSP row; native effect screens get a shortcut in their shared 90-pixel header. Both open the same full-screen panel above the current page. Its 88-pixel title bar and switch imagery match the stock settings controls. The patcher fingerprints the original resources, verifies zlib integrity, and does not change ELF size or offsets. Sony binaries are pulled locally at installation; none are part of the source distribution.
 - **Atomic boot-guard**: Before launching `SoundServiceFw`, `/data/custom_dsp/bootcount` is atomically incremented. If `SoundServiceFw` stays alive past 10 seconds, `bootcount` is reset to `0`. After 3 consecutive early crashes, `/data/custom_dsp/disabled` is created automatically and `hagodaemon.real` launches without `LD_PRELOAD`.
+
+The badge and artwork bounds below use `(x, y, width, height)` in **Now Playing content coordinates**. With the standard 28-pixel status bar, add 28 to `y` for screen coordinates. The stock transport row is at `y=618–727` when shown; the navigation bar is at `y=728–799`.
+
+| Now Playing mode | DSP/BYP touch bounds | Artwork bounds |
+| --- | --- | --- |
+| Normal | `(0, 0, 40, 44)` | `(40, 8, 400, 400)` |
+| Simple | `(0, 0, 48, 28)` | `(0, 28, 480, 480)` |
+| Simple with USB/BT audio output | `(0, 92, 40, 44)` | `(40, 92, 400, 400)` |
 
 ## Files
 
@@ -37,6 +45,9 @@ Extract the entire release archive. Install Python 3 and [ADB platform-tools](ht
    ```
    Reboot the Walkman after installation. Existing DSP INIs are preserved;
    add `--force-config` to explicitly replace them with defaults.
+   If the running player keeps `/system` busy after a verified install, the
+   installer syncs writes and succeeds with a note to reboot for a clean
+   read-only remount.
    Installation first checks for ARMv7, Linux 3.10.x, both native Sony binaries,
    at least 4096 KiB free on `/system` and 2048 KiB on `/data`, and a passing
    `LD_BIND_NOW=1` test with the new DSP libraries in `/tmp`. No `/system` writes
@@ -69,7 +80,7 @@ retains the backup.
 ## Configuration & Hotkeys
 
 - The engine reads the media INI when available, otherwise `/data/custom_dsp/custom_dsp.ini`. The panel updates the active file and mirrors the changed setting to the data fallback when available, without replacing either file's inline filters. Both Sony processes use UID/GID 100; the data INI is group-writable, while the parent directory stays root-owned and non-writable so neither process can replace boot-guard files.
-- Copy AutoEQ `.txt` files to `WALKMAN/DSP` or `/data/custom_dsp`. Choose one in the panel or set `preset=filename.txt` in the INI. **Inline INI** (`preset=none`) restores the built-in lines. The list refreshes about every two seconds.
+- Copy AutoEQ `.txt` files to `WALKMAN/DSP` or `/data/custom_dsp`. Choose one in the panel or set `preset=filename.txt` in the INI. **Inline EQ** (`preset=none`) restores the filters from the INI. The list refreshes about every two seconds.
 - INI changes hot-reload within **250 ms**; bypass transitions crossfade over **50 ms**. The HOLD monitor is **off by default**. Setting `CUSTOM_DSP_HOTKEY=1` in SoundServiceFw's launch environment explicitly re-enables it.
 
 ## Emergency Disable & Rollback
