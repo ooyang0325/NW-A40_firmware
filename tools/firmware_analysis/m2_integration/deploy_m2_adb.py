@@ -135,7 +135,22 @@ def cmd_test_arm(adb: AdbClient) -> int:
         )
 
 
-def cmd_install(adb: AdbClient) -> int:
+def _install_config(adb: AdbClient, template: Path, remote: str, force: bool) -> None:
+    if not force:
+        status = adb.shell(
+            f"if [ -e '{remote}' ] || [ -L '{remote}' ]; then echo exists; else echo missing; fi"
+        )
+        if status == "exists":
+            print(f"[install] Preserving {remote}")
+            return
+        if status != "missing":
+            raise AdbError(f"Could not check whether {remote} exists: {status!r}")
+    adb.push(template, remote)
+    # /contents can be FAT, where per-file permissions are not supported.
+    adb.shell(f"chmod 0644 '{remote}'", check=(remote == DEVICE_DATA_INI))
+
+
+def cmd_install(adb: AdbClient, *, force_config: bool = False) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
@@ -168,18 +183,13 @@ def cmd_install(adb: AdbClient) -> int:
             f"chown 0:0 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}'"
         )
 
-        print("[install] Installing default custom_dsp.ini and resetting bootcount...")
+        print("[install] Checking DSP configs and resetting bootcount...")
         adb.shell(f"mkdir -p '{DEVICE_STATE_DIR}' && chmod 0755 '{DEVICE_STATE_DIR}'")
-        adb.push(ini_file, DEVICE_DATA_INI)
-        adb.shell(f"chmod 0644 '{DEVICE_DATA_INI}'")
-        adb.shell(
-            f"if [ -d /contents ]; then mkdir -p '{DEVICE_CONTENTS_DIR}'; fi",
-            check=False,
-        )
-        has_contents = adb.shell("if [ -d /contents ]; then echo yes; fi", check=False)
+        _install_config(adb, ini_file, DEVICE_DATA_INI, force_config)
+        has_contents = adb.shell("if [ -d /contents ]; then echo yes; fi")
         if has_contents == "yes":
-            adb.push(ini_file, DEVICE_CONTENTS_INI)
-            adb.shell(f"chmod 0644 '{DEVICE_CONTENTS_INI}'", check=False)
+            adb.shell(f"mkdir -p '{DEVICE_CONTENTS_DIR}'")
+            _install_config(adb, ini_file, DEVICE_CONTENTS_INI, force_config)
 
         adb.shell(
             f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && rm -f '{DEVICE_DISABLED}'"
@@ -296,19 +306,22 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--rollback", action="store_true", help="Alias for --uninstall")
     group.add_argument("--status", action="store_true", help="Inspect device installation and /proc/<pid>/maps")
     group.add_argument("--test-arm", action="store_true", help="Run test_custom_dsp_arm on device in /tmp")
+    parser.add_argument("--force-config", action="store_true", help="With --install, replace existing DSP configs")
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.force_config and not args.install:
+        parser.error("--force-config requires --install")
     adb = AdbClient(adb_path=args.adb, serial=args.serial)
 
     try:
         if args.test_arm:
             return cmd_test_arm(adb)
         if args.install:
-            return cmd_install(adb)
+            return cmd_install(adb, force_config=args.force_config)
         if args.uninstall or args.rollback:
             return cmd_uninstall(adb)
         if args.status:

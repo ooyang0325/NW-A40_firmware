@@ -271,8 +271,15 @@ class TestDeployM2Adb(unittest.TestCase):
     def test_cli_help(self) -> None:
         proc = subprocess.run([sys.executable, str(DEPLOY_PY), "--help"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
-        for flag in ("--install", "--uninstall", "--rollback", "--status", "--test-arm"):
+        for flag in ("--install", "--uninstall", "--rollback", "--status", "--test-arm", "--force-config"):
             self.assertIn(flag, proc.stdout)
+
+    def test_force_config_requires_install(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(DEPLOY_PY), "--status", "--force-config"], capture_output=True, text=True
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--force-config requires --install", proc.stderr)
 
     def test_test_arm_cleans_up_on_failure(self) -> None:
         calls: List[List[str]] = []
@@ -288,7 +295,7 @@ class TestDeployM2Adb(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(any("busybox rm -rf /tmp/tests '/tmp/test_custom_dsp_arm'" in " ".join(c) for c in calls))
 
-    def test_install_verifies_sha_and_remounts_ro(self) -> None:
+    def run_install(self, existing=(), force_config=False, has_contents=True) -> List[str]:
         expected_hashes = {
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
             deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
@@ -300,7 +307,9 @@ class TestDeployM2Adb(unittest.TestCase):
             joined = " ".join(cmd)
             calls.append(joined)
             stdout = ""
-            if "echo yes" in joined:
+            if "echo exists" in joined:
+                stdout = "exists\n" if any(f"'{p}'" in joined for p in existing) else "missing\n"
+            if "if [ -d /contents ]; then echo yes; fi" in joined and has_contents:
                 stdout = "yes\n"
             for remote, digest in expected_hashes.items():
                 if f"sha256sum '{remote}'" in joined:
@@ -309,11 +318,36 @@ class TestDeployM2Adb(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
-        rc = deploy_m2_adb.cmd_install(adb)
+        rc = deploy_m2_adb.cmd_install(adb, force_config=force_config)
         self.assertEqual(rc, 0)
+        return calls
+
+    def test_install_verifies_sha_and_remounts_ro(self) -> None:
+        calls = self.run_install()
         self.assertTrue(any("mount -o remount,rw /system" in c for c in calls))
         self.assertTrue(any("mount -o remount,ro /system" in c for c in calls))
         self.assertTrue(any("if [ ! -e '/system/vendor/sony/bin/hagodaemon.real' ]" in c for c in calls))
+        for path in (deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI):
+            self.assertTrue(any(" push " in c and c.endswith(path) for c in calls))
+
+    def test_install_preserves_each_existing_config(self) -> None:
+        data, contents = deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI
+        for existing, missing in ((data, contents), (contents, data)):
+            with self.subTest(existing=existing):
+                calls = self.run_install(existing=(existing,))
+                self.assertFalse(any(" push " in c and c.endswith(existing) for c in calls))
+                self.assertFalse(any(f"chmod 0644 '{existing}'" in c for c in calls))
+                self.assertTrue(any(" push " in c and c.endswith(missing) for c in calls))
+
+    def test_install_force_overwrites_existing_configs(self) -> None:
+        paths = (deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI)
+        calls = self.run_install(existing=paths, force_config=True)
+        for path in paths:
+            self.assertTrue(any(" push " in c and c.endswith(path) for c in calls))
+
+    def test_install_skips_contents_when_unavailable(self) -> None:
+        calls = self.run_install(has_contents=False)
+        self.assertFalse(any(deploy_m2_adb.DEVICE_CONTENTS_DIR in c for c in calls))
 
     def test_uninstall_restores_backup_and_remounts_ro(self) -> None:
         calls: List[str] = []

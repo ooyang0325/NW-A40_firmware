@@ -27,7 +27,8 @@ This directory contains the on-device deployment, boot-guard wrapper, and config
    ```powershell
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
    ```
-   Reboot the Walkman after installation.
+   Reboot the Walkman after installation. Existing DSP INIs are preserved;
+   add `--force-config` to explicitly replace them with defaults.
 
 3. **Verify live status & `/proc/<pid>/maps`**:
    ```powershell
@@ -38,7 +39,7 @@ This directory contains the on-device deployment, boot-guard wrapper, and config
 ## Configuration & Hotkeys
 
 - Edit `/contents/WALKMAN/DSP/custom_dsp.ini` (or `/data/custom_dsp/custom_dsp.ini`). Changes are hot-reloaded within **250 ms** with a **50 ms** crossfade on bypass transitions.
-- **Hardware Bypass Hotkey**: Hold **Vol+ and Vol-** simultaneously for **1.5 seconds** to toggle DSP bypass on/off (suppressed when the HOLD switch is active).
+- **Hardware Bypass Hotkey**: Start with HOLD off and slide the switch **ON → OFF → ON → OFF** within **1.5 seconds**. The final OFF toggles DSP bypass once and leaves the player unlocked. No volume buttons are involved.
 
 ## Emergency Disable & Rollback
 

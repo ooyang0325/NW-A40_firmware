@@ -1,4 +1,4 @@
-#include "../custom_dsp.h"
+#include "../dsp_internal.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -177,6 +177,29 @@ static int formats(void) {
     dsp_destroy(e); return 0;
 }
 
+static int hold_hotkey(void) {
+    dsp_hold_gesture gesture={0,0};
+
+    CHECK(!dsp_hold_gesture_update(&gesture,0,0)); /* Already locked at startup. */
+    CHECK(!dsp_hold_gesture_update(&gesture,1,100));
+    CHECK(!dsp_hold_gesture_update(&gesture,2,200));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,250));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,500));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,1000));
+    CHECK(dsp_hold_gesture_update(&gesture,0,1600));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,1601));
+
+    CHECK(!dsp_hold_gesture_update(&gesture,1,2000));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,2200));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,2400));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,3501)); /* A slow gesture never fires. */
+    CHECK(!dsp_hold_gesture_update(&gesture,1,4000));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,4100));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,4200));
+    CHECK(dsp_hold_gesture_update(&gesture,0,4300));
+    return 0;
+}
+
 #ifdef DSP_TEST_ALSA_HOOK
 static int wired_alsa(void) {
     struct mock_pcm pcm={{192000,2,10},NULL,{0},1,0};
@@ -212,6 +235,7 @@ static int wired_alsa(void) {
 
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
+    if (!result) result=hold_hotkey();
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();
 #endif

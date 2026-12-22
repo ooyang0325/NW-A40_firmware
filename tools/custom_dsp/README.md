@@ -96,7 +96,12 @@ right, positive attenuates left. ReplayGain modes are `off`, `track`, `album`.
 EQ auto-preamp scans 20 Hz–20 kHz and only applies negative headroom; manual
 preamp is additional. The limiter is always backed by hard PCM clipping guards.
 
-`dsp_hotkey_start(callback, context)` on Linux monitors `/dev/input/event*`;
-simultaneous Vol+ and Vol- held 1.5 seconds invokes the callback once per hold.
-HOLD switch events suppress detection. The callback can call
+On the NW-A40, start with HOLD off and slide the switch **ON → OFF → ON → OFF**
+within 1.5 seconds. The final OFF toggles DSP bypass once, leaving the player
+unlocked. No volume or playback buttons are needed; a single lock/unlock cycle
+doesn't toggle bypass.
+
+`dsp_hotkey_start(callback, context)` passively reads Sony's `icx_key` input
+device. It doesn't grab or inject events, so the stock HOLD switch and buttons
+keep their normal behavior, even if the monitor stops. The callback can call
 `dsp_alsa_toggle_bypass` from the shim (or `dsp_set_bypass` on its engine).

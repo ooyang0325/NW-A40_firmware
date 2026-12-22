@@ -31,4 +31,11 @@ void dsp_tag_value(dsp_replaygain_tags *tags, const char *key, const char *value
 int dsp_config_text(const char *path, char **text);
 int dsp_config_write(dsp_engine *engine, const dsp_config *config);
 
+typedef struct {
+    unsigned int edges;
+    long long started_ms;
+} dsp_hold_gesture;
+
+int dsp_hold_gesture_update(dsp_hold_gesture *gesture, int value, long long event_ms);
+
 #endif
