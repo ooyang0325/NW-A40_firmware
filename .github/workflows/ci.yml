@@ -23,9 +23,13 @@ jobs:
 
       - name: Install ARMv7 hard-float cross-compiler and Python ELF tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
-          python3 -m pip install --no-cache-dir pyelftools
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::ForceIPv4=true"
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            sudo apt-get update $APT_OPTS -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          else
+            sudo apt-get update $APT_OPTS -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          fi
+          sudo apt-get install -y --no-install-recommends $APT_OPTS gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools
 
       - name: Build and run C99 host unit tests (-Wall -Wextra -Werror -pedantic)
         working-directory: tools/custom_dsp
@@ -40,7 +44,7 @@ jobs:
       - name: Verify ARMv7 ELF attributes and GLIBC <= 2.15 ABI compatibility
         working-directory: tools/custom_dsp
         run: |
-          python3 tests/verify_arm_abi.py
+          /usr/bin/python3 tests/verify_arm_abi.py
 
       - name: Package ARMv7 NEON DSP artifacts and SHA-256 checksums
         run: |

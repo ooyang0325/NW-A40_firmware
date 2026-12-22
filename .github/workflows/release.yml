@@ -29,8 +29,13 @@ jobs:
           persist-credentials: false
       - name: Install cross-compiler and ELF verifier dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::ForceIPv4=true"
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            sudo apt-get update $APT_OPTS -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          else
+            sudo apt-get update $APT_OPTS -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          fi
+          sudo apt-get install -y --no-install-recommends $APT_OPTS \
             gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools
       - name: Run strict C99 host tests and build ARMv7-hf NEON binaries
         working-directory: tools/custom_dsp
