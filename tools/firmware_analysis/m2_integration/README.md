@@ -15,30 +15,56 @@ This directory integrates the native ARMv7-hf DSP engine with the Walkman player
 | `hagodaemon_dsp_wrapper.sh` | POSIX `/system/bin/sh` wrapper with service filter, kill-switch, and boot-guard |
 | `custom_dsp.ini` | Safe flat/bypass-ready default configuration template |
 | `deploy_m2_adb.py` | ADB deployment, ARM test runner, status probe, and rollback tool |
+| `VERSION` | Default Sony-format version stamp (`2.30`) |
 | `patch_m2_dsp_ui.py` | Offline fixed-slot RCC patcher |
+| `launchers/*.bat` | Windows install, rollback, and status launchers |
+| `release_leak_scan.py` | Release policy scanner for a staging directory, ZIP, or `.tar.gz` |
 | `ui/*.qml` | Touch controls, launcher row, Now Playing toggle, and XHR settings I/O |
 | `test_m2_integration.py` | Unit & integration test suite |
 
 ## Quick Start
+
+Extract the entire release archive. Install Python 3 and [ADB platform-tools](https://developer.android.com/tools/releases/platform-tools) separately; the archives do not include ADB or Sony firmware. For a Windows checkout, the tool also checks the repository's `tools\platform-tools\adb.exe`. On Windows, double-click `install_custom_dsp.bat`, `status_custom_dsp.bat`, or `rollback_custom_dsp.bat` in `tools\firmware_analysis\m2_integration\launchers`. On Linux or macOS, run the same Python CLI with `python3`, using `/` in local paths.
 
 1. **Run on-device ARM unit tests** (non-destructive, runs in `/tmp` and cleans up):
    ```powershell
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --test-arm
    ```
 
-2. **Install to device** (backs up `hagodaemon` and `HgrmMediaPlayerApp` once, verifies installed hashes, remounts `/system` ro):
+2. **Install to device** (backs up `hagodaemon`, `HgrmMediaPlayerApp`, and `build.prop`, verifies installed hashes, and remounts `/system` read-only):
    ```powershell
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
    ```
    Reboot the Walkman after installation. Existing DSP INIs are preserved;
    add `--force-config` to explicitly replace them with defaults.
+   Installation first checks for ARMv7, Linux 3.10.x, both native Sony binaries,
+   at least 4096 KiB free on `/system` and 2048 KiB on `/data`, and a passing
+   `LD_BIND_NOW=1` test with the new DSP libraries in `/tmp`. No `/system` writes
+   occur unless those gates pass or you explicitly use `--skip-preflight`.
 
 3. **Verify live status & `/proc/<pid>/maps`**:
    ```powershell
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
    ```
    Confirm both `libCustomDspHook.so` and `libCustomDsp.so` show `LOADED`.
-   The same command reports the player patch and each installed QML asset.
+   The same command reports the player patch, installed QML assets, and the
+   version on disk. A different running version is shown until you reboot.
+
+### Firmware version
+
+On the inspected NW-A40, `/build.prop` links to `/system/build.prop`. The
+Sony properties were `ro.sony.version=2.20` and
+`ro.sony.swid=03.01.E.2.20.00`, each present twice with identical values.
+The player's Unit Information page binds to `DeviceInfoViewModel.softwareVersion`.
+The installer updates every copy of these two properties, leaving the rest of
+the file unchanged; it does not flash a Sony firmware image. The installed
+version defaults to `VERSION`. To override it, add `--version 2.30` (Sony
+`N.NN` format) to `--install`.
+
+The original file is saved once as `/system/build.prop.real`. The deployer
+checks the staged and final file hashes, permissions, and ownership before
+reporting success. Rollback restores the original file byte for byte and
+retains the backup.
 
 ## Configuration & Hotkeys
 
@@ -53,4 +79,14 @@ This directory integrates the native ARMv7-hf DSP engine with the Walkman player
   ```powershell
   python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --rollback
   ```
-  This restores both original binaries, deletes the installed QML assets, and preserves both DSP INIs and your presets.
+  This restores both original binaries and the original version properties,
+  deletes the installed QML assets, and preserves both DSP INIs and your
+  presets. Reboot after rollback.
+
+## Release workflow
+
+Run **NW-A40 Safe Release** manually with `version: 2.30` to build,
+package, and scan without publishing. To publish, push a `vN.NN` tag. The
+publish job verifies the checksums, attests both archives, and uses the
+`release` environment. Configure required reviewers and restrict deployment
+to release tags in the repository's environment settings.

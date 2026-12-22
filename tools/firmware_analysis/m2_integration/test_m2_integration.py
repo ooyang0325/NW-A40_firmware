@@ -5,12 +5,18 @@ from __future__ import annotations
 
 import os
 import hashlib
+import io
+import re
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+from tempfile import TemporaryDirectory
 import unittest
+import zipfile
 import zlib
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import List
 from unittest.mock import patch
@@ -25,6 +31,13 @@ DEPLOY_PY = M2_DIR / "deploy_m2_adb.py"
 sys.path.insert(0, str(M2_DIR))
 import deploy_m2_adb  # noqa: E402
 import patch_m2_dsp_ui as ui_patcher  # noqa: E402
+import release_leak_scan  # noqa: E402
+
+
+def shell_reply(cmd, stdout="", remote_status=0):
+    if "__NW_A40_SHELL_EXIT__=" in cmd[-1]:
+        stdout += f"\n__NW_A40_SHELL_EXIT__={remote_status}\n"
+    return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
 
 
 def find_sh() -> str:
@@ -325,7 +338,8 @@ class TestDeployM2Adb(unittest.TestCase):
     def test_cli_help(self) -> None:
         proc = subprocess.run([sys.executable, str(DEPLOY_PY), "--help"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
-        for flag in ("--install", "--uninstall", "--rollback", "--status", "--test-arm", "--force-config"):
+        for flag in ("--install", "--uninstall", "--rollback", "--status", "--test-arm",
+                     "--force-config", "--skip-preflight", "--version"):
             self.assertIn(flag, proc.stdout)
 
     def test_force_config_requires_install(self) -> None:
@@ -341,15 +355,52 @@ class TestDeployM2Adb(unittest.TestCase):
         def fake_runner(cmd, capture_output=True, text=True, check=False):
             calls.append(cmd)
             joined = " ".join(cmd)
-            rc = 1 if "LD_LIBRARY_PATH=/tmp /tmp/test_custom_dsp_arm" in joined else 0
-            return subprocess.CompletedProcess(cmd, rc, stdout="fail\n" if rc else "", stderr="")
+            if "LD_BIND_NOW=1" in joined:
+                # The older device reports transport success even if the command fails.
+                return shell_reply(cmd, "custom DSP tests: PASS\n", 1)
+            return shell_reply(cmd)
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         rc = deploy_m2_adb.cmd_test_arm(adb)
         self.assertEqual(rc, 1)
-        self.assertTrue(any("busybox rm -rf /tmp/tests '/tmp/test_custom_dsp_arm'" in " ".join(c) for c in calls))
+        arm_command = next(c[-1] for c in calls if "LD_BIND_NOW=1" in c[-1])
+        work = re.search(r"/tmp/nw-a40-dsp-[a-f0-9]+", arm_command).group()
+        self.assertIn(f"LD_PRELOAD='{work}/libCustomDspHook.so'", arm_command)
+        self.assertIn(f"busybox rm -rf '{work}'", calls[-1][-1])
 
-    def run_install(self, existing=(), force_config=False, has_contents=True, reinstall=False) -> List[str]:
+    def test_preflight_validates_arch_kernel_files_disk_and_runs_test(self) -> None:
+        rows = "Filesystem 1K-blocks Used Available Use% Mounted on\n"
+        mount = {"/system": 4096, "/data": 2048}
+        for fault in (None, "arch", "kernel", "file", "/system", "/data", "runtime"):
+            with self.subTest(fault=fault):
+                def fake_runner(cmd, **kwargs):
+                    script = cmd[-1]
+                    out = ""
+                    if "uname -m" in script:
+                        out = "i686" if fault == "arch" else "armv7l"
+                    elif "uname -r" in script:
+                        out = "5.10.0" if fault == "kernel" else "3.10.26"
+                    elif "echo yes" in script:
+                        out = "" if fault == "file" else "yes"
+                    elif "df -k " in script:
+                        path = next(p for p in mount if "df -k " + p in script)
+                        out = rows + f"/dev/long\n 65536 32768 {mount[path] - (fault == path)} 33% {path}"
+                    return shell_reply(cmd, out)
+
+                adb = deploy_m2_adb.AdbClient(runner=fake_runner)
+                with patch.object(deploy_m2_adb, "cmd_test_arm", return_value=int(fault == "runtime")) as arm:
+                    if fault is None:
+                        deploy_m2_adb.preflight(adb)
+                        arm.assert_called_once_with(adb)
+                    else:
+                        with patch.object(adb, "remount_system") as remount:
+                            with self.assertRaisesRegex(deploy_m2_adb.AdbError, "Pre-flight"):
+                                deploy_m2_adb.cmd_install(adb)
+                            remount.assert_not_called()
+                        self.assertEqual(arm.call_count, int(fault == "runtime"))
+
+    def run_install(self, existing=(), force_config=False, has_contents=True,
+                    reinstall=False, rollback=False, actual_version="2.30") -> List[str]:
         expected_hashes = {
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
             deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
@@ -359,6 +410,16 @@ class TestDeployM2Adb(unittest.TestCase):
         original_hash = hashlib.sha256(original).hexdigest()
         player = deploy_m2_adb.DEVICE_PLAYER
         backup = deploy_m2_adb.DEVICE_PLAYER_REAL
+        prop = deploy_m2_adb.DEVICE_VERSION
+        prop_backup = deploy_m2_adb.DEVICE_VERSION_REAL
+        original_prop = (b"ro.sony.version=2.20\r\nro.sony.swid=03.01.E.2.20.00\r\n"
+                         b"keep=2.20\nro.sony.version=2.20\nro.sony.swid=03.01.E.2.20.00")
+        previous_prop = original_prop.replace(b"=2.20", b"=2.29").replace(b"E.2.20", b"E.2.29")
+        files = {prop: previous_prop if reinstall else original_prop}
+        modes = {prop: "600 0 0"}
+        if reinstall:
+            files[prop_backup] = original_prop
+            modes[prop_backup] = modes[prop]
         expected_hashes[player] = original_hash
         if reinstall:
             expected_hashes[backup] = original_hash
@@ -370,8 +431,33 @@ class TestDeployM2Adb(unittest.TestCase):
             calls.append(joined)
             stdout = ""
             if " pull " in joined:
-                self.assertEqual(cmd[-2], backup if reinstall else player)
-                Path(cmd[-1]).write_bytes(original)
+                if cmd[-2] == prop:
+                    Path(cmd[-1]).write_bytes(files[prop])
+                else:
+                    self.assertEqual(cmd[-2], backup if reinstall else player)
+                    Path(cmd[-1]).write_bytes(original)
+            if "push" in cmd and cmd[-1].endswith(".payload"):
+                files[cmd[-1]] = Path(cmd[-2]).read_bytes()
+                modes[cmd[-1]] = "644 0 0"
+            if "readlink /build.prop" in joined:
+                stdout = prop
+            if "stat -c '%a %u %g'" in joined:
+                path = re.search(r"stat -c '%a %u %g' '([^']+)'", joined)[1]
+                stdout = modes[path]
+            if "then echo present; else echo missing" in joined:
+                stdout = "present" if prop_backup in files else "missing"
+            for operation in ("cp -p", "ln", "mv", "cat"):
+                pattern = rf"busybox {operation} '(/system/build\.prop[^']*)' '(/system/build\.prop[^']*)'"
+                if operation == "cat":
+                    pattern = r"cat '(/system/build\.prop[^']*)' > '(/system/build\.prop[^']*)'"
+                match = re.search(pattern, joined)
+                if match:
+                    src, dst = match.groups()
+                    if dst == prop_backup:
+                        self.assertNotIn(dst, files)
+                    files[dst] = files[src]
+                    if operation != "cat":
+                        modes[dst] = modes[src]
             if " push " in joined and (
                     cmd[-1].startswith(deploy_m2_adb.DEVICE_UI_DIR + "/") or
                     cmd[-1].endswith(".custom-dsp-new")):
@@ -388,14 +474,40 @@ class TestDeployM2Adb(unittest.TestCase):
                 if f"sha256sum '{remote}'" in joined:
                     stdout = f"{digest}  {remote}\n"
                     break
-            return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+            for remote, data in files.items():
+                if f"sha256sum '{remote}'" in joined:
+                    stdout = f"{hashlib.sha256(data).hexdigest()}  {remote}\n"
+                    break
+            if f"mv '{backup}' '{player}'" in joined:
+                expected_hashes[player] = expected_hashes.pop(backup)
+            return shell_reply(cmd, stdout)
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         with patch.object(deploy_m2_adb, "patch_player", return_value=patched) as patcher:
-            rc = deploy_m2_adb.cmd_install(adb, force_config=force_config)
+            rc = deploy_m2_adb.cmd_install(adb, force_config=force_config, skip_preflight=True,
+                                           version=actual_version)
             patcher.assert_called_once_with(original)
         self.assertEqual(rc, 0)
+        self.assertEqual(files[prop_backup], original_prop)
+        self.assertEqual(files[prop].count(f"ro.sony.version={actual_version}".encode()), 2)
+        self.assertEqual(files[prop].count(f"ro.sony.swid=03.01.E.{actual_version}.00".encode()), 2)
+        self.assertIn(b"keep=" + (b"2.29" if reinstall else b"2.20"), files[prop])
+        self.assertEqual(modes[prop], "600 0 0")
+        if rollback:
+            self.assertEqual(deploy_m2_adb.cmd_uninstall(adb), 0)
+            self.assertEqual(files[prop], original_prop)
+            self.assertEqual(modes[prop], modes[prop_backup])
         return calls
+
+    def test_version_reinstall_keeps_first_backup_and_rollback_restores_exact_bytes(self) -> None:
+        self.run_install(reinstall=True, rollback=True, actual_version="2.31")
+
+    def test_version_rejects_conflicting_sony_property_lines(self) -> None:
+        with self.assertRaisesRegex(deploy_m2_adb.AdbError, "inconsistent"):
+            deploy_m2_adb._version_bytes(
+                b"ro.sony.version=2.20\nro.sony.version=2.25\nro.sony.swid=03.01.E.2.20.00\n",
+                "2.30",
+            )
 
     def test_install_verifies_sha_and_remounts_ro(self) -> None:
         calls = self.run_install()
@@ -442,7 +554,9 @@ class TestDeployM2Adb(unittest.TestCase):
             stdout = "yes\n" if "echo yes" in joined else ""
             if "sha256sum" in joined:
                 stdout = "a" * 64 + "  player\n"
-            return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+            if "then echo present; else echo missing" in joined:
+                stdout = "missing"
+            return shell_reply(cmd, stdout)
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         rc = deploy_m2_adb.cmd_uninstall(adb)
@@ -460,6 +574,68 @@ class TestDeployM2Adb(unittest.TestCase):
         parsed = deploy_m2_adb.parse_soundservice_maps(sample_maps)
         self.assertTrue(parsed["hook_loaded"])
         self.assertTrue(parsed["core_loaded"])
+
+    def test_status_reports_persisted_version_and_reboot_needed(self) -> None:
+        def fake_runner(cmd, **kwargs):
+            if "busybox grep -E '^ro" in cmd[-1]:
+                return shell_reply(cmd, "ro.sony.version=2.30\nro.sony.swid=03.01.E.2.30.00")
+            if "getprop ro.sony.version" in cmd[-1]:
+                return shell_reply(cmd, "2.20")
+            return shell_reply(cmd)
+
+        with redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(deploy_m2_adb.cmd_status(deploy_m2_adb.AdbClient(runner=fake_runner)), 0)
+        self.assertIn("2.30 (running: 2.20; reboot to apply)", stdout.getvalue())
+
+
+class TestReleaseLeakScan(unittest.TestCase):
+    def assert_scan(self, name, payload, expected):
+        with TemporaryDirectory(prefix=".leak-test-", dir=M2_DIR) as scratch:
+            root = Path(scratch)
+            bundle = root / "bundle"
+            bundle.mkdir()
+            (bundle / name).write_bytes(payload)
+            zip_path = root / "bundle.zip"
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr(f"bundle/{name}", payload)
+            tar_path = root / "bundle.tar.gz"
+            with tarfile.open(tar_path, "w:gz") as archive:
+                member = tarfile.TarInfo(f"bundle/{name}")
+                member.size = len(payload)
+                archive.addfile(member, io.BytesIO(payload))
+            for target in (bundle, zip_path, tar_path):
+                with self.subTest(target=target.name, name=name):
+                    self.assertEqual(release_leak_scan.main(["--target", str(target)]), expected)
+
+    def test_clean_source_and_dsp_elf_pass(self):
+        self.assert_scan("README.md", b"Open source\n", 0)
+        self.assert_scan("libCustomDsp.so", b"\x7fELF" + b"\0" * (1048576 + 1), 0)
+
+    def test_known_leaks_fail(self):
+        cases = {
+            "NW-A40.UPG": b"firmware",
+            "HgrmMediaPlayerApp": b"media",
+            "unlisted-elf": b"\x7fELF",
+            "libCustomDspHook.so": b"\x7fELF" + b"x" * 65532 + b"pst::services",
+            "large.txt": b"x" * (1048576 + 1),
+            "test_custom_dsp_arm": b"x" * (1048576 + 1),
+        }
+        for name, payload in cases.items():
+            self.assert_scan(name, payload, 1)
+
+    def test_corrupt_zip_and_linked_tar_members_fail(self):
+        with TemporaryDirectory(prefix=".leak-test-", dir=M2_DIR) as scratch:
+            root = Path(scratch)
+            zip_path = root / "bad.zip"
+            zip_path.write_bytes(b"PK\x03\x04")
+            tar_path = root / "link.tar.gz"
+            with tarfile.open(tar_path, "w:gz") as archive:
+                member = tarfile.TarInfo("link")
+                member.type = tarfile.SYMTYPE
+                member.linkname = "stock.UPG"
+                archive.addfile(member)
+            for target in (zip_path, tar_path):
+                self.assertEqual(release_leak_scan.main(["--target", str(target)]), 1)
 
 
 if __name__ == "__main__":

@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
+import re
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence
+from uuid import uuid4
 
 from patch_m2_dsp_ui import patch_player
 
@@ -18,6 +20,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
 DEFAULT_ADB = REPO_ROOT / "tools" / "platform-tools" / "adb.exe"
 CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
+VERSION_FILE = SCRIPT_DIR / "VERSION"
+VERSION_FORMAT = r"[0-9]\.[0-9]{2}"
+DEVICE_VERSION = "/system/build.prop"
+DEVICE_VERSION_REAL = f"{DEVICE_VERSION}.real"
 
 DEVICE_HAGODAEMON = "/system/vendor/sony/bin/hagodaemon"
 DEVICE_HAGODAEMON_REAL = "/system/vendor/sony/bin/hagodaemon.real"
@@ -77,8 +83,16 @@ class AdbClient:
         return proc
 
     def shell(self, script: str, check: bool = True) -> str:
-        proc = self.run(["shell", script], check=check)
-        return (proc.stdout or "").strip()
+        if not check:
+            return (self.run(["shell", script], check=False).stdout or "").strip()
+        # Older Sony adbd does not propagate the remote shell's exit status.
+        marker = "__NW_A40_SHELL_EXIT__="
+        proc = self.run(["shell", f"( {script} ); printf '\\n{marker}%s\\n' \"$?\""])
+        output, sep, status = (proc.stdout or "").strip().rpartition(marker)
+        if not sep or status != "0":
+            raise AdbError(f"Device shell failed ({status if sep else 'no exit status'}): "
+                           f"{script}\n{output.strip()}\n{(proc.stderr or '').strip()}")
+        return output.strip()
 
     def push(self, local: Path, remote: str) -> None:
         self.run(["push", str(local), remote], check=True)
@@ -114,37 +128,145 @@ def cmd_test_arm(adb: AdbClient) -> int:
     test_bin = CUSTOM_DSP_DIR / "tests" / "test_custom_dsp_arm"
     _require_files([core_so, hook_so, test_bin])
 
-    remote_core = "/tmp/libCustomDsp.so"
-    remote_hook = "/tmp/libCustomDspHook.so"
-    remote_bin = "/tmp/test_custom_dsp_arm"
+    work = f"/tmp/nw-a40-dsp-{uuid4().hex}"
+    remote_core = f"{work}/libCustomDsp.so"
+    remote_hook = f"{work}/libCustomDspHook.so"
+    remote_bin = f"{work}/test_custom_dsp_arm"
 
     print("[test-arm] Pushing ARMv7-hf binaries to /tmp...")
+    adb.shell(f"umask 077 && mkdir '{work}'")
     try:
         adb.push(core_so, remote_core)
         adb.push(hook_so, remote_hook)
         adb.push(test_bin, remote_bin)
-        adb.shell(f"mkdir -p /tmp/tests && chmod 0755 '{remote_bin}'")
+        adb.shell(f"mkdir '{work}/tests' && chmod 0755 '{remote_bin}'")
         print("[test-arm] Running test_custom_dsp_arm on device...")
-        proc = adb.run(
-            ["shell", f"cd /tmp && LD_LIBRARY_PATH=/tmp {remote_bin}"],
-            check=False,
-        )
-        if proc.stdout:
-            print(proc.stdout.rstrip())
-        if proc.stderr:
-            print(proc.stderr.rstrip(), file=sys.stderr)
-        if proc.returncode != 0 or "FAIL" in (proc.stdout or "") or "PASS" not in (proc.stdout or ""):
-            rc = proc.returncode if proc.returncode != 0 else 1
-            print(f"[test-arm] FAILED (exit {rc})")
-            return rc
+        try:
+            out = adb.shell(f"cd '{work}' && LD_BIND_NOW=1 LD_LIBRARY_PATH='{work}' "
+                            f"LD_PRELOAD='{remote_hook}' './test_custom_dsp_arm' 2>&1")
+        except AdbError as exc:
+            print(f"[test-arm] FAILED: {exc}", file=sys.stderr)
+            return 1
+        print(out)
+        if out != "custom DSP tests: PASS":
+            print("[test-arm] FAILED: missing successful test result")
+            return 1
         print("[test-arm] PASSED")
         return 0
     finally:
         print("[test-arm] Cleaning up /tmp...")
-        adb.shell(
-            f"busybox rm -rf /tmp/tests '{remote_bin}' '{remote_hook}' '{remote_core}'",
-            check=False,
-        )
+        adb.shell(f"busybox rm -rf '{work}'")
+
+
+def _free_kib(report: str, mount: str) -> int:
+    # BusyBox may wrap a long filesystem name onto its own line.
+    for line in report.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 5 and fields[-1] == mount and fields[-2].endswith("%"):
+            if fields[-3].isascii() and fields[-3].isdigit():
+                return int(fields[-3])
+    raise AdbError(f"Could not determine free space for {mount}: {report!r}")
+
+
+def preflight(adb: AdbClient) -> None:
+    arch = adb.shell("busybox uname -m")
+    if "armv7" not in arch:
+        raise AdbError(f"Pre-flight: expected ARMv7, got {arch!r}")
+    kernel = adb.shell("busybox uname -r")
+    if not kernel.startswith("3.10."):
+        raise AdbError(f"Pre-flight: expected Linux 3.10.x, got {kernel!r}")
+    for path in (DEVICE_HAGODAEMON, DEVICE_PLAYER):
+        if adb.shell(f"if [ -f '{path}' ]; then echo yes; fi") != "yes":
+            raise AdbError(f"Pre-flight: required Sony binary missing: {path}")
+    for mount, minimum in (("/system", 4096), ("/data", 2048)):
+        available = _free_kib(adb.shell(f"busybox df -k {mount}"), mount)
+        if available < minimum:
+            raise AdbError(f"Pre-flight: {mount} has {available} KiB free; need {minimum} KiB")
+    if cmd_test_arm(adb) != 0:
+        raise AdbError("Pre-flight: LD_BIND_NOW=1 ARM test failed")
+
+
+def _parse_version(data: bytes) -> str:
+    lines = data.splitlines()
+    props = [[line[len(key):] for line in lines if line.startswith(key)]
+             for key in (b"ro.sony.version=", b"ro.sony.swid=")]
+    versions, swids = props
+    if (not versions or len(set(versions)) != 1
+            or not re.fullmatch(VERSION_FORMAT.encode(), versions[0])
+            or not swids or set(swids) != {b"03.01.E." + versions[0] + b".00"}):
+        raise AdbError(f"Unexpected or inconsistent Sony version properties in {DEVICE_VERSION}")
+    return versions[0].decode("ascii")
+
+
+def _version_bytes(data: bytes, version: str) -> bytes:
+    old = _parse_version(data).encode("ascii")
+    new = version.encode("ascii")
+    for left, right in ((b"ro.sony.version=", b""), (b"ro.sony.swid=03.01.E.", b".00")):
+        pattern = rb"(?m)^" + re.escape(left + old + right) + rb"(?=\r?$)"
+        data = re.sub(pattern, left + new + right, data)
+    if _parse_version(data) != version:
+        raise AdbError("Could not prepare Sony version properties")
+    return data
+
+
+def _version_metadata(adb: AdbClient, path: str) -> str:
+    result = adb.shell(f"[ ! -L '{path}' ] && [ -f '{path}' ] && "
+                       f"busybox stat -c '%a %u %g' '{path}'")
+    if not re.fullmatch(r"[0-7]{3,4} [0-9]+ [0-9]+", result):
+        raise AdbError(f"Could not read permissions and ownership of {path}")
+    return result
+
+
+def _version_backup_present(adb: AdbClient) -> bool:
+    status = adb.shell(f"if [ -L '{DEVICE_VERSION_REAL}' ] || [ -e '{DEVICE_VERSION_REAL}' ]; "
+                       "then echo present; else echo missing; fi")
+    if status not in {"present", "missing"}:
+        raise AdbError("Could not determine version backup state")
+    return status == "present"
+
+
+def _record_original_version(adb: AdbClient, expected: str, metadata: str) -> None:
+    backup = DEVICE_VERSION_REAL
+    if not _version_backup_present(adb):
+        staged = f"{backup}.{uuid4().hex}"
+        try:
+            adb.shell(f"busybox cp -p '{DEVICE_VERSION}' '{staged}'")
+            if (adb.remote_sha256(staged) != expected
+                    or _version_metadata(adb, staged) != metadata):
+                raise AdbError("Version backup staging failed verification")
+            # A hard link publishes the verified copy without replacing an existing backup.
+            adb.shell(f"[ ! -e '{backup}' ] && [ ! -L '{backup}' ] && "
+                      f"busybox ln '{staged}' '{backup}'")
+        finally:
+            adb.shell(f"busybox rm -f '{staged}'", check=False)
+        if adb.remote_sha256(backup) != expected:
+            raise AdbError("Original version backup failed verification")
+    if not adb.remote_sha256(backup):
+        raise AdbError("Version backup is not readable")
+    _version_metadata(adb, backup)
+
+
+def _replace_version(adb: AdbClient, source: str, digest: str, metadata: str,
+                     local: Optional[Path] = None) -> None:
+    work = f"{DEVICE_VERSION}.custom-dsp-{uuid4().hex}"
+    staged = f"{work}/build.prop"
+    upload = f"{work}/build.prop.payload"
+    adb.shell(f"umask 077 && mkdir '{work}'")
+    try:
+        adb.shell(f"busybox cp -p '{source}' '{staged}'")
+        if local is not None:
+            adb.push(local, upload)
+            adb.shell(f"cat '{upload}' > '{staged}'")
+        if adb.remote_sha256(staged) != digest or _version_metadata(adb, staged) != metadata:
+            raise AdbError("Staged build.prop failed verification; current version untouched")
+        adb.shell(f"[ ! -L '{DEVICE_VERSION}' ] && "
+                  f"{{ [ ! -e '{DEVICE_VERSION}' ] || [ -f '{DEVICE_VERSION}' ]; }} && "
+                  f"busybox mv '{staged}' '{DEVICE_VERSION}'")
+        if (adb.remote_sha256(DEVICE_VERSION) != digest
+                or _version_metadata(adb, DEVICE_VERSION) != metadata):
+            raise AdbError("Updated build.prop failed readback verification; run --rollback")
+    finally:
+        adb.shell(f"busybox rm -rf '{work}'", check=False)
 
 
 def _install_config(adb: AdbClient, template: Path, remote: str, force: bool) -> None:
@@ -181,16 +303,35 @@ def _read_original_player(adb: AdbClient, scratch: Path, *, require_backup: bool
     return expected, patched
 
 
-def cmd_install(adb: AdbClient, *, force_config: bool = False) -> int:
+def cmd_install(adb: AdbClient, *, force_config: bool = False,
+                skip_preflight: bool = False, version: Optional[str] = None) -> int:
+    version = VERSION_FILE.read_text(encoding="ascii").strip() if version is None else version
+    if not re.fullmatch(VERSION_FORMAT, version):
+        raise ValueError("Version must use Sony's N.NN format (for example 2.30)")
+    if skip_preflight:
+        print("[install] WARNING: skipping the device and ARM runtime pre-flight checks.")
+    else:
+        preflight(adb)
     with TemporaryDirectory(prefix=".m2-player-", dir=SCRIPT_DIR) as scratch:
         directory = Path(scratch)
+        if adb.shell("busybox readlink /build.prop") != DEVICE_VERSION:
+            raise AdbError(f"Unexpected /build.prop source; expected a link to {DEVICE_VERSION}")
+        metadata = _version_metadata(adb, DEVICE_VERSION)
+        build_prop = directory / "build.prop"
+        adb.pull(DEVICE_VERSION, build_prop)
+        original_version_hash = sha256_file(build_prop)
+        if adb.remote_sha256(DEVICE_VERSION) != original_version_hash:
+            raise AdbError("Device build.prop changed during pull")
+        build_prop.write_bytes(_version_bytes(build_prop.read_bytes(), version))
         original_hash, patched = _read_original_player(adb, directory)
         player = directory / "patched-player"
         player.write_bytes(patched)
-        return _install(adb, player, original_hash, force_config)
+        return _install(adb, player, original_hash, force_config, build_prop, version,
+                        original_version_hash, metadata)
 
 
-def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool) -> int:
+def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool,
+             build_prop: Path, version: str, original_version_hash: str, metadata: str) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
@@ -210,6 +351,10 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
     print("[install] Remounting /system rw...")
     adb.remount_system(rw=True)
     try:
+        if (adb.remote_sha256(DEVICE_VERSION) != original_version_hash
+                or _version_metadata(adb, DEVICE_VERSION) != metadata):
+            raise AdbError("Device build.prop changed before backup")
+        _record_original_version(adb, original_version_hash, metadata)
         if adb.remote_sha256(DEVICE_PLAYER_REAL) is None:
             if adb.remote_sha256(DEVICE_PLAYER) != original_hash:
                 raise AdbError("Player changed before backup; retry with a stable firmware image.")
@@ -277,7 +422,10 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
                 )
             print(f"  OK {remote} ({local_hash[:12]}...)")
 
-        print("[install] Installation complete. Reboot to activate Custom DSP and its player UI.")
+        updated_hash = sha256_file(build_prop)
+        if updated_hash != original_version_hash:
+            _replace_version(adb, DEVICE_VERSION, updated_hash, metadata, build_prop)
+        print(f"[install] Installation complete (firmware {version}). Reboot to activate changes.")
         return 0
     finally:
         adb.shell(f"busybox rm -f '{staged_player}'", check=False)
@@ -289,6 +437,15 @@ def cmd_uninstall(adb: AdbClient) -> int:
     print("[uninstall] Remounting /system rw...")
     adb.remount_system(rw=True)
     try:
+        if _version_backup_present(adb):
+            metadata = _version_metadata(adb, DEVICE_VERSION_REAL)
+            digest = adb.remote_sha256(DEVICE_VERSION_REAL)
+            if not digest:
+                raise AdbError("Could not read original build.prop backup")
+            if (adb.remote_sha256(DEVICE_VERSION) != digest
+                    or _version_metadata(adb, DEVICE_VERSION) != metadata):
+                _replace_version(adb, DEVICE_VERSION_REAL, digest, metadata)
+            print("[uninstall] Original firmware version properties restored.")
         player_backup = adb.remote_sha256(DEVICE_PLAYER_REAL)
         if player_backup:
             print("[uninstall] Restoring the original HgrmMediaPlayerApp...")
@@ -373,6 +530,14 @@ def cmd_status(adb: AdbClient) -> int:
         except (AdbError, OSError, ValueError):
             player_status = "unknown (could not verify)"
     print("=== NW-A40 Milestone 2 Custom DSP Status ===")
+    try:
+        props = adb.shell(f"busybox grep -E '^ro\\.sony\\.(version|swid)=' '{DEVICE_VERSION}'")
+        version = _parse_version(props.encode("ascii"))
+        active = adb.shell("getprop ro.sony.version", check=False)
+        active_note = f" (running: {active}; reboot to apply)" if active and active != version else ""
+        print(f"  firmware version       : {version}{active_note}")
+    except (AdbError, UnicodeError) as exc:
+        print(f"  firmware version       : unavailable ({exc})")
     print(f"  hagodaemon.real backup : {info.get('backup', 'unknown')}")
     print(f"  hagodaemon header      : {info.get('wrapper', 'unknown')}")
     print(f"  libCustomDsp.so        : {info.get('core', 'unknown')}")
@@ -396,7 +561,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Deploy and manage Milestone 2 Custom DSP on Sony NW-A40 via ADB."
     )
-    parser.add_argument("--adb", type=Path, default=DEFAULT_ADB, help="Path to adb executable")
+    parser.add_argument("--adb", type=Path, help="Path to adb executable (default: local platform-tools or PATH)")
     parser.add_argument("-s", "--serial", default=None, help="Target ADB device serial")
 
     group = parser.add_mutually_exclusive_group(required=True)
@@ -406,6 +571,9 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--status", action="store_true", help="Inspect device installation and /proc/<pid>/maps")
     group.add_argument("--test-arm", action="store_true", help="Run test_custom_dsp_arm on device in /tmp")
     parser.add_argument("--force-config", action="store_true", help="With --install, replace existing DSP configs")
+    parser.add_argument("--skip-preflight", action="store_true",
+                        help="With --install, explicitly bypass device and ARM runtime checks")
+    parser.add_argument("--version", help="With --install, override VERSION using Sony N.NN format")
     return parser
 
 
@@ -414,13 +582,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     if args.force_config and not args.install:
         parser.error("--force-config requires --install")
-    adb = AdbClient(adb_path=args.adb, serial=args.serial)
+    if args.skip_preflight and not args.install:
+        parser.error("--skip-preflight requires --install")
+    if args.version is not None and not args.install:
+        parser.error("--version requires --install")
+    default_adb = DEFAULT_ADB if DEFAULT_ADB.is_file() else Path(shutil.which("adb") or "adb")
+    adb = AdbClient(adb_path=args.adb or default_adb, serial=args.serial)
 
     try:
         if args.test_arm:
             return cmd_test_arm(adb)
         if args.install:
-            return cmd_install(adb, force_config=args.force_config)
+            return cmd_install(adb, force_config=args.force_config,
+                               skip_preflight=args.skip_preflight, version=args.version)
         if args.uninstall or args.rollback:
             return cmd_uninstall(adb)
         if args.status:
