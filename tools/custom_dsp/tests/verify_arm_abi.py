@@ -8,6 +8,13 @@ from elftools.elf.elffile import ELFFile
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
 ALLOWED = {"GLIBC_2.4", "GLIBC_2.7", "GLIBC_2.15"}
+LEGACY_OWNERS = {
+    "dlopen": "libdl.so.2",
+    "dlsym": "libdl.so.2",
+    "dlclose": "libdl.so.2",
+    "dlerror": "libdl.so.2",
+    "clock_gettime": "librt.so.1",
+}
 
 
 def verify(relative):
@@ -17,23 +24,41 @@ def verify(relative):
         if elf.elfclass != 32 or elf["e_machine"] != "EM_ARM":
             raise ValueError(f"{relative}: not ARM ELF32")
         versions = {}
+        owners = {}
         section = elf.get_section_by_name(".gnu.version_r")
         if section is None:
             raise ValueError(f"{relative}: missing .gnu.version_r")
         for library, entries in section.iter_versions():
-            names = [entry.name for entry in entries]
-            versions[library.name] = names
-            for name in names:
-                if name not in ALLOWED and not re.fullmatch(r"GCC_[A-Za-z0-9_.]+", name):
-                    raise ValueError(f"{relative}: {library.name} requires {name}")
+            names = versions.setdefault(library.name, [])
+            for entry in entries:
+                if entry.name not in ALLOWED and not re.fullmatch(r"GCC_[A-Za-z0-9_.]+", entry.name):
+                    raise ValueError(f"{relative}: {library.name} requires {entry.name}")
+                names.append(entry.name)
+                owners[entry["vna_other"] & 0x7fff] = library.name, entry.name
         if not versions:
             raise ValueError(f"{relative}: empty .gnu.version_r")
-        if relative == "tests/test_custom_dsp_arm":
-            dynamic = elf.get_section_by_name(".dynamic")
-            if dynamic is None or "libCustomDsp.so" not in [
-                tag.needed for tag in dynamic.iter_tags("DT_NEEDED")
-            ]:
-                raise ValueError(f"{relative}: not linked against libCustomDsp.so")
+        symbols = elf.get_section_by_name(".dynsym")
+        symbol_versions = elf.get_section_by_name(".gnu.version")
+        dynamic = elf.get_section_by_name(".dynamic")
+        if symbols is None or symbol_versions is None or dynamic is None:
+            raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
+        needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
+        for index, symbol in enumerate(symbols.iter_symbols()):
+            if symbol["st_shndx"] != "SHN_UNDEF":
+                continue
+            owner = "libpthread.so.0" if symbol.name.startswith("pthread_") else LEGACY_OWNERS.get(symbol.name)
+            if owner is None:
+                continue
+            version_index = symbol_versions.get_symbol(index)["ndx"]
+            actual = owners.get(version_index & 0x7fff) if isinstance(version_index, int) else None
+            if actual != (owner, "GLIBC_2.4") or owner not in needed:
+                binding = f"{actual[0]}@{actual[1]}" if actual else "no versioned provider"
+                raise ValueError(
+                    f"{relative}: {symbol.name} is bound to {binding}; "
+                    f"expected dependency {owner}@GLIBC_2.4"
+                )
+        if relative == "tests/test_custom_dsp_arm" and "libCustomDsp.so" not in needed:
+            raise ValueError(f"{relative}: not linked against libCustomDsp.so")
         print(f"{relative}: " + ", ".join(f"{lib}={','.join(names)}" for lib, names in versions.items()))
 
 

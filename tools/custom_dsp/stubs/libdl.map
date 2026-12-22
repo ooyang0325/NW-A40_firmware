@@ -1,0 +1,4 @@
+GLIBC_2.4 {
+    global: dlsym; dlopen; dlclose; dlerror;
+    local: *;
+};

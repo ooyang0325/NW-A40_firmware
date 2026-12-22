@@ -6,20 +6,36 @@ CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -pedantic
 ARMFLAGS = -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fPIC -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
 CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c
 SHIM = alsa_hook_shim.c
-ARM_LIBS = -Wl,--no-as-needed -lpthread -lrt -ldl -l:libpthread.so.0 -l:librt.so.1 -l:libdl.so.2 -Wl,--as-needed
+ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
+ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1
+ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
 
 .PHONY: host-test armv7-hf arm-verify clean
 host-test:
 	"$(HOST_CC)" $(CFLAGS) -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -o tests/test_custom_dsp.exe
 	tests/test_custom_dsp.exe
 
-armv7-hf:
+armv7-hf: $(ARM_STUB_LINKS)
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -lm $(ARM_LIBS) -o libCustomDsp.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared $(SHIM) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c -L. -lCustomDsp -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
+
+stubs/libpthread.so: stubs/libpthread.so.0
+stubs/libdl.so: stubs/libdl.so.2
+stubs/librt.so: stubs/librt.so.1
+
+$(ARM_STUB_LINKS):
+	ln -sf $(notdir $<) $@
+
+stubs/libpthread.so.0: stubs/libpthread_stub.c stubs/libpthread.map Makefile
+stubs/libdl.so.2: stubs/libdl_stub.c stubs/libdl.map Makefile
+stubs/librt.so.1: stubs/librt_stub.c stubs/librt.map Makefile
+
+$(ARM_STUBS):
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -shared -nostdlib -Wl,-soname,$(@F) -Wl,--version-script=$(patsubst %_stub.c,%.map,$<) $< -o $@
 
 arm-verify:
 	$(PYTHON) tests/verify_arm_abi.py
 
 clean:
-	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so
+	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)

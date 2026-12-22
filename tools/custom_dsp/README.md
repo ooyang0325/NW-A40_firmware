@@ -21,8 +21,12 @@ with ARMv7-A, NEON-VFPv4 and hard-float.
 The biquad recurrence is double precision on all platforms; ARMv7 NEON handles
 stereo S16/S32 frame loads where supported, and has an identical portable
 fallback. The ARM compiler is not bundled with the host test.
-The ARM ABI is pinned to GLIBC_2.4 (compatible with NW-A40 glibc <= 2.15).
-`arm-verify` checks every `.gnu.version_r` entry in all three ARM ELF files.
+The ARM ABI targets the NW-A40's glibc 2.15. Build-only stubs keep pthread,
+dynamic loader, and `clock_gettime` imports bound to the original
+`libpthread.so.0`, `libdl.so.2`, and `librt.so.1` at `GLIBC_2.4`, even with
+newer sysroots. Never package, install, or load anything from `stubs/` on the
+device; the firmware supplies the real libraries. `arm-verify` checks the
+version requirements and the provider of each such import in all three ARM ELFs.
 
 ## API and integration
 

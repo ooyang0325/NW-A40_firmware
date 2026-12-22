@@ -15,7 +15,6 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
-#include "dsp_compat.h"
 
 #define DSP_DEVICES 32
 struct dsp_hotkey_monitor {

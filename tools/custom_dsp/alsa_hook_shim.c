@@ -8,12 +8,12 @@
 #ifdef __linux__
 #include <dlfcn.h>
 #include <pthread.h>
-#include "dsp_compat.h"
 
 typedef long snd_pcm_sframes_t;
 typedef unsigned long snd_pcm_uframes_t;
-typedef int (*write_fn)(void *, const void *, snd_pcm_uframes_t);
+typedef snd_pcm_sframes_t (*write_fn)(void *, const void *, snd_pcm_uframes_t);
 typedef int (*hw_fn)(void *, void *);
+typedef int (*hw_get_rate_fn)(const void *, unsigned int *, int *);
 typedef int (*hw_get_fn)(const void *, unsigned int *);
 typedef int (*hw_format_fn)(const void *, int *);
 typedef int (*hw_alloc_fn)(void **);
@@ -57,19 +57,20 @@ static void init(void) {
 
 static void configure(void *pcm) {
     hw_fn current; hw_alloc_fn alloc; hw_free_fn release;
-    hw_get_fn get_rate, get_channels; hw_format_fn get_format;
+    hw_get_rate_fn get_rate; hw_get_fn get_channels; hw_format_fn get_format;
     void *params=NULL;
-    int f=2;
-    if (configured_pcm==pcm) return;
+    unsigned int r=rate, ch=channels;
+    int f=2, dir=0;
+    if (!pcm || configured_pcm==pcm) return;
     symbol_fn(&current,"snd_pcm_hw_params_current"); symbol_fn(&alloc,"snd_pcm_hw_params_malloc");
     symbol_fn(&release,"snd_pcm_hw_params_free"); symbol_fn(&get_rate,"snd_pcm_hw_params_get_rate");
     symbol_fn(&get_channels,"snd_pcm_hw_params_get_channels"); symbol_fn(&get_format,"snd_pcm_hw_params_get_format");
     if (current && alloc && release) {
         if (alloc(&params)==0 && params) {
             if (current(pcm,params)==0) {
-                if (get_rate) get_rate(params,&rate);
-                if (get_channels) get_channels(params,&channels);
-                if (get_format) get_format(params,&f);
+                if (get_rate && get_rate(params,&r,&dir)==0 && r>=8000 && r<=384000) rate=r;
+                if (get_channels && get_channels(params,&ch)==0 && ch>=1 && ch<=8) channels=ch;
+                if (get_format) (void)get_format(params,&f);
             }
             release(params);
         }
