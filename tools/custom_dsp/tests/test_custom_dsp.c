@@ -184,19 +184,19 @@ static int hold_hotkey(void) {
     CHECK(!dsp_hold_gesture_update(&gesture,1,100));
     CHECK(!dsp_hold_gesture_update(&gesture,2,200));
     CHECK(!dsp_hold_gesture_update(&gesture,1,250));
-    CHECK(!dsp_hold_gesture_update(&gesture,0,500));
-    CHECK(!dsp_hold_gesture_update(&gesture,1,1000));
-    CHECK(dsp_hold_gesture_update(&gesture,0,1600));
-    CHECK(!dsp_hold_gesture_update(&gesture,0,1601));
-
+    CHECK(!dsp_hold_gesture_update(&gesture,0,1000));
     CHECK(!dsp_hold_gesture_update(&gesture,1,2000));
-    CHECK(!dsp_hold_gesture_update(&gesture,0,2200));
-    CHECK(!dsp_hold_gesture_update(&gesture,1,2400));
-    CHECK(!dsp_hold_gesture_update(&gesture,0,3501)); /* A slow gesture never fires. */
+    CHECK(dsp_hold_gesture_update(&gesture,0,3100));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,3101));
+
     CHECK(!dsp_hold_gesture_update(&gesture,1,4000));
-    CHECK(!dsp_hold_gesture_update(&gesture,0,4100));
-    CHECK(!dsp_hold_gesture_update(&gesture,1,4200));
-    CHECK(dsp_hold_gesture_update(&gesture,0,4300));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,4500));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,5000));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,7001)); /* A slow gesture never fires. */
+    CHECK(!dsp_hold_gesture_update(&gesture,1,8000));
+    CHECK(!dsp_hold_gesture_update(&gesture,0,8200));
+    CHECK(!dsp_hold_gesture_update(&gesture,1,8400));
+    CHECK(dsp_hold_gesture_update(&gesture,0,8600));
     return 0;
 }
 

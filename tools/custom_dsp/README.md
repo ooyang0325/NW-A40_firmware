@@ -97,7 +97,7 @@ EQ auto-preamp scans 20 Hz–20 kHz and only applies negative headroom; manual
 preamp is additional. The limiter is always backed by hard PCM clipping guards.
 
 On the NW-A40, start with HOLD off and slide the switch **ON → OFF → ON → OFF**
-within 1.5 seconds. The final OFF toggles DSP bypass once, leaving the player
+within 3 seconds. The final OFF toggles DSP bypass once, leaving the player
 unlocked. No volume or playback buttons are needed; a single lock/unlock cycle
 doesn't toggle bypass.
 

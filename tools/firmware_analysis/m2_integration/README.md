@@ -39,7 +39,7 @@ This directory contains the on-device deployment, boot-guard wrapper, and config
 ## Configuration & Hotkeys
 
 - Edit `/contents/WALKMAN/DSP/custom_dsp.ini` (or `/data/custom_dsp/custom_dsp.ini`). Changes are hot-reloaded within **250 ms** with a **50 ms** crossfade on bypass transitions.
-- **Hardware Bypass Hotkey**: Start with HOLD off and slide the switch **ON → OFF → ON → OFF** within **1.5 seconds**. The final OFF toggles DSP bypass once and leaves the player unlocked. No volume buttons are involved.
+- **Hardware Bypass Hotkey**: Start with HOLD off and slide the switch **ON → OFF → ON → OFF** within **3 seconds**. The final OFF toggles DSP bypass once and leaves the player unlocked. No volume buttons are involved.
 
 ## Emergency Disable & Rollback
 

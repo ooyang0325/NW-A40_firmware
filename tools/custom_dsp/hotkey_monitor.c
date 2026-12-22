@@ -4,7 +4,7 @@
 int dsp_hold_gesture_update(dsp_hold_gesture *gesture, int value, long long event_ms) {
     if (value != 0 && value != 1) return 0;
     if (gesture->edges && (event_ms < gesture->started_ms ||
-                           event_ms - gesture->started_ms > 1500))
+                           event_ms - gesture->started_ms > 3000))
         gesture->edges = 0;
     if (value != (gesture->edges % 2 == 0)) return 0;
     if (!gesture->edges) gesture->started_ms = event_ms;
