@@ -2,6 +2,10 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __linux__
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 static char *trim(char *s) {
     char *e;
@@ -86,14 +90,18 @@ static int filter_line(char *line, dsp_config *config) {
     return 1;
 }
 
-int dsp_config_text(const char *path, char **text) {
-    FILE *f; long n; char *s;
-    if (!path || !text) return DSP_ERROR;
-    *text = NULL; f = fopen(path,"rb"); if (!f) return DSP_ERROR;
+static int read_text(FILE *f, char **text) {
+    long n; char *s;
+    *text = NULL; if (!f) return DSP_ERROR;
     if (fseek(f,0,SEEK_END) || (n=ftell(f)) < 0 || n > 1024*1024 || fseek(f,0,SEEK_SET)) { fclose(f); return DSP_ERROR; }
     s = (char *)malloc((size_t)n+1); if (!s) { fclose(f); return DSP_ERROR; }
     if (fread(s,1,(size_t)n,f) != (size_t)n) { free(s); fclose(f); return DSP_ERROR; }
     fclose(f); s[n] = 0; *text = s; return DSP_OK;
+}
+
+int dsp_config_text(const char *path, char **text) {
+    if (!path || !text) return DSP_ERROR;
+    return read_text(fopen(path,"rb"),text);
 }
 
 int dsp_parse_autoeq(const char *text, dsp_config *config) {
@@ -119,9 +127,20 @@ int dsp_parse_autoeq(const char *text, dsp_config *config) {
     free(copy); return found && !bad ? DSP_OK : DSP_ERROR;
 }
 
-int dsp_parse_ini(const char *text, dsp_config *config) {
+int dsp_preset_name_valid(const char *name) {
+    size_t i, n=strlen(name);
+    if (n<5 || n>DSP_PRESET_NAME_MAX || !keyeq(name+n-4,".txt") ||
+        strstr(name,"..") || isspace((unsigned char)name[0])) return 0;
+    for (i=0;i<n;++i) {
+        unsigned char ch=(unsigned char)name[i];
+        if (ch<32 || ch==127 || strchr("/\\:;#",ch)) return 0;
+    }
+    return 1;
+}
+
+static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq_option) {
     char *copy, *line, *next, *p, *v, *key;
-    int found = 0, filters_seen=0, bad=0;
+    int found = 0, filters_seen=0, bad=0, eq=-1;
     if (!text || !config) return DSP_ERROR;
     copy = (char *)malloc(strlen(text)+1); if (!copy) return DSP_ERROR;
     strcpy(copy,text); line = copy;
@@ -140,7 +159,13 @@ int dsp_parse_ini(const char *text, dsp_config *config) {
         if (keyeq(key,"preamp")) { config->eq.preamp_db = atof(v); ++found; }
         else if (keyeq(key,"manual_preamp")) { config->manual_preamp_db = atof(v); ++found; }
         else if (keyeq(key,"auto_preamp")) { config->eq.auto_preamp = onoff(v); ++found; }
-        else if (keyeq(key,"eq")) { config->eq.enabled = onoff(v); ++found; }
+        else if (keyeq(key,"eq")) { eq = onoff(v); ++found; }
+        else if (keyeq(key,"preset")) {
+            if (!*v || keyeq(v,"none")) { if (preset) *preset=0; }
+            else if (!dsp_preset_name_valid(v)) bad=1;
+            else if (preset) strcpy(preset,v);
+            ++found;
+        }
         else if (keyeq(key,"bypass")) { config->bypass = onoff(v); ++found; }
         else if (keyeq(key,"limiter")) { config->limiter = onoff(v); ++found; }
         else if (keyeq(key,"balance")) { config->balance = atof(v); ++found; }
@@ -162,7 +187,13 @@ int dsp_parse_ini(const char *text, dsp_config *config) {
         else if (keyeq(key,"fallback_gain")) { config->replaygain.fallback_db = atof(v); ++found; }
         line = next;
     }
+    if (eq>=0) config->eq.enabled=eq;
+    if (eq_option) *eq_option=eq;
     free(copy); return found && !bad ? DSP_OK : DSP_ERROR;
+}
+
+int dsp_parse_ini(const char *text, dsp_config *config) {
+    return parse_ini(text,config,NULL,NULL);
 }
 
 int dsp_parse_autoeq_file(const char *path, dsp_config *config) {
@@ -171,10 +202,58 @@ int dsp_parse_autoeq_file(const char *path, dsp_config *config) {
     result = dsp_parse_autoeq(s,config); free(s); return result;
 }
 
+static int load_preset(const char *dir, size_t length, const char *name, dsp_config *config) {
+    char *path, *text;
+    FILE *f;
+    int result;
+    dsp_config candidate=*config;
+    path=(char *)malloc(length+strlen(name)+1);
+    if (!path) return DSP_ERROR;
+    memcpy(path,dir,length); strcpy(path+length,name);
+#ifdef __linux__
+    {
+        int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+        f=fd<0 ? NULL : fdopen(fd,"rb");
+        if (fd>=0 && !f) close(fd);
+    }
+#else
+    f=fopen(path,"rb");
+#endif
+    free(path);
+    if (read_text(f,&text)!=DSP_OK) return DSP_ERROR;
+    candidate.eq.preamp_db=0;
+    result=dsp_parse_autoeq(text,&candidate);
+    free(text);
+    if (result==DSP_OK) config->eq=candidate.eq;
+    return result;
+}
+
 int dsp_parse_ini_file(const char *path, dsp_config *config) {
-    char *s; int result;
-    if (dsp_config_text(path,&s) != DSP_OK) return DSP_ERROR;
-    result = dsp_parse_ini(s,config); free(s); return result;
+    char *s, preset[DSP_PRESET_NAME_MAX+1]="";
+    const char *slash, *back;
+    dsp_config parsed;
+    int result, eq;
+    size_t length;
+    if (!config || dsp_config_text(path,&s)!=DSP_OK) return DSP_ERROR;
+    parsed=*config;
+    result=parse_ini(s,&parsed,preset,&eq);
+    free(s);
+    if (result!=DSP_OK) return result;
+    if (*preset) {
+        slash=strrchr(path,'/');
+        back=strrchr(path,'\\');
+        if (back && (!slash || back>slash)) slash=back;
+        length=slash ? (size_t)(slash-path)+1 : 0;
+        if (load_preset(path,length,preset,&parsed)!=DSP_OK) {
+            const char *other=length==sizeof(DSP_CONTENTS_DIR) &&
+                strncmp(path,DSP_CONTENTS_DIR "/",length)==0 ? DSP_DATA_DIR "/" : DSP_CONTENTS_DIR "/";
+            /* A missing or malformed preset must not block other controls. */
+            (void)load_preset(other,strlen(other),preset,&parsed);
+        }
+        if (eq>=0) parsed.eq.enabled=eq;
+    }
+    *config=parsed;
+    return DSP_OK;
 }
 
 int dsp_parse_config_file(const char *path, dsp_config *config) {

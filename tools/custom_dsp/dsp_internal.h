@@ -7,6 +7,9 @@
 #include "dsp_compat.h"
 
 #define DSP_PI 3.14159265358979323846
+#define DSP_PRESET_NAME_MAX 255
+#define DSP_CONTENTS_DIR "/contents/WALKMAN/DSP"
+#define DSP_DATA_DIR "/data/custom_dsp"
 
 typedef struct { double b0, b1, b2, a1, a2; } dsp_biquad;
 typedef struct { double d1, d2; } dsp_biquad_state;
@@ -20,6 +23,8 @@ typedef struct {
     double cross_a, cross_b;
     int cross_enabled;
     int limiter;
+    double limiter_env;
+    double limiter_release;
 } dsp_runtime;
 
 int dsp_biquad_design(dsp_biquad *b, const dsp_filter *filter, unsigned int rate);
@@ -29,6 +34,8 @@ int dsp_cross_design(double *a, double *b, const dsp_crossfeed *config, unsigned
 void dsp_cross_process(dsp_runtime *runtime, double *l, double *r);
 void dsp_tag_value(dsp_replaygain_tags *tags, const char *key, const char *value);
 int dsp_config_text(const char *path, char **text);
+int dsp_preset_name_valid(const char *name);
+int dsp_config_equal(const dsp_config *a, const dsp_config *b);
 int dsp_config_write(dsp_engine *engine, const dsp_config *config);
 
 typedef struct {

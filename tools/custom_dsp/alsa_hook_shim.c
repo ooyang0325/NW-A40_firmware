@@ -71,7 +71,7 @@ static void resolve_alsa(void) {
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
 static void init(void) {
-    const char *path;
+    const char *path, *enable_hotkey;
     dsp_config c;
     engine=dsp_create(44100);
     a2dp_engine=dsp_create(a2dp_rate);
@@ -81,9 +81,11 @@ static void init(void) {
     if (dsp_set_config(a2dp_engine,&c)!=DSP_OK) return;
     path=getenv("CUSTOM_DSP_CONFIG");
     if (!path) path="/WALKMAN/DSP/custom_dsp.ini";
-    watcher=dsp_config_watch(path,engine);
+    watcher=dsp_config_watch_presets(path,engine);
     a2dp_watcher=dsp_config_watch(path,a2dp_engine);
-    hotkey=dsp_hotkey_start(hotkey_toggle,NULL);
+    enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");
+    if (enable_hotkey && strcmp(enable_hotkey,"1")==0)
+        hotkey=dsp_hotkey_start(hotkey_toggle,NULL);
 }
 
 static void configure(void *pcm) {

@@ -68,14 +68,20 @@ include `libCustomDspHook.so`; its `RUNPATH` locates the adjacent core.
 `dsp_config_watch(path, engine)` polls mtime/size in a low-frequency Linux
 background thread (250 ms). Other platforms may call `dsp_config_poll`
 periodically from a control thread. Invalid files preserve the last good
-configuration. The watcher merges INI values into the current config.
+configuration. Each successful reload builds the settings from defaults and the INI.
 AutoEQ `.txt` parsing resets the EQ filters and reads `Preamp:` and
 `Filter N: ON PK/LSC/HSC/LP/HP Fc ... Hz Gain ... dB Q ...`.
+With `preset=filename.txt`, it reads those values from the named file next to the
+INI, falling back to the other device DSP directory. `preset=none` selects
+the inline filters. A missing preset also uses the inline filters, allowing
+bypass and other controls to continue working. The shim publishes a sorted
+list of up to 64 available names to `/tmp/custom_dsp_presets.txt`.
 Example `/WALKMAN/DSP/custom_dsp.ini`:
 
 ```ini
 [DSP]
 eq=on
+preset=none
 auto_preamp=on
 preamp=-2
 manual_preamp=0
@@ -96,7 +102,8 @@ right, positive attenuates left. ReplayGain modes are `off`, `track`, `album`.
 EQ auto-preamp scans 20 Hz–20 kHz and only applies negative headroom; manual
 preamp is additional. The limiter is always backed by hard PCM clipping guards.
 
-On the NW-A40, start with HOLD off and slide the switch **ON → OFF → ON → OFF**
+The HOLD monitor is disabled by default. To opt in, set `CUSTOM_DSP_HOTKEY=1`
+in SoundServiceFw's launch environment. Start with HOLD off and slide the switch **ON → OFF → ON → OFF**
 within 3 seconds. The final OFF toggles DSP bypass once, leaving the player
 unlocked. No volume or playback buttons are needed; a single lock/unlock cycle
 doesn't toggle bypass.

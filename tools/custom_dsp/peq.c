@@ -8,7 +8,6 @@ int dsp_biquad_design(dsp_biquad *b, const dsp_filter *f, unsigned int rate) {
     q = clamp_q(f->q); w = 2.0 * DSP_PI * f->frequency / rate;
     c = cos(w); s = sin(w); alpha = s / (2.0 * q);
     g = pow(10.0, f->gain_db / 40.0); a = g; beta = 2.0 * sqrt(a) * alpha;
-    if (f->type==DSP_LOW_SHELF || f->type==DSP_HIGH_SHELF) { alpha = s/2.0 * sqrt((a+1.0/a)*(1.0/q-1.0)+2.0); beta=2.0*sqrt(a)*alpha; }
     switch (f->type) {
     case DSP_PEAK:
         b->b0 = 1.0 + alpha * a; b->b1 = -2.0*c; b->b2 = 1.0-alpha*a;

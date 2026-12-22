@@ -8,8 +8,11 @@ import hashlib
 import os
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence
+
+from patch_m2_dsp_ui import patch_player
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
@@ -18,6 +21,12 @@ CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
 
 DEVICE_HAGODAEMON = "/system/vendor/sony/bin/hagodaemon"
 DEVICE_HAGODAEMON_REAL = "/system/vendor/sony/bin/hagodaemon.real"
+DEVICE_PLAYER = "/system/vendor/sony/bin/HgrmMediaPlayerApp"
+DEVICE_PLAYER_REAL = f"{DEVICE_PLAYER}.real"
+DEVICE_UI_DIR = "/system/vendor/sony/custom_dsp_ui"
+DEVICE_PRESETS = "/tmp/custom_dsp_presets.txt"
+UI_FILES = ("CustomDspPanel.qml", "CustomDspQuickToggle.qml", "CustomDspSettingsEntry.qml",
+            "DspButton.qml", "DspConfig.qml")
 DEVICE_LIB_DIR = "/system/vendor/sony/lib"
 DEVICE_CORE_SO = f"{DEVICE_LIB_DIR}/libCustomDsp.so"
 DEVICE_HOOK_SO = f"{DEVICE_LIB_DIR}/libCustomDspHook.so"
@@ -73,6 +82,9 @@ class AdbClient:
 
     def push(self, local: Path, remote: str) -> None:
         self.run(["push", str(local), remote], check=True)
+
+    def pull(self, remote: str, local: Path) -> None:
+        self.run(["pull", remote, str(local)], check=True)
 
     def remount_system(self, rw: bool) -> None:
         mode = "rw" if rw else "ro"
@@ -136,9 +148,11 @@ def cmd_test_arm(adb: AdbClient) -> int:
 
 
 def _install_config(adb: AdbClient, template: Path, remote: str, force: bool) -> None:
+    if adb.shell(f"if [ -L '{remote}' ]; then echo link; fi") == "link":
+        raise AdbError(f"Refusing to overwrite symlink: {remote}")
     if not force:
         status = adb.shell(
-            f"if [ -e '{remote}' ] || [ -L '{remote}' ]; then echo exists; else echo missing; fi"
+            f"if [ -e '{remote}' ]; then echo exists; else echo missing; fi"
         )
         if status == "exists":
             print(f"[install] Preserving {remote}")
@@ -146,26 +160,66 @@ def _install_config(adb: AdbClient, template: Path, remote: str, force: bool) ->
         if status != "missing":
             raise AdbError(f"Could not check whether {remote} exists: {status!r}")
     adb.push(template, remote)
-    # /contents can be FAT, where per-file permissions are not supported.
-    adb.shell(f"chmod 0644 '{remote}'", check=(remote == DEVICE_DATA_INI))
+
+
+def _read_original_player(adb: AdbClient, scratch: Path, *, require_backup: bool = False):
+    source = DEVICE_PLAYER_REAL
+    expected = adb.remote_sha256(source)
+    if not expected and not require_backup:
+        source = DEVICE_PLAYER
+        expected = adb.remote_sha256(source)
+    if not expected:
+        raise AdbError(f"Could not identify player binary: {source}")
+    original = scratch / "original-player"
+    adb.pull(source, original)
+    if sha256_file(original) != expected:
+        raise AdbError(f"Player changed during pull: {source}")
+    data = original.read_bytes()
+    patched = patch_player(data)
+    if data == patched:
+        raise AdbError(f"{source} is already patched; a clean player backup is required.")
+    return expected, patched
 
 
 def cmd_install(adb: AdbClient, *, force_config: bool = False) -> int:
+    with TemporaryDirectory(prefix=".m2-player-", dir=SCRIPT_DIR) as scratch:
+        directory = Path(scratch)
+        original_hash, patched = _read_original_player(adb, directory)
+        player = directory / "patched-player"
+        player.write_bytes(patched)
+        return _install(adb, player, original_hash, force_config)
+
+
+def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
     ini_file = SCRIPT_DIR / "custom_dsp.ini"
-    _require_files([core_so, hook_so, wrapper, ini_file])
+    ui = {f"{DEVICE_UI_DIR}/{name}": SCRIPT_DIR / "ui" / name for name in UI_FILES}
+    _require_files([core_so, hook_so, wrapper, ini_file, *ui.values()])
 
     expected = {
         DEVICE_CORE_SO: sha256_file(core_so),
         DEVICE_HOOK_SO: sha256_file(hook_so),
         DEVICE_HAGODAEMON: sha256_file(wrapper),
+        DEVICE_PLAYER: sha256_file(player),
+        **{remote: sha256_file(local) for remote, local in ui.items()},
     }
+    staged_player = f"{DEVICE_PLAYER}.custom-dsp-new"
 
     print("[install] Remounting /system rw...")
     adb.remount_system(rw=True)
     try:
+        if adb.remote_sha256(DEVICE_PLAYER_REAL) is None:
+            if adb.remote_sha256(DEVICE_PLAYER) != original_hash:
+                raise AdbError("Player changed before backup; retry with a stable firmware image.")
+            adb.shell(
+                f"if [ ! -e '{DEVICE_PLAYER_REAL}' ]; then "
+                f"busybox cp -p '{DEVICE_PLAYER}' '{DEVICE_PLAYER_REAL}'; fi"
+            )
+        if adb.remote_sha256(DEVICE_PLAYER_REAL) != original_hash:
+            raise AdbError("Could not verify original player backup.")
+
         # Never overwrite an existing hagodaemon.real backup
         adb.shell(
             f"if [ ! -e '{DEVICE_HAGODAEMON_REAL}' ]; then "
@@ -184,16 +238,35 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False) -> int:
         )
 
         print("[install] Checking DSP configs and resetting bootcount...")
-        adb.shell(f"mkdir -p '{DEVICE_STATE_DIR}' && chmod 0755 '{DEVICE_STATE_DIR}'")
+        # UID/GID 100 belongs to both Sony processes. Keep the directory
+        # root-owned and non-writable so they cannot replace boot-guard files.
+        adb.shell(f"mkdir -p '{DEVICE_STATE_DIR}' && chown 0:100 '{DEVICE_STATE_DIR}' "
+                  f"&& chmod 0750 '{DEVICE_STATE_DIR}'")
         _install_config(adb, ini_file, DEVICE_DATA_INI, force_config)
+        adb.shell(f"chown 0:100 '{DEVICE_DATA_INI}' && chmod 0660 '{DEVICE_DATA_INI}'")
         has_contents = adb.shell("if [ -d /contents ]; then echo yes; fi")
         if has_contents == "yes":
             adb.shell(f"mkdir -p '{DEVICE_CONTENTS_DIR}'")
             _install_config(adb, ini_file, DEVICE_CONTENTS_INI, force_config)
+            # FAT-backed /contents can reject chmod; its mount grants access instead.
+            adb.shell(f"chmod 0666 '{DEVICE_CONTENTS_INI}'", check=False)
 
         adb.shell(
-            f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && rm -f '{DEVICE_DISABLED}'"
+            f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && busybox rm -f '{DEVICE_DISABLED}'"
         )
+
+        print("[install] Installing native DSP controls...")
+        adb.shell(f"mkdir -p '{DEVICE_UI_DIR}' && chmod 0755 '{DEVICE_UI_DIR}'")
+        for remote, local in ui.items():
+            adb.push(local, remote)
+            adb.shell(f"chown 0:0 '{remote}' && chmod 0644 '{remote}'")
+            if adb.remote_sha256(remote) != expected[remote]:
+                raise AdbError(f"QML upload verification failed: {remote}")
+        adb.push(player, staged_player)
+        if adb.remote_sha256(staged_player) != expected[DEVICE_PLAYER]:
+            raise AdbError("Staged player failed SHA-256 verification; current player untouched.")
+        adb.shell(f"chown 0:0 '{staged_player}' && chmod 0755 '{staged_player}' && "
+                  f"busybox mv '{staged_player}' '{DEVICE_PLAYER}'")
 
         print("[install] Verifying SHA-256 and permissions...")
         for remote, local_hash in expected.items():
@@ -204,9 +277,10 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False) -> int:
                 )
             print(f"  OK {remote} ({local_hash[:12]}...)")
 
-        print("[install] Installation complete. Reboot device to activate SoundServiceFw hook.")
+        print("[install] Installation complete. Reboot to activate Custom DSP and its player UI.")
         return 0
     finally:
+        adb.shell(f"busybox rm -f '{staged_player}'", check=False)
         print("[install] Remounting /system ro...")
         adb.remount_system(rw=False)
 
@@ -215,13 +289,22 @@ def cmd_uninstall(adb: AdbClient) -> int:
     print("[uninstall] Remounting /system rw...")
     adb.remount_system(rw=True)
     try:
+        player_backup = adb.remote_sha256(DEVICE_PLAYER_REAL)
+        if player_backup:
+            print("[uninstall] Restoring the original HgrmMediaPlayerApp...")
+            adb.shell(f"busybox mv '{DEVICE_PLAYER_REAL}' '{DEVICE_PLAYER}'")
+            if adb.remote_sha256(DEVICE_PLAYER) != player_backup:
+                raise AdbError("Could not verify restored player.")
+        adb.shell(f"busybox rm -rf '{DEVICE_UI_DIR}' && busybox rm -f '{DEVICE_PRESETS}'",
+                  check=False)
+
         has_backup = adb.shell(
             f"if [ -e '{DEVICE_HAGODAEMON_REAL}' ]; then echo yes; fi", check=False
         )
         if has_backup == "yes":
             print("[uninstall] Restoring hagodaemon.real -> hagodaemon...")
             adb.shell(
-                f"mv '{DEVICE_HAGODAEMON_REAL}' '{DEVICE_HAGODAEMON}' && "
+                f"busybox mv '{DEVICE_HAGODAEMON_REAL}' '{DEVICE_HAGODAEMON}' && "
                 f"chmod 0755 '{DEVICE_HAGODAEMON}' && chown 0:0 '{DEVICE_HAGODAEMON}'"
             )
         else:
@@ -276,6 +359,19 @@ def cmd_status(adb: AdbClient) -> int:
             map_lines.append(line)
 
     maps_status = parse_soundservice_maps("\n".join(map_lines))
+    ui_files = sum(adb.remote_sha256(f"{DEVICE_UI_DIR}/{name}") ==
+                   sha256_file(SCRIPT_DIR / "ui" / name) for name in UI_FILES)
+    player_backup = adb.remote_sha256(DEVICE_PLAYER_REAL)
+    player_hash = adb.remote_sha256(DEVICE_PLAYER)
+    player_status = "not installed" if player_hash else "not found"
+    if player_backup and player_hash != player_backup:
+        try:
+            with TemporaryDirectory(prefix=".m2-player-", dir=SCRIPT_DIR) as scratch:
+                _, patched = _read_original_player(adb, Path(scratch), require_backup=True)
+            player_status = ("patched" if hashlib.sha256(patched).hexdigest() == player_hash
+                             else "modified (not verified as Custom DSP)")
+        except (AdbError, OSError, ValueError):
+            player_status = "unknown (could not verify)"
     print("=== NW-A40 Milestone 2 Custom DSP Status ===")
     print(f"  hagodaemon.real backup : {info.get('backup', 'unknown')}")
     print(f"  hagodaemon header      : {info.get('wrapper', 'unknown')}")
@@ -286,6 +382,9 @@ def cmd_status(adb: AdbClient) -> int:
     print(f"  bootcount              : {info.get('bootcount', 'unknown')}")
     print(f"  config (/contents)     : {info.get('cfg_contents', 'unknown')}")
     print(f"  config (/data)         : {info.get('cfg_data', 'unknown')}")
+    print(f"  player UI patch        : {player_status}")
+    print(f"  player backup          : {'present' if player_backup else 'not found'}")
+    print(f"  DSP QML assets         : {ui_files}/{len(UI_FILES)} verified")
     pid = info.get("pid", "")
     print(f"  SoundServiceFw PID     : {pid or 'not running'}")
     print(f"  maps: libCustomDspHook : {'LOADED' if maps_status['hook_loaded'] else 'not loaded'}")
@@ -326,7 +425,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return cmd_uninstall(adb)
         if args.status:
             return cmd_status(adb)
-    except (AdbError, FileNotFoundError) as exc:
+    except (AdbError, OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

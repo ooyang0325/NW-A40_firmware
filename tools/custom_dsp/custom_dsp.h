@@ -103,6 +103,7 @@ int dsp_parse_tags_file(dsp_replaygain_tags *tags, const char *path);
 
 typedef struct dsp_config_watcher dsp_config_watcher;
 dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine);
+dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine);
 int dsp_config_poll(dsp_config_watcher *watcher);
 void dsp_config_watch_destroy(dsp_config_watcher *watcher);
 

@@ -15,18 +15,26 @@ CFG_DATA="${STATE_DIR}/custom_dsp.ini"
 MAX_BOOT_FAILS=3
 WATCHDOG_DELAY="${CUSTOM_DSP_WATCHDOG_SEC:-10}"
 
-# Only wrap SoundServiceFw (init.hagoromo.rc service hagoromo11)
+# appmgrservice (hagoromo2) starts HgrmMediaPlayerApp with inherited env.
+# Qt 5.3.2 handles local XHR without gates; newer ports can honor these flags.
 is_sound_service=0
+is_app_manager=0
 for arg in "$@"; do
     case "$arg" in
         SoundServiceFw)
             is_sound_service=1
-            break
+            ;;
+        appmgrservice|HgrmMediaPlayerApp)
+            is_app_manager=1
             ;;
     esac
 done
 
 if [ "$is_sound_service" -ne 1 ]; then
+    if [ "$is_app_manager" -eq 1 ]; then
+        unset LD_PRELOAD
+        export QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1
+    fi
     exec "$REAL_BIN" "$@"
 fi
 

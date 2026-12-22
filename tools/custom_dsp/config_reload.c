@@ -4,6 +4,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #ifdef __linux__
+#include <dirent.h>
 #include <pthread.h>
 #include <unistd.h>
 #include <sys/syscall.h>
@@ -11,7 +12,9 @@
 
 struct dsp_config_watcher {
     char *path;
+    const char *last_path;
     dsp_engine *engine;
+    dsp_config last;
     time_t mtime;
     long nsec;
     long size;
@@ -19,6 +22,7 @@ struct dsp_config_watcher {
 #ifdef __linux__
     pthread_t thread;
     pthread_mutex_t lock;
+    int publish_presets, refresh_presets;
 #endif
 };
 
@@ -33,12 +37,12 @@ static int file_stat(const char *path, long *mtime, long *nsec, long *size) {
         uint32_t atime, atime_nsec, mtime, mtime_nsec, ctime, ctime_nsec;
         uint64_t ino;
     } st;
-    if (syscall(SYS_stat64,path,&st)!=0) return DSP_ERROR;
+    if (syscall(SYS_stat64,path,&st)!=0 || !S_ISREG(st.mode)) return DSP_ERROR;
     *mtime=(long)st.mtime; *nsec=(long)st.mtime_nsec; *size=(long)st.size;
     return DSP_OK;
 #else
     struct stat st;
-    if (stat(path,&st)!=0) return DSP_ERROR;
+    if (stat(path,&st)!=0 || !S_ISREG(st.st_mode)) return DSP_ERROR;
     *mtime=(long)st.st_mtime; *size=(long)st.st_size;
 #ifdef __linux__
     *nsec=st.st_mtim.tv_nsec;
@@ -49,70 +53,129 @@ static int file_stat(const char *path, long *mtime, long *nsec, long *size) {
 #endif
 }
 
-int dsp_config_poll(dsp_config_watcher *w) {
-    long mtime, nsec, size; dsp_config c; int result;
+static int config_poll(dsp_config_watcher *w, int refresh) {
+    long mtime, nsec, size; dsp_config c; int result=DSP_ERROR;
+    const char *path;
     if (!w) return DSP_ERROR;
 #ifdef __linux__
     pthread_mutex_lock(&w->lock);
 #endif
-    if (file_stat(w->path,&mtime,&nsec,&size)!=DSP_OK) {
+    path=w->path;
 #ifdef __linux__
-        pthread_mutex_unlock(&w->lock);
-#endif
-        return DSP_ERROR;
+    if (w->refresh_presets) {
+        path=DSP_CONTENTS_DIR "/custom_dsp.ini";
+        if (access(path,R_OK)!=0 || file_stat(path,&mtime,&nsec,&size)!=DSP_OK || size==0)
+            path=DSP_DATA_DIR "/custom_dsp.ini";
     }
-    if (w->initialized && mtime==w->mtime && size==w->size) {
-#ifdef __linux__
-        if (nsec!=w->nsec) goto changed;
 #endif
-#ifdef __linux__
-        pthread_mutex_unlock(&w->lock);
-#endif
-        return DSP_NO_CHANGE;
+    if (file_stat(path,&mtime,&nsec,&size)!=DSP_OK) goto done;
+    if (!refresh && w->initialized && strcmp(path,w->last_path)==0 &&
+        mtime==w->mtime && size==w->size && nsec==w->nsec) {
+        result=DSP_NO_CHANGE;
+        goto done;
     }
-#ifdef __linux__
-changed:
-#endif
-    if (dsp_get_config(w->engine,&c)!=DSP_OK) {
-#ifdef __linux__
-        pthread_mutex_unlock(&w->lock);
-#endif
-        return DSP_ERROR;
+    /* A reload starts with inline/default settings, not the previous preset. */
+    dsp_config_init(&c);
+    if (dsp_parse_config_file(path,&c)!=DSP_OK) goto done;
+    if (refresh && w->initialized && strcmp(path,w->last_path)==0 && mtime==w->mtime && size==w->size &&
+        nsec==w->nsec && dsp_config_equal(&w->last,&c)) {
+        result=DSP_NO_CHANGE;
+        goto done;
     }
-    if (dsp_parse_config_file(w->path,&c)!=DSP_OK || dsp_set_config(w->engine,&c)!=DSP_OK) {
+    if (dsp_set_config(w->engine,&c)!=DSP_OK) goto done;
+    w->last=c;
+    w->last_path=path;
+    w->mtime=mtime; w->size=size; w->nsec=nsec; w->initialized=1;
+    result=DSP_OK;
+done:
 #ifdef __linux__
-        pthread_mutex_unlock(&w->lock);
-#endif
-        return DSP_ERROR;
-    }
-    w->mtime=mtime; w->size=size; w->initialized=1;
-#ifdef __linux__
-    w->nsec=nsec;
     pthread_mutex_unlock(&w->lock);
 #endif
-    result=DSP_OK; return result;
+    return result;
 }
 
+int dsp_config_poll(dsp_config_watcher *w) { return config_poll(w,0); }
+
 #ifdef __linux__
+#define PRESET_COUNT 64
+#define PRESET_LIST "/tmp/custom_dsp_presets.txt"
+typedef char preset_names[PRESET_COUNT][DSP_PRESET_NAME_MAX+1];
+
+static void collect_presets(const char *directory, preset_names names, size_t *count) {
+    DIR *dir=opendir(directory);
+    struct dirent *entry;
+    if (!dir) return;
+    while ((entry=readdir(dir))!=NULL) {
+        size_t i;
+        char path[sizeof(DSP_CONTENTS_DIR)+DSP_PRESET_NAME_MAX+2];
+        long sec, ns, size;
+        if (!dsp_preset_name_valid(entry->d_name) ||
+            (entry->d_type!=DT_REG && entry->d_type!=DT_UNKNOWN)) continue;
+        snprintf(path,sizeof(path),"%s/%s",directory,entry->d_name);
+        if (file_stat(path,&sec,&ns,&size)!=DSP_OK) continue;
+        for (i=0;i<*count && strcmp(names[i],entry->d_name)<0;++i) {}
+        if (i==PRESET_COUNT || (i<*count && strcmp(names[i],entry->d_name)==0)) continue;
+        if (*count<PRESET_COUNT) ++*count;
+        if (i+1<*count) memmove(names[i+1],names[i],(*count-i-1)*sizeof(names[0]));
+        strcpy(names[i],entry->d_name);
+    }
+    closedir(dir);
+}
+
+static void publish_presets(void) {
+    preset_names names;
+    size_t i, count=0;
+    char tmp[]=PRESET_LIST ".XXXXXX";
+    FILE *f;
+    int fd, ok=1;
+    collect_presets(DSP_CONTENTS_DIR,names,&count);
+    collect_presets(DSP_DATA_DIR,names,&count);
+    fd=mkstemp(tmp);
+    if (fd<0) return;
+    f=fdopen(fd,"w");
+    if (f) {
+        for (i=0;i<count && ok;++i) ok=fprintf(f,"%s\n",names[i])>=0;
+        if (fchmod(fd,0644)!=0) ok=0;
+        if (fclose(f)!=0) ok=0;
+        if (ok && rename(tmp,PRESET_LIST)==0) return;
+    } else close(fd);
+    unlink(tmp);
+}
+
 static void *watch_loop(void *arg) {
     dsp_config_watcher *w=(dsp_config_watcher *)arg;
-    while (__sync_fetch_and_add(&w->running,0)) { dsp_config_poll(w); usleep(250000); }
+    unsigned tick=0;
+    while (__sync_fetch_and_add(&w->running,0)) {
+        int refresh=w->refresh_presets && tick==0;
+        if (refresh && w->publish_presets) publish_presets();
+        config_poll(w,refresh);
+        tick=(tick+1)%8;
+        usleep(250000);
+    }
     return NULL;
 }
 #endif
 
-dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) {
+static dsp_config_watcher *watch(const char *path, dsp_engine *engine, int presets) {
     dsp_config_watcher *w;
     if (!path || !engine) return NULL;
     w=(dsp_config_watcher *)calloc(1,sizeof(*w)); if (!w) return NULL;
     w->path=(char *)malloc(strlen(path)+1); if (!w->path) { free(w); return NULL; }
     strcpy(w->path,path); w->engine=engine; w->running=1;
 #ifdef __linux__
+    w->refresh_presets=strcmp(path,DSP_CONTENTS_DIR "/custom_dsp.ini")==0 ||
+        strcmp(path,DSP_DATA_DIR "/custom_dsp.ini")==0;
+    w->publish_presets=presets;
     pthread_mutex_init(&w->lock,NULL);
     if (pthread_create(&w->thread,NULL,watch_loop,w)!=0) { pthread_mutex_destroy(&w->lock); free(w->path); free(w); return NULL; }
+#else
+    (void)presets;
 #endif
     return w;
 }
+
+dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) { return watch(path,engine,0); }
+dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine) { return watch(path,engine,1); }
 
 void dsp_config_watch_destroy(dsp_config_watcher *w) {
     if (!w) return;

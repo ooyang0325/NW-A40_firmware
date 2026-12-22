@@ -76,6 +76,8 @@ static void runtime_init(dsp_engine *e, struct dsp_slot *s, const dsp_config *c)
     if (c->balance>0) r->gain[0]=dsp_db_to_linear(-c->balance);
     if (c->balance<0) r->gain[1]=dsp_db_to_linear(c->balance);
     r->limiter=c->limiter;
+    r->limiter_env=0.0;
+    r->limiter_release=e->rate ? exp(-1.0/(0.050*e->rate)) : 0.0;
     r->cross_enabled=c->crossfeed.preset!=DSP_CROSS_OFF;
     if (dsp_cross_design(&r->cross_a,&r->cross_b,&c->crossfeed,e->rate)!=DSP_OK) r->cross_enabled=0;
 }
@@ -89,7 +91,7 @@ static int runtime_set(dsp_engine *e, struct dsp_slot *s, const dsp_config *c) {
 
 static void update_gain(dsp_engine *e, struct dsp_slot *s) {
     const dsp_config *c=&s->config;
-    double g=dsp_db_to_linear(c->manual_preamp_db+c->eq.preamp_db);
+    double g=dsp_db_to_linear(c->manual_preamp_db+(c->eq.enabled ? c->eq.preamp_db : 0));
     if (c->eq.auto_preamp) g*=dsp_db_to_linear(dsp_eq_auto_preamp(&c->eq,e->rate));
     g*=dsp_replaygain_gain(&c->replaygain,&e->tags);
     s->runtime.gain[0]=g*(c->balance>0 ? dsp_db_to_linear(-c->balance) : 1.0);
@@ -99,7 +101,7 @@ static void update_gain(dsp_engine *e, struct dsp_slot *s) {
 static void lock(dsp_engine *e) { while (__sync_lock_test_and_set(&e->control_lock,1)) {} }
 static void unlock(dsp_engine *e) { __sync_lock_release(&e->control_lock); }
 
-static int same_config(const dsp_config *a, const dsp_config *b) {
+int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
     int i;
     if (a->eq.enabled!=b->eq.enabled || a->eq.preamp_db!=b->eq.preamp_db || a->eq.auto_preamp!=b->eq.auto_preamp || a->eq.count!=b->eq.count) return 0;
     for (i=0;i<a->eq.count;++i) {
@@ -115,7 +117,7 @@ static int dsp_config_write_locked(dsp_engine *e, const dsp_config *c, int force
     int i, candidate=-1, active, previous, published;
     if (!e || !c || dsp_config_validate(c)!=DSP_OK) return DSP_ERROR;
     active=read_int(&e->active); previous=read_int(&e->previous); published=read_int(&e->published);
-    if (!force && same_config(&e->slots[published].config,c)) return DSP_OK;
+    if (!force && dsp_config_equal(&e->slots[published].config,c)) return DSP_OK;
     for (i=0;i<DSP_SLOTS;++i) if (i!=active && i!=previous && i!=published) { candidate=i; break; }
     if (candidate<0 || runtime_set(e,&e->slots[candidate],c)!=DSP_OK) return DSP_ERROR;
     update_gain(e,&e->slots[candidate]);
@@ -190,7 +192,11 @@ void dsp_reset(dsp_engine *e) {
     int i;
     if (!e) return;
     lock(e);
-    for (i=0;i<DSP_SLOTS;++i) { memset(e->slots[i].runtime.state,0,sizeof(e->slots[i].runtime.state)); memset(e->slots[i].runtime.cross,0,sizeof(e->slots[i].runtime.cross)); }
+    for (i=0;i<DSP_SLOTS;++i) {
+        memset(e->slots[i].runtime.state,0,sizeof(e->slots[i].runtime.state));
+        memset(e->slots[i].runtime.cross,0,sizeof(e->slots[i].runtime.cross));
+        e->slots[i].runtime.limiter_env=0.0;
+    }
     e->fade_pos=0; e->anchor_l=e->anchor_r=0; write_int(&e->previous,-1);
     unlock(e);
 }
@@ -232,11 +238,9 @@ static void write_sample(unsigned char *p, dsp_format f, double x) {
     p[0]=(unsigned char)u; p[1]=(unsigned char)(u>>8); p[2]=(unsigned char)(u>>16); p[3]=(unsigned char)(u>>24);
 }
 
-static double limit(double x, int enabled) {
+static double clamp_sample(double x) {
     if (x>1.0) return 1.0;
     if (x < -1.0) return -1.0;
-    if (enabled && x>0.95) return 0.95+0.05*tanh((x-0.95)/0.05);
-    if (enabled && x < -0.95) return -0.95+0.05*tanh((x+0.95)/0.05);
     return x;
 }
 
@@ -244,7 +248,34 @@ static void wet(dsp_runtime *r, int count, double *l, double *rr) {
     int i;
     for (i=0;i<count;++i) dsp_biquad_process(&r->bands[i],&r->state[i][0],&r->state[i][1],l,rr);
     dsp_cross_process(r,l,rr);
-    *l=limit(*l*r->gain[0],r->limiter); *rr=limit(*rr*r->gain[1],r->limiter);
+    *l*=r->gain[0];
+    *rr*=r->gain[1];
+    if (r->limiter) {
+        double al=fabs(*l), ar=fabs(*rr);
+        double peak=al>ar ? al : ar;
+        if (peak>r->limiter_env) r->limiter_env=peak;
+        else r->limiter_env=peak+r->limiter_release*(r->limiter_env-peak);
+        if (r->limiter_env>1.0) {
+            *l/=r->limiter_env;
+            *rr/=r->limiter_env;
+        }
+    }
+    *l=clamp_sample(*l);
+    *rr=clamp_sample(*rr);
+}
+
+static int slot_is_passthrough(const struct dsp_slot *s) {
+    int i;
+    const dsp_config *c=&s->config;
+    const dsp_runtime *r=&s->runtime;
+    if (c->bypass) return 1;
+    if (r->cross_enabled || r->gain[0]!=1.0 || r->gain[1]!=1.0) return 0;
+    if (c->eq.enabled) {
+        for (i=0;i<c->eq.count;++i) {
+            if (c->eq.filters[i].enabled) return 0;
+        }
+    }
+    return 1;
 }
 
 int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *output, size_t frames) {
@@ -263,7 +294,7 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         write_int(&e->previous,previous); write_int(&e->active,pub); e->fade_pos=0; active=pub;
     }
     previous=read_int(&e->previous);
-    if (previous<0 && e->slots[active].config.bypass) { memmove(out,in,frames*2*size); return DSP_OK; }
+    if (previous<0 && slot_is_passthrough(&e->slots[active])) { memmove(out,in,frames*2*size); return DSP_OK; }
     for (i=0;i<frames;++i) {
         double l, rr, a,b;
         double oldl,oldr, x=1.0;

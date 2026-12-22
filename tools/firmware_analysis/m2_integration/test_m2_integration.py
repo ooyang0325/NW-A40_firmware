@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import os
+import hashlib
 import shutil
+import struct
 import subprocess
 import sys
 import unittest
+import zlib
 from pathlib import Path
 from typing import List
+from unittest.mock import patch
 
 M2_DIR = Path(__file__).resolve().parent
 REPO_ROOT = M2_DIR.parents[2]
@@ -20,6 +24,7 @@ DEPLOY_PY = M2_DIR / "deploy_m2_adb.py"
 
 sys.path.insert(0, str(M2_DIR))
 import deploy_m2_adb  # noqa: E402
+import patch_m2_dsp_ui as ui_patcher  # noqa: E402
 
 
 def find_sh() -> str:
@@ -62,6 +67,7 @@ class TestWrapperScript(unittest.TestCase):
                 "    fprintf(f, \"ARGS=\");\n"
                 "    for (i = 1; i < argc; ++i) fprintf(f, \"%s%s\", i > 1 ? \" \" : \"\", argv[i]);\n"
                 "    fprintf(f, \"\\nLD_PRELOAD=%s\\nCUSTOM_DSP_CONFIG=%s\\n\", lp ? lp : \"\", cfg ? cfg : \"\");\n"
+                "    fprintf(f, \"QML_READ=%s\\nQML_WRITE=%s\\n\", getenv(\"QML_XHR_ALLOW_FILE_READ\") ? getenv(\"QML_XHR_ALLOW_FILE_READ\") : \"\", getenv(\"QML_XHR_ALLOW_FILE_WRITE\") ? getenv(\"QML_XHR_ALLOW_FILE_WRITE\") : \"\");\n"
                 "    fclose(f);\n"
                 "    if (slp && atoi(slp) > 0) SLEEP_SEC(atoi(slp));\n"
                 "    return 0;\n"
@@ -102,6 +108,7 @@ class TestWrapperScript(unittest.TestCase):
                 "  printf 'ARGS=%s\\n' \"$*\"\n"
                 "  printf 'LD_PRELOAD=%s\\n' \"${LD_PRELOAD:-}\"\n"
                 "  printf 'CUSTOM_DSP_CONFIG=%s\\n' \"${CUSTOM_DSP_CONFIG:-}\"\n"
+                "  printf 'QML_READ=%s\\nQML_WRITE=%s\\n' \"${QML_XHR_ALLOW_FILE_READ:-}\" \"${QML_XHR_ALLOW_FILE_WRITE:-}\"\n"
                 "} > \"$TEST_OUT_FILE\"\n"
                 "if [ -n \"${TEST_SLEEP_SEC:-}\" ]; then sleep \"$TEST_SLEEP_SEC\"; fi\n",
                 encoding="utf-8",
@@ -116,6 +123,8 @@ class TestWrapperScript(unittest.TestCase):
         env = os.environ.copy()
         env.pop("LD_PRELOAD", None)
         env.pop("CUSTOM_DSP_CONFIG", None)
+        env.pop("QML_XHR_ALLOW_FILE_READ", None)
+        env.pop("QML_XHR_ALLOW_FILE_WRITE", None)
         rel_sandbox = self.sandbox.relative_to(M2_DIR).as_posix()
         rel_out = self.out_file.relative_to(M2_DIR).as_posix()
         env["CUSTOM_DSP_ROOT"] = rel_sandbox
@@ -155,6 +164,14 @@ class TestWrapperScript(unittest.TestCase):
             self.assertEqual(res["CUSTOM_DSP_CONFIG"], "")
             self.assertEqual(res["ARGS"], " ".join(argv))
             self.assertFalse((self.sandbox / "data" / "custom_dsp" / "bootcount").exists())
+
+    def test_only_media_player_launch_path_exports_xhr_flags(self) -> None:
+        for args in (["appmgrservice", "sub_sm"], ["HgrmMediaPlayerApp"]):
+            res = self._run_wrapper(args)
+            self.assertEqual((res["QML_READ"], res["QML_WRITE"]), ("1", "1"))
+            self.assertEqual(res["LD_PRELOAD"], "")
+        res = self._run_wrapper(["BtCommonService", "sub_sm"])
+        self.assertEqual((res["QML_READ"], res["QML_WRITE"]), ("", ""))
 
     def test_sound_service_injects_preload_and_prefers_contents_ini(self) -> None:
         contents_ini = self.sandbox / "contents" / "WALKMAN" / "DSP" / "custom_dsp.ini"
@@ -214,7 +231,7 @@ class TestCustomDspIni(unittest.TestCase):
             "bypass=off",
             "eq=off",
             "auto_preamp=on",
-            "limiter=on",
+            "limiter=off",
             "crossfeed=off",
             "replaygain=off",
         ):
@@ -267,6 +284,43 @@ class TestCustomDspIni(unittest.TestCase):
             harness_exe.unlink(missing_ok=True)
 
 
+class TestDspUiPatcher(unittest.TestCase):
+    def test_fixed_slots_and_idempotence(self) -> None:
+        fixture = bytearray(b"F" * 2500)
+        fixture[:20] = b"\x7fELF\x01\x01\x01" + b"\0" * 11 + b"\x28\0"
+        slots = []
+        disposable = b"".join(b"// " + hashlib.sha256(bytes([i])).hexdigest().encode() + b"\n"
+                              for i in range(12))
+        for offset, compressed, name, anchors in (
+            (30, True, "SoundEnhancementSetting.qml", b"Column { id: soundEnhancementSettingItems }\n"),
+            (1200, False, "PlayerWindow.qml", b"Item {\nid: header\n}\n"),
+        ):
+            source = b"// Test fixture\nimport QtQuick 2.3\nItem {\n" + disposable + anchors + b"}\n"
+            body = (struct.pack(">I", len(source)) + zlib.compress(source) if compressed else source)
+            fixture[offset:offset + 4 + len(body)] = struct.pack(">I", len(body)) + body
+            expected = ui_patcher.inject(source, name)
+            if not compressed:
+                expected = expected.ljust(len(body), b" ")
+            slots.append(ui_patcher.Slot(name, offset, len(body),
+                                       hashlib.sha256(source).hexdigest(),
+                                       hashlib.sha256(expected).hexdigest(), compressed))
+        with patch.object(ui_patcher, "SLOTS", slots):
+            output = ui_patcher.patch_player(fixture)
+            self.assertEqual(len(output), len(fixture))
+            self.assertEqual(ui_patcher.patch_player(output), output)
+            self.assertIn(b"CustomDspSettingsEntry.qml", ui_patcher.decode_slot(output, slots[0]))
+            self.assertIn(b"CustomDspQuickToggle.qml", ui_patcher.decode_slot(output, slots[1]))
+            lo, hi = slots
+            self.assertEqual(output[lo.offset + 4 + lo.size:hi.offset],
+                             fixture[lo.offset + 4 + lo.size:hi.offset])
+            with self.assertRaisesRegex(ValueError, "partial"):
+                ui_patcher.patch_player(output[:hi.offset] + fixture[hi.offset:])
+            broken = bytearray(output)
+            broken[lo.offset + 8] ^= 0xff
+            with self.assertRaisesRegex(ValueError, "zlib"):
+                ui_patcher.patch_player(broken)
+
+
 class TestDeployM2Adb(unittest.TestCase):
     def test_cli_help(self) -> None:
         proc = subprocess.run([sys.executable, str(DEPLOY_PY), "--help"], capture_output=True, text=True)
@@ -295,18 +349,37 @@ class TestDeployM2Adb(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(any("busybox rm -rf /tmp/tests '/tmp/test_custom_dsp_arm'" in " ".join(c) for c in calls))
 
-    def run_install(self, existing=(), force_config=False, has_contents=True) -> List[str]:
+    def run_install(self, existing=(), force_config=False, has_contents=True, reinstall=False) -> List[str]:
         expected_hashes = {
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
             deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
             deploy_m2_adb.DEVICE_HAGODAEMON: deploy_m2_adb.sha256_file(WRAPPER_SH),
         }
+        original, patched = b"original-player", b"patched-player"
+        original_hash = hashlib.sha256(original).hexdigest()
+        player = deploy_m2_adb.DEVICE_PLAYER
+        backup = deploy_m2_adb.DEVICE_PLAYER_REAL
+        expected_hashes[player] = original_hash
+        if reinstall:
+            expected_hashes[backup] = original_hash
+            expected_hashes[player] = hashlib.sha256(patched).hexdigest()
         calls: List[str] = []
 
         def fake_runner(cmd, capture_output=True, text=True, check=False):
             joined = " ".join(cmd)
             calls.append(joined)
             stdout = ""
+            if " pull " in joined:
+                self.assertEqual(cmd[-2], backup if reinstall else player)
+                Path(cmd[-1]).write_bytes(original)
+            if " push " in joined and (
+                    cmd[-1].startswith(deploy_m2_adb.DEVICE_UI_DIR + "/") or
+                    cmd[-1].endswith(".custom-dsp-new")):
+                expected_hashes[cmd[-1]] = deploy_m2_adb.sha256_file(Path(cmd[-2]))
+            if f"cp -p '{player}' '{backup}'" in joined:
+                expected_hashes[backup] = expected_hashes[player]
+            if f"mv '{player}.custom-dsp-new' '{player}'" in joined:
+                expected_hashes[player] = expected_hashes[f"{player}.custom-dsp-new"]
             if "echo exists" in joined:
                 stdout = "exists\n" if any(f"'{p}'" in joined for p in existing) else "missing\n"
             if "if [ -d /contents ]; then echo yes; fi" in joined and has_contents:
@@ -318,7 +391,9 @@ class TestDeployM2Adb(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
-        rc = deploy_m2_adb.cmd_install(adb, force_config=force_config)
+        with patch.object(deploy_m2_adb, "patch_player", return_value=patched) as patcher:
+            rc = deploy_m2_adb.cmd_install(adb, force_config=force_config)
+            patcher.assert_called_once_with(original)
         self.assertEqual(rc, 0)
         return calls
 
@@ -327,8 +402,17 @@ class TestDeployM2Adb(unittest.TestCase):
         self.assertTrue(any("mount -o remount,rw /system" in c for c in calls))
         self.assertTrue(any("mount -o remount,ro /system" in c for c in calls))
         self.assertTrue(any("if [ ! -e '/system/vendor/sony/bin/hagodaemon.real' ]" in c for c in calls))
+        self.assertTrue(any("cp -p" in c and deploy_m2_adb.DEVICE_PLAYER_REAL in c for c in calls))
+        for name in deploy_m2_adb.UI_FILES:
+            self.assertTrue(any(" push " in c and c.endswith(f"{deploy_m2_adb.DEVICE_UI_DIR}/{name}") for c in calls))
+        self.assertTrue(any(f"chmod 0660 '{deploy_m2_adb.DEVICE_DATA_INI}'" in c for c in calls))
         for path in (deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI):
             self.assertTrue(any(" push " in c and c.endswith(path) for c in calls))
+
+    def test_reinstall_patches_backup_without_overwriting_it(self) -> None:
+        calls = self.run_install(reinstall=True)
+        self.assertTrue(any(f" pull {deploy_m2_adb.DEVICE_PLAYER_REAL} " in c for c in calls))
+        self.assertFalse(any("cp -p" in c and deploy_m2_adb.DEVICE_PLAYER_REAL in c for c in calls))
 
     def test_install_preserves_each_existing_config(self) -> None:
         data, contents = deploy_m2_adb.DEVICE_DATA_INI, deploy_m2_adb.DEVICE_CONTENTS_INI
@@ -356,12 +440,16 @@ class TestDeployM2Adb(unittest.TestCase):
             joined = " ".join(cmd)
             calls.append(joined)
             stdout = "yes\n" if "echo yes" in joined else ""
+            if "sha256sum" in joined:
+                stdout = "a" * 64 + "  player\n"
             return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         rc = deploy_m2_adb.cmd_uninstall(adb)
         self.assertEqual(rc, 0)
         self.assertTrue(any("mv '/system/vendor/sony/bin/hagodaemon.real' '/system/vendor/sony/bin/hagodaemon'" in c for c in calls))
+        self.assertTrue(any(f"mv '{deploy_m2_adb.DEVICE_PLAYER_REAL}' '{deploy_m2_adb.DEVICE_PLAYER}'" in c for c in calls))
+        self.assertTrue(any(f"busybox rm -rf '{deploy_m2_adb.DEVICE_UI_DIR}'" in c for c in calls))
         self.assertTrue(any("mount -o remount,ro /system" in c for c in calls))
 
     def test_status_parses_maps(self) -> None:
