@@ -17,6 +17,7 @@ __pycache__/
 *.encrypted
 
 # Extracted & built firmware directories
+/archive/
 /extracted/
 /optimized/
 /optimized_*/
