@@ -1,0 +1,2298 @@
+KERNEL a50_kernel_xz_3f14.bin
+ Linux version count=1 offsets=0x7c8050
+ cxd3778gf_init count=1 offsets=0x848f04
+ cxd3778gf_set_icx_dsd_setting count=1 offsets=0x84a5e0
+ get_jack_status_se count=2 offsets=0x84a558,0x84ad22
+ cxd3778gf_get_jack_status_btl count=1 offsets=0x84ad38
+ cxd3778gf_i2c_probe count=1 offsets=0x84a244
+ cxd3778gf count=295 offsets=0x848f04,0x848f14,0x848f40,0x848f70,0x848f98,0x848fc0,0x848fe4,0x849008,0x849030,0x849058,0x849084,0x8490b0,0x8490dc,0x8490fc,0x84911c
+ dsdenc count=11 offsets=0x84c273,0x84c28b,0x84c2a3,0xa5e452,0xa5e45c,0xa5e46b,0xa600d4,0xa60108,0xa60154,0xa60602,0xa608ab
+ balanced count=9 offsets=0x7deee2,0x7def6e,0x9964be,0x9965c8,0x999ace,0x99f975,0x99fd30,0xa5092e,0xa50962
+ single-ended count=0 offsets=
+ headphone smaster se gain mode count=1 offsets=0xa5ba98
+ headphone smaster btl gain mode count=1 offsets=0xa5bab8
+ jack mode count=1 offsets=0xa5baf4
+ DAI_CXD3778GF_ICX count=1 offsets=0xa5bc74
+ mt_soc count=1 offsets=0xaa3c01
+ cxd3778gf-codec count=0 offsets=
+ 0x848f04 cxd3778gf_init
+ 0x848f14 cxd3778gf_get_headphone_detect_mode_control
+ 0x848f40 cxd3778gf_put_icx_dsd_remastering_mute_control
+ 0x848f70 cxd3778gf_put_playback_latency_control
+ 0x848f98 cxd3778gf_get_playback_latency_control
+ 0x848fc0 cxd3778gf_put_debug_test_control
+ 0x848fe4 cxd3778gf_get_debug_test_control
+ 0x849008 cxd3778gf_put_clock_recovery_control
+ 0x849030 cxd3778gf_get_clock_recovery_control
+ 0x849058 cxd3778gf_put_headphone_detect_mode_control
+ 0x849084 cxd3778gf_put_deep_early_suspend_control
+ 0x8490b0 cxd3778gf_get_deep_early_suspend_control
+ 0x8490dc cxd3778gf_put_standby_control
+ 0x8490fc cxd3778gf_get_standby_control
+ 0x84911c cxd3778gf_put_jack_mode_control
+ 0x84913c cxd3778gf_get_jack_mode_control
+ 0x84915c cxd3778gf_put_headphone_type_control
+ 0x849184 cxd3778gf_get_headphone_type_control
+ 0x8491ac cxd3778gf_put_headphone_smaster_se_gain_mode_control
+ 0x8491e4 cxd3778gf_get_headphone_smaster_se_gain_mode_control
+ 0x84921c cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+ 0x849254 cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+ 0x84928c cxd3778gf_put_headphone_amp_control
+ 0x8492b0 cxd3778gf_get_headphone_amp_control
+ 0x8492d4 cxd3778gf_put_input_device_control
+ 0x8492f8 cxd3778gf_get_input_device_control
+ 0x84931c cxd3778gf_put_output_device_control
+ 0x849340 cxd3778gf_get_output_device_control
+ 0x849364 cxd3778gf_get_icx_dsd_remastering_mute_control
+ 0x849394 cxd3778gf_put_std_fader_mute_control
+ 0x8493bc cxd3778gf_get_std_fader_mute_control
+ 0x8493e4 cxd3778gf_put_icx_fader_mute_control
+ 0x84940c cxd3778gf_get_icx_fader_mute_control
+ 0x849434 cxd3778gf_put_dsd_timed_mute_control
+ 0x84945c cxd3778gf_get_dsd_timed_mute_control
+ 0x849484 cxd3778gf_put_icx_timed_mute_control
+ 0x8494ac cxd3778gf_get_icx_timed_mute_control
+ 0x8494d4 cxd3778gf_put_std_timed_mute_control
+ 0x8494fc cxd3778gf_get_std_timed_mute_control
+ 0x849524 cxd3778gf_put_timed_mute_control
+ 0x849548 cxd3778gf_get_timed_mute_control
+ 0x84956c cxd3778gf_put_analog_stream_mute_control
+ 0x849598 cxd3778gf_get_analog_stream_mute_control
+ 0x8495c4 cxd3778gf_put_analog_playback_mute_control
+ 0x8495f0 cxd3778gf_get_analog_playback_mute_control
+ 0x84961c cxd3778gf_put_capture_mute_control
+ 0x849640 cxd3778gf_get_capture_mute_control
+ 0x849664 cxd3778gf_put_playback_mute_control
+ 0x849688 cxd3778gf_get_playback_mute_control
+ 0x8496ac cxd3778gf_put_master_gain_control
+ 0x8496d0 cxd3778gf_get_master_gain_control
+ 0x8496f4 cxd3778gf_put_r_balance_volume_control
+ 0x84971c cxd3778gf_get_r_balance_volume_control
+ 0x849744 cxd3778gf_put_l_balance_volume_control
+ 0x84976c cxd3778gf_get_l_balance_volume_control
+ 0x849794 cxd3778gf_put_master_volume_control
+ 0x8497b8 cxd3778gf_get_master_volume_control
+ 0x8497dc cxd3778gf_put_sound_effect_control
+ 0x849800 cxd3778gf_get_sound_effect_control
+ 0x849824 cxd3778gf_put_nc_ignore_jack_state_control
+ 0x849850 cxd3778gf_get_nc_ignore_jack_state_control
+ 0x84987c cxd3778gf_put_user_ambient_gain_control
+ 0x8498a4 cxd3778gf_get_user_ambient_gain_control
+ 0x8498cc cxd3778gf_put_base_noise_cancel_gain_save_control
+ 0x849900 cxd3778gf_put_base_noise_cancel_gain_right_control
+ 0x849934 cxd3778gf_put_base_noise_cancel_gain_left_control
+ 0x849968 cxd3778gf_get_base_noise_cancel_gain_right_control
+ 0x84999c cxd3778gf_get_base_noise_cancel_gain_left_control
+ 0x8499d0 cxd3778gf_put_user_noise_cancel_gain_control
+ 0x849a00 cxd3778gf_get_user_noise_cancel_gain_control
+ 0x849a30 cxd3778gf_get_noise_cancel_status_control
+ 0x849a5c cxd3778gf_put_noise_cancel_mode_control
+ 0x849a84 cxd3778gf_get_noise_cancel_mode_control
+ 0x849aac cxd3778gf_codec_probe
+ 0x84a244 cxd3778gf_i2c_probe
+ 0x84a278 cxd3778gf_icx_dai_set_fmt
+ 0x84a294 cxd3778gf_std_dai_set_fmt
+ 0x84a408 CODEC_CXD3778GF
+ 0x84a438 snd_soc_cxd3778gf.timed_mute_ms
+ 0x84a464 cxd3778gf_timer_initialize
+ 0x84a494 dsdif_pass_change
+ 0x84a4b8 do_dsd_mute_termination_work
+ 0x84a500 cxd3778gf_register_dnc_module
+ 0x84a534 cxd3778gf_write_multiple_recovery
+ 0x84a558 get_jack_status_se
+ 0x84a56c cxd3778gf_core_initialize
+ 0x84a598 cxd3778gf_startup
+ 0x84a5ac cxd3778gf_shutdown
+ 0x84a5c0 cxd3778gf_set_icx_pcm_setting
+ 0x84a5e0 cxd3778gf_set_icx_dsd_setting
+ 0x84a600 cxd3778gf_set_icx_playback_dai_rate
+ 0x84a624 cxd3778gf_set_std_playback_dai_rate
+ 0x84a648 cxd3778gf_set_icx_playback_dai_format
+ 0x84a670 cxd3778gf_set_std_playback_dai_format
+ 0x84a698 cxd3778gf_set_std_playback_dai_free
+ 0x84a6bc cxd3778gf_put_noise_cancel_mode
+ 0x84a6dc cxd3778gf_get_noise_cancel_mode
+ 0x84a6fc cxd3778gf_get_noise_cancel_status
+ 0x84a720 cxd3778gf_put_user_noise_cancel_gain
+ 0x84a748 cxd3778gf_get_user_noise_cancel_gain
+ 0x84a770 cxd3778gf_put_base_noise_cancel_gain
+ 0x84a798 cxd3778gf_get_base_noise_cancel_gain
+ 0x84a7c0 cxd3778gf_exit_base_noise_cancel_gain_adjustment
+ 0x84a7f4 cxd3778gf_put_user_ambient_gain
+ 0x84a814 cxd3778gf_put_sound_effect
+ 0x84a830 cxd3778gf_get_sound_effect
+ 0x84a84c cxd3778gf_put_master_volume
+ 0x84a868 cxd3778gf_get_master_volume
+ 0x84a884 cxd3778gf_put_l_balance_volume
+ 0x84a8a4 cxd3778gf_put_r_balance_volume
+ 0x84a8c4 cxd3778gf_get_l_balance_volume
+ 0x84a8e4 cxd3778gf_get_r_balance_volume
+ 0x84a904 cxd3778gf_put_master_gain
+ 0x84a920 cxd3778gf_get_master_gain
+ 0x84a93c cxd3778gf_put_playback_mute
+ 0x84a958 cxd3778gf_get_playback_mute
+ 0x84a974 cxd3778gf_put_capture_mute
+ 0x84a990 cxd3778gf_get_capture_mute
+ 0x84a9ac cxd3778gf_put_analog_playback_mute
+ 0x84a9d0 cxd3778gf_get_analog_playback_mute
+ 0x84a9f4 cxd3778gf_put_analog_stream_mute
+ 0x84aa18 cxd3778gf_get_analog_stream_mute
+ 0x84aa3c cxd3778gf_put_icx_fader_mute
+ 0x84aa5c cxd3778gf_get_icx_fader_mute
+ 0x84aa7c cxd3778gf_put_std_fader_mute
+ 0x84aa9c cxd3778gf_get_std_fader_mute
+ 0x84aacc set_timed_mute_for_first_playback_dsdnative
+ 0x84aaf8 cxd3778gf_put_dsd_remastering_mute
+ 0x84ab1c cxd3778gf_get_dsd_remastering_mute
+ 0x84ab40 cxd3778gf_put_input_device
+ 0x84ab5c cxd3778gf_get_input_device
+ 0x84ab78 cxd3778gf_put_output_device
+ 0x84ab94 cxd3778gf_get_output_device
+ 0x84abb0 cxd3778gf_put_headphone_amp
+ 0x84abcc cxd3778gf_get_headphone_amp
+ 0x84abe8 cxd3778gf_put_headphone_smaster_se_gain_mode
+ 0x84ac18 cxd3778gf_get_headphone_smaster_se_gain_mode
+ 0x84ac48 cxd3778gf_put_headphone_smaster_btl_gain_mode
+ 0x84ac78 cxd3778gf_get_headphone_smaster_btl_gain_mode
+ 0x84aca8 cxd3778gf_put_headphone_type
+ 0x84acc8 cxd3778gf_get_headphone_type
+ 0x84ace8 cxd3778gf_put_jack_mode
+ 0x84ad00 cxd3778gf_get_jack_mode
+ 0x84ad18 cxd3778gf_get_jack_status_se
+ 0x84ad38 cxd3778gf_get_jack_status_btl
+ 0x84ad58 cxd3778gf_check_jack_status_se
+ 0x84ad90 cxd3778gf_check_jack_status_btl
+ 0x84adb0 cxd3778gf_put_headphone_detect_mode
+ 0x84add4 cxd3778gf_get_headphone_detect_mode
+ 0x84adf8 cxd3778gf_put_clock_recovery
+ 0x84ae18 cxd3778gf_put_playback_latency
+ 0x84ae38 cxd3778gf_get_playback_latency
+ 0x84ae58 cxd3778gf_dnc_set_user_ambient_gain
+ 0x84ae7c cxd3778gf_dnc_mute_canvol
+ 0x84ae98 cxd3778gf_dnc_set_canvol
+ 0x84aeb4 snd_soc_cxd3778gf.fade_amount
+ 0x84aee0 snd_soc_cxd3778gf.monvol_wait_ms
+ 0x84af04 cxd3778gf_switch_initialize
+ 0x84af44 cxd3778gf_table_initialize
+ 0x84af60 cxd3778gf_register_write_core
+ 0x84af80 cxd3778gf_register_read_core
+ 0x84afa0 cxd3778gf_ext_register_initialize
+ 0x84afc4 cxd3778gf_register_use_ext_bus
+ 0x84afe4 cxd3778gf_ext_register_finalize
+ 0x84b004 cxd3778gf_register_write_multiple
+ 0x84b028 cxd3778gf_register_read_multiple
+ 0x84b04c cxd3778gf_register_modify
+ 0x84b068 cxd3778gf_register_write
+ 0x84b084 cxd3778gf_register_read
+ 0x84b09c cxd3778gf_ext_force_shutdown
+ 0x84b0bc cxd3778gf_ext_device_check
+ 0x84b0d8 cxd3778gf_ext_change_preamp_gain
+ 0x84b0fc cxd3778gf_ext_init
+ 0x84b110 cxd3778gf_ext_i2c_resume
+ 0x84b12c cxd3778gf_ext_i2c_suspend
+ 0x84b148 cxd3778gf_ext_enable_i2c_bus
+ 0x84b168 cxd3778gf_ext_i2c_poweroff
+ 0x84b184 cxd3778gf_ext_i2c_remove
+ 0x84b1a0 cxd3778gf_ext_i2c_probe
+ 0x84b1b8 cxd3778gf_ext_reset
+ 0x84b1e4 cxd3778gf_ext_start_fmonitor
+ 0x84b204 cxd3778gf_ext_stop_fmonitor
+ 0x84b220 cxd3778gf_ext_set_gain_index
+ 0x84b240 cxd3778gf_ext_restore_preamp
+ 0x84b2bc CODEC_CXD3778GF_EXT
+ 0x84b32c dsd_icx_hw_params
+ 0x84c118 mt8590_dai_remove
+ 0x84c12c mt8590_dai_probe
+ 0x84c26c mt8590_dsdenc_hw_params
+ 0x84c284 mt8590_dsdenc_shutdown
+ 0x84c29c mt8590_dsdenc_startup
+ 0x84ce24 afe_i2s_out_master_dsd_configurate
+ 0x84ce48 afe_i2s_in_master_dsd_configurate
+ POINTER 0x84a5e0+0xc0000000: []
+ POINTER 0x84a5e0+0xc0008000: ['0x62e06c', '0x880960']
+ POINTER 0x84a5e0+0x80000000: []
+ POINTER 0x84a5e0+0x80008000: []
+ POINTER 0x84ad38+0xc0000000: []
+ POINTER 0x84ad38+0xc0008000: ['0x631cb0', '0x880a40']
+ POINTER 0x84ad38+0x80000000: []
+ POINTER 0x84ad38+0x80008000: []
+KERNEL stock_kernel_xz_3f14.bin
+ Linux version count=1 offsets=0x7ae050
+ cxd3778gf_init count=1 offsets=0x82d07c
+ cxd3778gf_set_icx_dsd_setting count=1 offsets=0x82e758
+ get_jack_status_se count=2 offsets=0x82e6d0,0x82ee9a
+ cxd3778gf_get_jack_status_btl count=1 offsets=0x82eeb0
+ cxd3778gf_i2c_probe count=1 offsets=0x82e3bc
+ cxd3778gf count=298 offsets=0x7af468,0x82d07c,0x82d08c,0x82d0b8,0x82d0e8,0x82d110,0x82d138,0x82d15c,0x82d180,0x82d1a8,0x82d1d0,0x82d1fc,0x82d228,0x82d254,0x82d274
+ dsdenc count=11 offsets=0x8302e3,0x8302fb,0x830313,0xa3ccea,0xa3ccf4,0xa3cd03,0xa3e874,0xa3e8a8,0xa3e8f4,0xa3ed62,0xa3f00b
+ balanced count=9 offsets=0x7c4e62,0x7c4eee,0x978b86,0x978c90,0x97c196,0x98203d,0x9823f8,0xa2f12a,0xa2f15e
+ single-ended count=0 offsets=
+ headphone smaster se gain mode count=1 offsets=0xa3a2c8
+ headphone smaster btl gain mode count=1 offsets=0xa3a2e8
+ jack mode count=1 offsets=0xa3a324
+ DAI_CXD3778GF_ICX count=1 offsets=0xa3a4a4
+ mt_soc count=1 offsets=0xa82468
+ cxd3778gf-codec count=0 offsets=
+ 0x82d07c cxd3778gf_init
+ 0x82d08c cxd3778gf_get_headphone_detect_mode_control
+ 0x82d0b8 cxd3778gf_put_icx_dsd_remastering_mute_control
+ 0x82d0e8 cxd3778gf_put_playback_latency_control
+ 0x82d110 cxd3778gf_get_playback_latency_control
+ 0x82d138 cxd3778gf_put_debug_test_control
+ 0x82d15c cxd3778gf_get_debug_test_control
+ 0x82d180 cxd3778gf_put_clock_recovery_control
+ 0x82d1a8 cxd3778gf_get_clock_recovery_control
+ 0x82d1d0 cxd3778gf_put_headphone_detect_mode_control
+ 0x82d1fc cxd3778gf_put_deep_early_suspend_control
+ 0x82d228 cxd3778gf_get_deep_early_suspend_control
+ 0x82d254 cxd3778gf_put_standby_control
+ 0x82d274 cxd3778gf_get_standby_control
+ 0x82d294 cxd3778gf_put_jack_mode_control
+ 0x82d2b4 cxd3778gf_get_jack_mode_control
+ 0x82d2d4 cxd3778gf_put_headphone_type_control
+ 0x82d2fc cxd3778gf_get_headphone_type_control
+ 0x82d324 cxd3778gf_put_headphone_smaster_se_gain_mode_control
+ 0x82d35c cxd3778gf_get_headphone_smaster_se_gain_mode_control
+ 0x82d394 cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+ 0x82d3cc cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+ 0x82d404 cxd3778gf_put_headphone_amp_control
+ 0x82d428 cxd3778gf_get_headphone_amp_control
+ 0x82d44c cxd3778gf_put_input_device_control
+ 0x82d470 cxd3778gf_get_input_device_control
+ 0x82d494 cxd3778gf_put_output_device_control
+ 0x82d4b8 cxd3778gf_get_output_device_control
+ 0x82d4dc cxd3778gf_get_icx_dsd_remastering_mute_control
+ 0x82d50c cxd3778gf_put_std_fader_mute_control
+ 0x82d534 cxd3778gf_get_std_fader_mute_control
+ 0x82d55c cxd3778gf_put_icx_fader_mute_control
+ 0x82d584 cxd3778gf_get_icx_fader_mute_control
+ 0x82d5ac cxd3778gf_put_dsd_timed_mute_control
+ 0x82d5d4 cxd3778gf_get_dsd_timed_mute_control
+ 0x82d5fc cxd3778gf_put_icx_timed_mute_control
+ 0x82d624 cxd3778gf_get_icx_timed_mute_control
+ 0x82d64c cxd3778gf_put_std_timed_mute_control
+ 0x82d674 cxd3778gf_get_std_timed_mute_control
+ 0x82d69c cxd3778gf_put_timed_mute_control
+ 0x82d6c0 cxd3778gf_get_timed_mute_control
+ 0x82d6e4 cxd3778gf_put_analog_stream_mute_control
+ 0x82d710 cxd3778gf_get_analog_stream_mute_control
+ 0x82d73c cxd3778gf_put_analog_playback_mute_control
+ 0x82d768 cxd3778gf_get_analog_playback_mute_control
+ 0x82d794 cxd3778gf_put_capture_mute_control
+ 0x82d7b8 cxd3778gf_get_capture_mute_control
+ 0x82d7dc cxd3778gf_put_playback_mute_control
+ 0x82d800 cxd3778gf_get_playback_mute_control
+ 0x82d824 cxd3778gf_put_master_gain_control
+ 0x82d848 cxd3778gf_get_master_gain_control
+ 0x82d86c cxd3778gf_put_r_balance_volume_control
+ 0x82d894 cxd3778gf_get_r_balance_volume_control
+ 0x82d8bc cxd3778gf_put_l_balance_volume_control
+ 0x82d8e4 cxd3778gf_get_l_balance_volume_control
+ 0x82d90c cxd3778gf_put_master_volume_control
+ 0x82d930 cxd3778gf_get_master_volume_control
+ 0x82d954 cxd3778gf_put_sound_effect_control
+ 0x82d978 cxd3778gf_get_sound_effect_control
+ 0x82d99c cxd3778gf_put_nc_ignore_jack_state_control
+ 0x82d9c8 cxd3778gf_get_nc_ignore_jack_state_control
+ 0x82d9f4 cxd3778gf_put_user_ambient_gain_control
+ 0x82da1c cxd3778gf_get_user_ambient_gain_control
+ 0x82da44 cxd3778gf_put_base_noise_cancel_gain_save_control
+ 0x82da78 cxd3778gf_put_base_noise_cancel_gain_right_control
+ 0x82daac cxd3778gf_put_base_noise_cancel_gain_left_control
+ 0x82dae0 cxd3778gf_get_base_noise_cancel_gain_right_control
+ 0x82db14 cxd3778gf_get_base_noise_cancel_gain_left_control
+ 0x82db48 cxd3778gf_put_user_noise_cancel_gain_control
+ 0x82db78 cxd3778gf_get_user_noise_cancel_gain_control
+ 0x82dba8 cxd3778gf_get_noise_cancel_status_control
+ 0x82dbd4 cxd3778gf_put_noise_cancel_mode_control
+ 0x82dbfc cxd3778gf_get_noise_cancel_mode_control
+ 0x82dc24 cxd3778gf_codec_probe
+ 0x82e3bc cxd3778gf_i2c_probe
+ 0x82e3f0 cxd3778gf_icx_dai_set_fmt
+ 0x82e40c cxd3778gf_std_dai_set_fmt
+ 0x82e580 CODEC_CXD3778GF
+ 0x82e5b0 snd_soc_cxd3778gf.timed_mute_ms
+ 0x82e5dc cxd3778gf_timer_initialize
+ 0x82e60c dsdif_pass_change
+ 0x82e630 do_dsd_mute_termination_work
+ 0x82e678 cxd3778gf_register_dnc_module
+ 0x82e6ac cxd3778gf_write_multiple_recovery
+ 0x82e6d0 get_jack_status_se
+ 0x82e6e4 cxd3778gf_core_initialize
+ 0x82e710 cxd3778gf_startup
+ 0x82e724 cxd3778gf_shutdown
+ 0x82e738 cxd3778gf_set_icx_pcm_setting
+ 0x82e758 cxd3778gf_set_icx_dsd_setting
+ 0x82e778 cxd3778gf_set_icx_playback_dai_rate
+ 0x82e79c cxd3778gf_set_std_playback_dai_rate
+ 0x82e7c0 cxd3778gf_set_icx_playback_dai_format
+ 0x82e7e8 cxd3778gf_set_std_playback_dai_format
+ 0x82e810 cxd3778gf_set_std_playback_dai_free
+ 0x82e834 cxd3778gf_put_noise_cancel_mode
+ 0x82e854 cxd3778gf_get_noise_cancel_mode
+ 0x82e874 cxd3778gf_get_noise_cancel_status
+ 0x82e898 cxd3778gf_put_user_noise_cancel_gain
+ 0x82e8c0 cxd3778gf_get_user_noise_cancel_gain
+ 0x82e8e8 cxd3778gf_put_base_noise_cancel_gain
+ 0x82e910 cxd3778gf_get_base_noise_cancel_gain
+ 0x82e938 cxd3778gf_exit_base_noise_cancel_gain_adjustment
+ 0x82e96c cxd3778gf_put_user_ambient_gain
+ 0x82e98c cxd3778gf_put_sound_effect
+ 0x82e9a8 cxd3778gf_get_sound_effect
+ 0x82e9c4 cxd3778gf_put_master_volume
+ 0x82e9e0 cxd3778gf_get_master_volume
+ 0x82e9fc cxd3778gf_put_l_balance_volume
+ 0x82ea1c cxd3778gf_put_r_balance_volume
+ 0x82ea3c cxd3778gf_get_l_balance_volume
+ 0x82ea5c cxd3778gf_get_r_balance_volume
+ 0x82ea7c cxd3778gf_put_master_gain
+ 0x82ea98 cxd3778gf_get_master_gain
+ 0x82eab4 cxd3778gf_put_playback_mute
+ 0x82ead0 cxd3778gf_get_playback_mute
+ 0x82eaec cxd3778gf_put_capture_mute
+ 0x82eb08 cxd3778gf_get_capture_mute
+ 0x82eb24 cxd3778gf_put_analog_playback_mute
+ 0x82eb48 cxd3778gf_get_analog_playback_mute
+ 0x82eb6c cxd3778gf_put_analog_stream_mute
+ 0x82eb90 cxd3778gf_get_analog_stream_mute
+ 0x82ebb4 cxd3778gf_put_icx_fader_mute
+ 0x82ebd4 cxd3778gf_get_icx_fader_mute
+ 0x82ebf4 cxd3778gf_put_std_fader_mute
+ 0x82ec14 cxd3778gf_get_std_fader_mute
+ 0x82ec44 set_timed_mute_for_first_playback_dsdnative
+ 0x82ec70 cxd3778gf_put_dsd_remastering_mute
+ 0x82ec94 cxd3778gf_get_dsd_remastering_mute
+ 0x82ecb8 cxd3778gf_put_input_device
+ 0x82ecd4 cxd3778gf_get_input_device
+ 0x82ecf0 cxd3778gf_put_output_device
+ 0x82ed0c cxd3778gf_get_output_device
+ 0x82ed28 cxd3778gf_put_headphone_amp
+ 0x82ed44 cxd3778gf_get_headphone_amp
+ 0x82ed60 cxd3778gf_put_headphone_smaster_se_gain_mode
+ 0x82ed90 cxd3778gf_get_headphone_smaster_se_gain_mode
+ 0x82edc0 cxd3778gf_put_headphone_smaster_btl_gain_mode
+ 0x82edf0 cxd3778gf_get_headphone_smaster_btl_gain_mode
+ 0x82ee20 cxd3778gf_put_headphone_type
+ 0x82ee40 cxd3778gf_get_headphone_type
+ 0x82ee60 cxd3778gf_put_jack_mode
+ 0x82ee78 cxd3778gf_get_jack_mode
+ 0x82ee90 cxd3778gf_get_jack_status_se
+ 0x82eeb0 cxd3778gf_get_jack_status_btl
+ 0x82eed0 cxd3778gf_check_jack_status_se
+ 0x82ef08 cxd3778gf_check_jack_status_btl
+ 0x82ef28 cxd3778gf_put_headphone_detect_mode
+ 0x82ef4c cxd3778gf_get_headphone_detect_mode
+ 0x82ef70 cxd3778gf_put_clock_recovery
+ 0x82ef90 cxd3778gf_put_playback_latency
+ 0x82efb0 cxd3778gf_get_playback_latency
+ 0x82efd0 cxd3778gf_dnc_set_user_ambient_gain
+ 0x82eff4 cxd3778gf_dnc_mute_canvol
+ 0x82f010 cxd3778gf_dnc_set_canvol
+ 0x82f02c snd_soc_cxd3778gf.fade_amount
+ 0x82f058 snd_soc_cxd3778gf.monvol_wait_ms
+ 0x82f07c cxd3778gf_switch_initialize
+ 0x82f0bc cxd3778gf_table_initialize
+ 0x82f0d8 cxd3778gf_register_write_core
+ 0x82f0f8 cxd3778gf_register_read_core
+ 0x82f118 cxd3778gf_ext_register_initialize
+ 0x82f13c cxd3778gf_register_use_ext_bus
+ 0x82f15c cxd3778gf_ext_register_finalize
+ 0x82f17c cxd3778gf_register_write_multiple
+ 0x82f1a0 cxd3778gf_register_read_multiple
+ 0x82f1c4 cxd3778gf_register_modify
+ 0x82f1e0 cxd3778gf_register_write
+ 0x82f1fc cxd3778gf_register_read
+ 0x82f214 cxd3778gf_ext_force_shutdown
+ 0x82f234 cxd3778gf_ext_device_check
+ 0x82f250 cxd3778gf_ext_change_preamp_gain
+ 0x82f274 cxd3778gf_ext_init
+ 0x82f288 cxd3778gf_ext_i2c_resume
+ 0x82f2a4 cxd3778gf_ext_i2c_suspend
+ 0x82f2c0 cxd3778gf_ext_enable_i2c_bus
+ 0x82f2e0 cxd3778gf_ext_i2c_poweroff
+ 0x82f2fc cxd3778gf_ext_i2c_remove
+ 0x82f318 cxd3778gf_ext_i2c_probe
+ 0x82f330 cxd3778gf_ext_reset
+ 0x82f35c cxd3778gf_ext_start_fmonitor
+ 0x82f37c cxd3778gf_ext_stop_fmonitor
+ 0x82f398 cxd3778gf_ext_set_gain_index
+ 0x82f3b8 cxd3778gf_ext_restore_preamp
+ 0x82f434 CODEC_CXD3778GF_EXT
+ 0x82f4a4 dsd_icx_hw_params
+ 0x830188 mt8590_dai_remove
+ 0x83019c mt8590_dai_probe
+ 0x8302dc mt8590_dsdenc_hw_params
+ 0x8302f4 mt8590_dsdenc_shutdown
+ 0x83030c mt8590_dsdenc_startup
+ 0x830e94 afe_i2s_out_master_dsd_configurate
+ 0x830eb8 afe_i2s_in_master_dsd_configurate
+ POINTER 0x82e758+0xc0000000: []
+ POINTER 0x82e758+0xc0008000: ['0x6149e0', '0x864348']
+ POINTER 0x82e758+0x80000000: []
+ POINTER 0x82e758+0x80008000: []
+ POINTER 0x82eeb0+0xc0000000: []
+ POINTER 0x82eeb0+0xc0008000: ['0x618624', '0x864428']
+ POINTER 0x82eeb0+0x80000000: []
+ POINTER 0x82eeb0+0x80008000: []
+KERNEL wm1_kernel_xz_3f14.bin
+ Linux version count=1 offsets=0x794050
+ cxd3778gf_init count=1 offsets=0x81138c
+ cxd3778gf_set_icx_dsd_setting count=1 offsets=0x8129ac
+ get_jack_status_se count=2 offsets=0x812924,0x8130c2
+ cxd3778gf_get_jack_status_btl count=1 offsets=0x8130d8
+ cxd3778gf_i2c_probe count=1 offsets=0x812624
+ cxd3778gf count=275 offsets=0x7951a0,0x81138c,0x81139c,0x8113c8,0x8113f8,0x811420,0x811448,0x81146c,0x811490,0x8114b8,0x8114e0,0x81150c,0x811538,0x811564,0x811584
+ dsdenc count=7 offsets=0x814033,0xa020ba,0xa020c4,0xa020d3,0xa031c4,0xa03210,0xa03483
+ balanced count=9 offsets=0x7aaa22,0x7aaaae,0x94f94a,0x94fa54,0x952f26,0x958dcd,0x959188,0x9f5a22,0x9f5a56
+ single-ended count=0 offsets=
+ headphone smaster se gain mode count=1 offsets=0x9ff9b0
+ headphone smaster btl gain mode count=1 offsets=0x9ff9d0
+ jack mode count=1 offsets=0x9ffa0c
+ DAI_CXD3778GF_ICX count=1 offsets=0x9ffb8c
+ mt_soc count=1 offsets=0xa3fa71
+ cxd3778gf-codec count=0 offsets=
+ 0x81138c cxd3778gf_init
+ 0x81139c cxd3778gf_get_headphone_detect_mode_control
+ 0x8113c8 cxd3778gf_put_icx_dsd_remastering_mute_control
+ 0x8113f8 cxd3778gf_put_playback_latency_control
+ 0x811420 cxd3778gf_get_playback_latency_control
+ 0x811448 cxd3778gf_put_debug_test_control
+ 0x81146c cxd3778gf_get_debug_test_control
+ 0x811490 cxd3778gf_put_clock_recovery_control
+ 0x8114b8 cxd3778gf_get_clock_recovery_control
+ 0x8114e0 cxd3778gf_put_headphone_detect_mode_control
+ 0x81150c cxd3778gf_put_deep_early_suspend_control
+ 0x811538 cxd3778gf_get_deep_early_suspend_control
+ 0x811564 cxd3778gf_put_standby_control
+ 0x811584 cxd3778gf_get_standby_control
+ 0x8115a4 cxd3778gf_put_jack_mode_control
+ 0x8115c4 cxd3778gf_get_jack_mode_control
+ 0x8115e4 cxd3778gf_put_headphone_type_control
+ 0x81160c cxd3778gf_get_headphone_type_control
+ 0x811634 cxd3778gf_put_headphone_smaster_se_gain_mode_control
+ 0x81166c cxd3778gf_get_headphone_smaster_se_gain_mode_control
+ 0x8116a4 cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+ 0x8116dc cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+ 0x811714 cxd3778gf_put_headphone_amp_control
+ 0x811738 cxd3778gf_get_headphone_amp_control
+ 0x81175c cxd3778gf_put_input_device_control
+ 0x811780 cxd3778gf_get_input_device_control
+ 0x8117a4 cxd3778gf_put_output_device_control
+ 0x8117c8 cxd3778gf_get_output_device_control
+ 0x8117ec cxd3778gf_get_icx_dsd_remastering_mute_control
+ 0x81181c cxd3778gf_put_std_fader_mute_control
+ 0x811844 cxd3778gf_get_std_fader_mute_control
+ 0x81186c cxd3778gf_put_icx_fader_mute_control
+ 0x811894 cxd3778gf_get_icx_fader_mute_control
+ 0x8118bc cxd3778gf_put_dsd_timed_mute_control
+ 0x8118e4 cxd3778gf_get_dsd_timed_mute_control
+ 0x81190c cxd3778gf_put_icx_timed_mute_control
+ 0x811934 cxd3778gf_get_icx_timed_mute_control
+ 0x81195c cxd3778gf_put_std_timed_mute_control
+ 0x811984 cxd3778gf_get_std_timed_mute_control
+ 0x8119ac cxd3778gf_put_timed_mute_control
+ 0x8119d0 cxd3778gf_get_timed_mute_control
+ 0x8119f4 cxd3778gf_put_analog_stream_mute_control
+ 0x811a20 cxd3778gf_get_analog_stream_mute_control
+ 0x811a4c cxd3778gf_put_analog_playback_mute_control
+ 0x811a78 cxd3778gf_get_analog_playback_mute_control
+ 0x811aa4 cxd3778gf_put_capture_mute_control
+ 0x811ac8 cxd3778gf_get_capture_mute_control
+ 0x811aec cxd3778gf_put_playback_mute_control
+ 0x811b10 cxd3778gf_get_playback_mute_control
+ 0x811b34 cxd3778gf_put_master_gain_control
+ 0x811b58 cxd3778gf_get_master_gain_control
+ 0x811b7c cxd3778gf_put_r_balance_volume_control
+ 0x811ba4 cxd3778gf_get_r_balance_volume_control
+ 0x811bcc cxd3778gf_put_l_balance_volume_control
+ 0x811bf4 cxd3778gf_get_l_balance_volume_control
+ 0x811c1c cxd3778gf_put_master_volume_control
+ 0x811c40 cxd3778gf_get_master_volume_control
+ 0x811c64 cxd3778gf_put_sound_effect_control
+ 0x811c88 cxd3778gf_get_sound_effect_control
+ 0x811cac cxd3778gf_put_base_noise_cancel_gain_save_control
+ 0x811ce0 cxd3778gf_put_base_noise_cancel_gain_right_control
+ 0x811d14 cxd3778gf_put_base_noise_cancel_gain_left_control
+ 0x811d48 cxd3778gf_get_base_noise_cancel_gain_right_control
+ 0x811d7c cxd3778gf_get_base_noise_cancel_gain_left_control
+ 0x811db0 cxd3778gf_put_user_noise_cancel_gain_control
+ 0x811de0 cxd3778gf_get_user_noise_cancel_gain_control
+ 0x811e10 cxd3778gf_get_noise_cancel_status_control
+ 0x811e3c cxd3778gf_put_noise_cancel_mode_control
+ 0x811e64 cxd3778gf_get_noise_cancel_mode_control
+ 0x811e8c cxd3778gf_codec_probe
+ 0x812624 cxd3778gf_i2c_probe
+ 0x812658 cxd3778gf_icx_dai_set_fmt
+ 0x812674 cxd3778gf_std_dai_set_fmt
+ 0x8127e8 CODEC_CXD3778GF
+ 0x812818 snd_soc_cxd3778gf.timed_mute_ms
+ 0x812844 cxd3778gf_timer_initialize
+ 0x812874 dsdif_pass_change
+ 0x812898 do_dsd_mute_termination_work
+ 0x8128e0 cxd3778gf_register_dnc_module
+ 0x812900 cxd3778gf_write_multiple_recovery
+ 0x812924 get_jack_status_se
+ 0x812938 cxd3778gf_core_initialize
+ 0x812964 cxd3778gf_startup
+ 0x812978 cxd3778gf_shutdown
+ 0x81298c cxd3778gf_set_icx_pcm_setting
+ 0x8129ac cxd3778gf_set_icx_dsd_setting
+ 0x8129cc cxd3778gf_set_icx_playback_dai_rate
+ 0x8129f0 cxd3778gf_set_std_playback_dai_rate
+ 0x812a14 cxd3778gf_set_icx_playback_dai_format
+ 0x812a3c cxd3778gf_set_std_playback_dai_format
+ 0x812a64 cxd3778gf_set_std_playback_dai_free
+ 0x812a88 cxd3778gf_put_noise_cancel_mode
+ 0x812aa8 cxd3778gf_get_noise_cancel_mode
+ 0x812ac8 cxd3778gf_get_noise_cancel_status
+ 0x812aec cxd3778gf_put_user_noise_cancel_gain
+ 0x812b14 cxd3778gf_get_user_noise_cancel_gain
+ 0x812b3c cxd3778gf_put_base_noise_cancel_gain
+ 0x812b64 cxd3778gf_get_base_noise_cancel_gain
+ 0x812b8c cxd3778gf_exit_base_noise_cancel_gain_adjustment
+ 0x812bc0 cxd3778gf_put_user_ambient_gain
+ 0x812be0 cxd3778gf_put_sound_effect
+ 0x812bfc cxd3778gf_get_sound_effect
+ 0x812c18 cxd3778gf_put_master_volume
+ 0x812c34 cxd3778gf_get_master_volume
+ 0x812c50 cxd3778gf_put_l_balance_volume
+ 0x812c70 cxd3778gf_put_r_balance_volume
+ 0x812c90 cxd3778gf_get_l_balance_volume
+ 0x812cb0 cxd3778gf_get_r_balance_volume
+ 0x812cd0 cxd3778gf_put_master_gain
+ 0x812cec cxd3778gf_get_master_gain
+ 0x812d08 cxd3778gf_put_playback_mute
+ 0x812d24 cxd3778gf_get_playback_mute
+ 0x812d40 cxd3778gf_put_capture_mute
+ 0x812d5c cxd3778gf_get_capture_mute
+ 0x812d78 cxd3778gf_put_analog_playback_mute
+ 0x812d9c cxd3778gf_get_analog_playback_mute
+ 0x812dc0 cxd3778gf_put_analog_stream_mute
+ 0x812de4 cxd3778gf_get_analog_stream_mute
+ 0x812e08 cxd3778gf_put_icx_fader_mute
+ 0x812e28 cxd3778gf_get_icx_fader_mute
+ 0x812e48 cxd3778gf_put_std_fader_mute
+ 0x812e68 cxd3778gf_get_std_fader_mute
+ 0x812e98 cxd3778gf_put_dsd_remastering_mute
+ 0x812ebc cxd3778gf_get_dsd_remastering_mute
+ 0x812ee0 cxd3778gf_put_input_device
+ 0x812efc cxd3778gf_get_input_device
+ 0x812f18 cxd3778gf_put_output_device
+ 0x812f34 cxd3778gf_get_output_device
+ 0x812f50 cxd3778gf_put_headphone_amp
+ 0x812f6c cxd3778gf_get_headphone_amp
+ 0x812f88 cxd3778gf_put_headphone_smaster_se_gain_mode
+ 0x812fb8 cxd3778gf_get_headphone_smaster_se_gain_mode
+ 0x812fe8 cxd3778gf_put_headphone_smaster_btl_gain_mode
+ 0x813018 cxd3778gf_get_headphone_smaster_btl_gain_mode
+ 0x813048 cxd3778gf_put_headphone_type
+ 0x813068 cxd3778gf_get_headphone_type
+ 0x813088 cxd3778gf_put_jack_mode
+ 0x8130a0 cxd3778gf_get_jack_mode
+ 0x8130b8 cxd3778gf_get_jack_status_se
+ 0x8130d8 cxd3778gf_get_jack_status_btl
+ 0x8130f8 cxd3778gf_check_jack_status_se
+ 0x813130 cxd3778gf_check_jack_status_btl
+ 0x813150 cxd3778gf_put_headphone_detect_mode
+ 0x813174 cxd3778gf_get_headphone_detect_mode
+ 0x813198 cxd3778gf_put_clock_recovery
+ 0x8131b8 snd_soc_cxd3778gf.fade_amount
+ 0x8131e4 snd_soc_cxd3778gf.monvol_wait_ms
+ 0x813208 cxd3778gf_switch_initialize
+ 0x813248 cxd3778gf_table_initialize
+ 0x813264 cxd3778gf_register_write_core
+ 0x813284 cxd3778gf_register_read_core
+ 0x8132a4 cxd3778gf_register_use_ext_bus
+ 0x8132c4 cxd3778gf_register_write_multiple
+ 0x8132e8 cxd3778gf_register_read_multiple
+ 0x81330c cxd3778gf_register_modify
+ 0x813328 cxd3778gf_register_write
+ 0x813344 cxd3778gf_register_read
+ 0x81335c cxd3778gf_ext_force_shutdown
+ 0x81337c cxd3778gf_ext_device_check
+ 0x813398 cxd3778gf_ext_change_preamp_gain
+ 0x8133bc cxd3778gf_ext_init
+ 0x8133d0 cxd3778gf_ext_enable_i2c_bus
+ 0x8133f0 cxd3778gf_ext_i2c_poweroff
+ 0x81340c cxd3778gf_ext_i2c_remove
+ 0x813428 cxd3778gf_ext_i2c_probe
+ 0x813440 cxd3778gf_ext_reset
+ 0x81346c cxd3778gf_ext_start_fmonitor
+ 0x81348c cxd3778gf_ext_stop_fmonitor
+ 0x8134a8 cxd3778gf_ext_set_gain_index
+ 0x8134c8 cxd3778gf_ext_restore_preamp
+ 0x813544 CODEC_CXD3778GF_EXT
+ 0x813eb4 mt8590_dai_probe
+ 0x81402c mt8590_dsdenc_startup
+ 0x814370 afe_i2s_out_master_dsd_configurate
+ 0x814394 afe_i2s_in_master_dsd_configurate
+ POINTER 0x8129ac+0xc0000000: []
+ POINTER 0x8129ac+0xc0008000: ['0x606250', '0x846144']
+ POINTER 0x8129ac+0x80000000: []
+ POINTER 0x8129ac+0x80008000: []
+ POINTER 0x8130d8+0xc0000000: []
+ POINTER 0x8130d8+0xc0008000: ['0x609db8', '0x846220']
+ POINTER 0x8130d8+0x80000000: []
+ POINTER 0x8130d8+0x80008000: []
+ELF a50_libaudiohal-adleralsa.so size=155068 sha256=a5e6ba1e28dd8955ba94e47651f2ef357d6153a47337f55313a5268b0a7bfcf7
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0xfab5 0xd0 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa10IsMasterInEv
+ SYM 0xef2d 0x10c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa16SetOperationModeENS0_13OperationModeE
+ SYM 0x13065 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd128NativeCapableEv
+ SYM 0x10151 0x120 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa24SetOperationModeDualLpcmEv
+ SYM 0x10271 0x90 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa25SetOperationModeSingleDsdEv
+ SYM 0x13015 0x50 12 _ZN3pst8audiohal16OutputCapability20IsDsd64NativeCapableEv
+ SYM 0x130b5 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd256NativeCapableEv
+ SYM 0x100d5 0x7c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa20SetOperationModeNoneEv
+ STR 0x21e3a featured_dsd256_native_out: %d
+ STR 0x21f51 jack mode
+ STR 0x21fd6 jack status
+ STR 0x22044 DSD256 native out is not featured
+ELF a50_libDmpConfig.so size=79964 sha256=7defcd9ab8d35b25bb6c0f462fbd500c95cdf9c2c3a5e6f3812d733829259c98
+ STR 0x1058f SS_DSEE_ONOFF
+ STR 0x1059d SS_DSEECUST_ONOFF
+ STR 0x105af SS_DSEECUST_MODE
+ STR 0x108fc SS_DSEE_ONOFF_P1
+ STR 0x1090d SS_DSEECUST_ONOFF_P1
+ STR 0x10922 SS_DSEECUST_MODE_P1
+ STR 0x10d02 SS_DSEE_ONOFF_P2
+ STR 0x10d13 SS_DSEECUST_ONOFF_P2
+ STR 0x10d28 SS_DSEECUST_MODE_P2
+ STR 0x11108 SS_DSEE_ONOFF_P3
+ STR 0x11119 SS_DSEECUST_ONOFF_P3
+ STR 0x1112e SS_DSEECUST_MODE_P3
+ STR 0x1152a VOL_BTL_GAIN
+ STR 0x115ca DSEEAI_ONOFF
+ STR 0x115d7 VINYL_ONOFF
+ STR 0x115e3 VINYL_TYPE
+ STR 0x115ee DSEEAI_ONOFF_P1
+ STR 0x115fe VINYL_ONOFF_P1
+ STR 0x1160d VINYL_TYPE_P1
+ STR 0x1161b DSEEAI_ONOFF_P2
+ STR 0x1162b VINYL_ONOFF_P2
+ STR 0x1163a VINYL_TYPE_P2
+ STR 0x11648 DSEEAI_ONOFF_P3
+ STR 0x11658 VINYL_ONOFF_P3
+ STR 0x11667 VINYL_TYPE_P3
+ STR 0x116b7 AULOS_AMP_GAIN_BTL
+ELF a50_libDmpFeature.so size=71772 sha256=0a23acff4c20ea4e7b3f2ec7f3d4e4b5ef6ea3686c2e2eb7490d51af496fc39c
+ SYM 0x8dad 0x54 12 _ZN3pst10dmpfeature10DmpFeature33GetFeatureVolumeBtlGainNormalInitEv
+ SYM 0x7de1 0x30 12 _ZN3pst10dmpfeature10DmpFeature28IsFeaturedUsbdacOutDsdNativeEv
+ SYM 0x8f1d 0x64 12 _ZN3pst10dmpfeature10DmpFeature39GetFeatureVolumeBtlGainNormalAvlsThreshEv
+ SYM 0x90ad 0x64 12 _ZN3pst10dmpfeature10DmpFeature43GetFeatureVolumeBtlGainNormalVolAlertThreshEv
+ SYM 0x7db1 0x30 12 _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0x9111 0x64 12 _ZN3pst10dmpfeature10DmpFeature41GetFeatureVolumeBtlGainHighVolAlertThreshEv
+ SYM 0x91c5 0x88 12 _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x8bc5 0x5c 12 _ZN3pst10dmpfeature10DmpFeature22IsFeaturedBtlGain2StepEv
+ SYM 0x8e01 0x54 12 _ZN3pst10dmpfeature10DmpFeature31GetFeatureVolumeBtlGainHighInitEv
+ SYM 0x8f81 0x64 12 _ZN3pst10dmpfeature10DmpFeature37GetFeatureVolumeBtlGainHighAvlsThreshEv
+ SYM 0x7fbd 0x1c0 12 _ZN3pst10dmpfeature10DmpFeature29GetDseeHxCustomHpDcfgFilenameERNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE
+ STR 0xf6d8 DseeHxCustom_HP_ICX1277.dcfg
+ STR 0xf6f5 DseeHxCustom_HP_ICX1278.dcfg
+ STR 0xf712 DseeHxCustom_HP_ICX1280.dcfg
+ELF a50_libEffectCtrlDmp.so size=125020 sha256=83b1b1e87d434a0af640f1407dedf207bf10de4bea1a3c1243d61937f637f402
+ SYM 0xfe21 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsDcPhaseLinearizerOnEv
+ SYM 0x11679 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffENS1_12UserPresetNoE
+ SYM 0x119b9 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffEv
+ SYM 0xfe61 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseFilterTypeENS1_17DcPhaseFilterTypeE
+ SYM 0x13d6d 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffENS1_12UserPresetNoE
+ SYM 0x14411 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeENS1_12UserPresetNoE
+ SYM 0xe2c1 0x64 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeHxEb
+ SYM 0x1420d 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffENS1_12UserPresetNoE
+ SYM 0xe15d 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp19SetClearPhaseWmportEb
+ SYM 0x100f9 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp16SetVinylizerTypeEj
+ SYM 0x11521 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffEv
+ SYM 0xe11d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsClearPhaseSpeakerOnEv
+ SYM 0x13e79 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeEv
+ SYM 0xff81 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20GetDcPhaseFilterTypeEv
+ SYM 0xffc1 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp12SetVinylizerEb
+ SYM 0xdff9 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp20SetClearPhaseSpeakerEb
+ SYM 0xddcd 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp22SetClearPhaseHeadphoneEb
+ SYM 0x13f71 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeENS1_12UserPresetNoE
+ SYM 0x140b5 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffEv
+ SYM 0x100b9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp13IsVinylizerOnEv
+ SYM 0xe57d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeHxOnEv
+ SYM 0xe5fd 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeAiEb
+ SYM 0x11b11 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffENS1_12UserPresetNoE
+ SYM 0xe5bd 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16IsDseeHxCustomOnEv
+ SYM 0xe325 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp15SetDseeHxCustomEb
+ SYM 0x10219 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16GetVinylizerTypeEv
+ SYM 0x10aa5 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffEv
+ SYM 0x11285 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffEv
+ SYM 0xdfb9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp23IsClearPhaseHeadphoneOnEv
+ SYM 0x10eb5 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffENS1_12UserPresetNoE
+ SYM 0x10fbd 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffEv
+ SYM 0xe281 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20IsClearPhaseWmportOnEv
+ SYM 0x113dd 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffENS1_12UserPresetNoE
+ SYM 0x10d31 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffEv
+ SYM 0x11879 0x104 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeENS1_12UserPresetNoE
+ SYM 0x14319 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeEv
+ SYM 0x11781 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeEv
+ SYM 0x11141 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffENS1_12UserPresetNoE
+ SYM 0xe45d 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp19SetDseeHxCustomModeENS1_16DseeHxCustomModeE
+ SYM 0xe41d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp19GetDseeHxCustomModeEv
+ SYM 0xe6f5 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeAiOnEv
+ SYM 0x13c15 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffEv
+ SYM 0xfd29 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseLinearizerEb
+ SYM 0x10c29 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffENS1_12UserPresetNoE
+ STR 0x1bf8b resampler
+ STR 0x1bf9d clearphase
+ STR 0x1bfba dseehxlegacy
+ STR 0x1bfc7 dseehxcustom
+ STR 0x1bfd4 dseeai
+ STR 0x1bffc dcphaselinear
+ STR 0x1c012 vinylizer
+ELF a50_libSoundServiceFw.so size=3347828 sha256=ad2dbc8a3a7eb3c1064b7a7fd52221e1b5f23104796b934278cd4bb8a5ef2cf0
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst8services6volume13VolumeService14GetBtlGainModeEv
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x10c30d 0x144 12 _ZN3pst8services5sound6mobile9Resampler10ProcessLibEPvRKNS2_11SRConvParamEPhjjPj
+ SYM 0x10c019 0x178 12 _ZN3pst8services5sound6mobile9Resampler9ConfigureEv
+ SYM 0x117791 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD1Ev
+ SYM 0x10f31d 0x120 12 _ZN3pst8services5sound6mobile10ClearPhase4InitEv
+ SYM 0x127b01 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD2Ev
+ SYM 0x17d694 0xe4 12 clearphase_Float2Fixed
+ SYM 0x17dcd0 0x6c 12 clearphase_sat32
+ SYM 0x10c191 0x50 12 _ZN3pst8services5sound6mobile9Resampler17IsPreSRConvNeededEv
+ SYM 0x17c6f0 0xdd0 12 ClearPhase_Core_proc
+ SYM 0x141ee1 0x110 12 _ZN3pst8services5sound6mobile6DseeAi11SetDsxParamERKiS5_S5_S5_S5_S5_RKNS3_9DcfgParamEPS4_RKjR19ST_EFFECT_DSX_PARAM
+ SYM 0x111b69 0x168 12 _ZN3pst8services5sound6mobile10ClearPhase14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x12702d 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0xe6d69 0x5c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED2Ev
+ SYM 0x1426c5 0xb8 12 _ZN3pst8services5sound6mobile12CreateDseeAiERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x1265fd 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer4DropEv
+ SYM 0x2bd110 0x6c 24 _ZTVN3pst8services5sound6mobile9VinylizerE
+ SYM 0x14fcc0 0x220 12 EffectInitClearPhase
+ SYM 0x1584b4 0x48 12 EffectGetDelaySizeDCPhaseLinearizer
+ SYM 0x10f241 0x64 12 _ZN3pst8services5sound6mobile10ClearPhaseD0Ev
+ SYM 0x127f99 0xbb8 12 _ZN3pst8services5sound6mobile16VinylParamReader25ParseVinylVibrationParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x10c451 0x5c 12 _ZN3pst8services5sound6mobile9Resampler14IsSRConvNeededEv
+ SYM 0x111779 0x258 12 _ZN3pst8services5sound6mobile10ClearPhase18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x119105 0x3c 12 _ZN3pst8services5sound6mobile23CreateDcPhaseLinearizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x157d80 0xb4 12 EffectUpdateDCPhaseLinearizer
+ SYM 0x187f10 0x0 12 DSEEHX_Add_neon_f32
+ SYM 0x117a19 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FinalizeEffectEv
+ SYM 0x2c1564 0x8000 28 clearphase_coef_44
+ SYM 0x2c9564 0x8000 28 clearphase_coef_48
+ SYM 0x126435 0xb4 12 _ZN3pst8services5sound6mobile9Vinylizer10InitEffectEv
+ SYM 0x10c1e1 0x48 12 _ZN3pst8services5sound6mobile9Resampler18IsDataSizeSuitableERKNS2_11SRConvParamEj
+ SYM 0x164101 0x248 12 EffectResetRealVinyl
+ SYM 0x2bccd8 0x6c 24 _ZTVN3pst8services5sound6mobile10ClearPhaseE
+ SYM 0x15ffc1 0x1f6c 12 EffectExecuteRealVinyl
+ SYM 0x140bcd 0x78 12 _ZN3pst8services5sound6mobile6DseeAi4ExitEv
+ SYM 0x150904 0xe0 12 EffectGetDelaySizeClearPhase
+ SYM 0x140a39 0x194 12 _ZN3pst8services5sound6mobile6DseeAi10InitEffectEv
+ SYM 0x142349 0x50 12 _ZN3pst8services5sound6mobile6DseeAi6GetAbrERKiS5_
+ SYM 0x10f1e1 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD2Ev
+ SYM 0x1640a1 0x30 12 EffectSetVariableRealVinyl
+ SYM 0x126f19 0x114 12 _ZN3pst8services5sound6mobile9Vinylizer15ConfigureEffectEv
+ SYM 0x118509 0xa4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer11ResetEffectEv
+ SYM 0x10c4ad 0x6c 12 _ZN3pst8services5sound6mobile9Resampler5DrainEPNS1_10DataPacketE
+ SYM 0x10b985 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD1Ev
+ SYM 0x2d1564 0x10000 28 clearphase_coef_88
+ SYM 0x1509e4 0x36c 12 clearphase_omxSP_FFTInit_R_S32
+ SYM 0x15f0c1 0xefc 12 EffectUpdateRealVinyl
+ SYM 0x17e02c 0x0 12 clearphase_makehfw_asm_case0
+ SYM 0x17f164 0x0 12 clearphase_makehfw_asm_case1
+ SYM 0xe4a55 0xe4 12 _ZN3pst8services5sound24SoundServiceEventHandler19HandleChangeGainBtlERKNS0_6volume11BtlGainModeE
+ SYM 0x127a01 0x68 12 _ZNSt3__16__treeINS_12__value_typeIj25ST_EFFECT_REALVINYL_PARAMEENS_19__map_value_compareIjS3_NS_4lessIjEELb1EEENS_9allocatorIS3_EEE7destroyEPNS_11__tree_nodeIS3_PvEE
+ SYM 0x141a55 0x64 12 _ZN3pst8services5sound6mobile6DseeAi12IsPassthruFsERKiRKNS1_5FSampE
+ SYM 0x2e1564 0x10000 28 clearphase_coef_96
+ SYM 0x110989 0x78 12 _ZN3pst8services5sound6mobile10ClearPhase11ResetEffectEv
+ SYM 0xe6f7d 0x50 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE18destroy_deallocateEv
+ SYM 0x141491 0xa0 12 _ZN3pst8services5sound6mobile6DseeAi6ConfigERNS1_10TrackParamES5_
+ SYM 0x15f085 0x34 12 EffectGetVersionRealVinyl
+ SYM 0x118779 0x230 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15ConfigureEffectEv
+ SYM 0x140569 0x54 12 _ZN3pst8services5sound6mobile6DseeAiD1Ev
+ SYM 0x17d54c 0xec 12 clearphase_coef_table
+ SYM 0x112001 0x48 12 _ZN3pst8services5sound6mobile16CreateClearPhaseERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x125edd 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD1Ev
+ SYM 0x1888c4 0x0 12 DSEEHX_Pooling_neon_f32
+ SYM 0x10f651 0x88 12 _ZN3pst8services5sound6mobile10ClearPhase10InitEffectEv
+ SYM 0x118ca9 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x12749d 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x183da8 0x0 12 DSEEHX_Memmove_neon_f32
+ SYM 0x125f8d 0x188 12 _ZN3pst8services5sound6mobile9Vinylizer4InitEv
+ SYM 0x117a91 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5DrainEPNS1_10DataPacketE
+ SYM 0x141ab9 0x428 12 _ZN3pst8services5sound6mobile6DseeAi15ConfigureEffectEv
+ SYM 0x12744d 0x50 12 _ZN3pst8services5sound6mobile9Vinylizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x17ddb4 0x278 12 clearphase_virtualbass_main
+ SYM 0x1265cd 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer5DrainEPNS1_10DataPacketE
+ SYM 0x1190bd 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer22GetSuitableWrittenSizeEj
+ SYM 0x188aa0 0x0 12 DSEEHX_Standardizing_neon_f32
+ SYM 0x1179a1 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4ExitEv
+ SYM 0x127115 0x238 12 _ZN3pst8services5sound6mobile9Vinylizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x158c60 0x0 12 dc_phase_linearizer_Interleave_Int_asm
+ SYM 0xe6461 0x3c 12 _ZN3pst8services5sound19VolumeEventListener20OnBtlGainModeChangedERKNS0_6volume11BtlGainModeE
+ SYM 0x183d50 0x0 12 DSEEHX_Memcpy_neon_f32
+ SYM 0x10f851 0xe8c 12 _ZN3pst8services5sound6mobile10ClearPhase8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x17d950 0x12c 12 clearphase_limiter
+ SYM 0x10c75d 0x48 12 _ZN3pst8services5sound6mobile9Resampler19GetSuitableDataSizeERKNS2_11SRConvParamEj
+ SYM 0xe60ad 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC1ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0x158448 0x6c 12 EffectFinalizeDCPhaseLinearizer
+ SYM 0x10f43d 0x214 12 _ZN3pst8services5sound6mobile10ClearPhase13LoadCoefFilesEv
+ SYM 0x125e61 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x119209 0x68 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE7destroyEPNS_11__tree_nodeIS7_PvEE
+ SYM 0x140cbd 0x30 12 _ZN3pst8services5sound6mobile6DseeAi5DrainEPNS1_10DataPacketE
+ SYM 0x13aa65 0xfc 12 _ZN13FixedPointDSP13ResamplingFIR9setFilterEPKNS_17ResamplingFIRInfoEPKi
+ SYM 0x17d8bc 0x94 12 clearphase_DeInterleave_Int
+ SYM 0x1176d9 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x127c51 0x348 12 _ZN3pst8services5sound6mobile16VinylParamReader10ParseCoeffEPNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEER25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x17c3a4 0x80 12 clearphase_off
+ SYM 0x157be0 0x48 12 EffectGetVersionDCPhaseLinearizer
+ SYM 0x1588ac 0xe4 12 dc_phase_linearizer_Float2Fixed
+ SYM 0x117b2d 0x768 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x131efd 0xc0 12 _ZN3pst8services5sound6mobile6MqaDec24AppendResampledSilentPcmEPNS1_10DataPacketE
+ SYM 0x14196d 0xe8 12 _ZN3pst8services5sound6mobile6DseeAi14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x111fb9 0x48 12 _ZN3pst8services5sound6mobile10ClearPhase22GetSuitableWrittenSizeEj
+ SYM 0x125e61 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x118e19 0x13c 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14SetEffectParamENS1_17DcPhaseFilterTypeERKNS1_10TrackParamEP13DCPL_Config_tj
+ SYM 0x10f6d9 0x70 12 _ZN3pst8services5sound6mobile10ClearPhase4ExitEv
+ SYM 0x10f7b5 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase5DrainEPNS1_10DataPacketE
+ SYM 0x17c424 0xf4 12 clearphase_process
+ SYM 0x1176d9 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x157e34 0x1bc 12 EffectSetParamDCPhaseLinearizer
+ SYM 0x128c05 0x1300 12 _ZN3pst8services5sound6mobile16VinylParamReader24ParseStylusScratchParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x111cd1 0x2e8 12 _ZN3pst8services5sound6mobile10ClearPhase10SetLpsDataERKNS1_10TrackParamENS1_12OutputDeviceENS1_14HeadphoneModelEPPj
+ SYM 0x141ff1 0x228 12 _ZN3pst8services5sound6mobile6DseeAi16ResolveCodecTypeERKNS1_12PreAudioInfo9CodecTypeE
+ SYM 0x1277b5 0x4c 12 _ZN3pst8services5sound6mobile9Vinylizer22GetSuitableWrittenSizeEj
+ SYM 0x2bc59c 0x24 24 _ZTVNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEE
+ SYM 0xe60ad 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC2ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0xe8db1 0x2f8 12 _ZN3pst8services5sound21SoundServiceProcessor21CreateSilentDsdNativeERKNS1_22ISoundServiceProcessor15SilentAudioArgsERNSt3__16vectorIPNS1_10DataPacketENS7_9allocatorISA_EEEE
+ SYM 0x10f0fd 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x118d91 0x88 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5GetFSENS1_5FSampE
+ SYM 0x158c30 0x0 12 dc_phase_linearizer_DeInterleave_Int_asm
+ SYM 0x187f58 0x0 12 DSEEHX_Clip_neon_f32
+ SYM 0x150d50 0x0 12 clearphase_zeropad
+ SYM 0x110b29 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedHeadphoneERKNS1_14HeadphoneModelE
+ SYM 0x111535 0x244 12 _ZN3pst8services5sound6mobile10ClearPhase15ConfigureEffectEv
+ SYM 0x10ba11 0x94 12 _ZN3pst8services5sound6mobile9Resampler4InitEv
+ SYM 0x1177d5 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD0Ev
+ SYM 0x14fc54 0x6c 12 EffectResetClearPhase
+ SYM 0x127b01 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD1Ev
+ SYM 0x10b89d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x129f05 0x175c 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseSurfaceNoiseParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x18853c 0x0 12 DSEEHX_Convolution_neon_f32
+ SYM 0x10f0fd 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x127ad1 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC2Ev
+ SYM 0x126669 0x8b0 12 _ZN3pst8services5sound6mobile9Vinylizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x118bf9 0x60 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer6ConfigERNS1_10TrackParamE
+ SYM 0x14191d 0x50 12 _ZN3pst8services5sound6mobile6DseeAi21IsWrittenSizeSuitableERKNS1_10DataPacketE
+ SYM 0x140c45 0x78 12 _ZN3pst8services5sound6mobile6DseeAi14FinalizeEffectEv
+ SYM 0x1276f5 0xc0 12 _ZN3pst8services5sound6mobile9Vinylizer14SetEffectParamEv
+ SYM 0x15088c 0x78 12 EffectFinalizeClearPhase
+ SYM 0xf4659 0x1d0 12 _ZN3pst8services5sound6mobile10PreFilters18ConfigureResamplerEv
+ SYM 0x10f749 0x6c 12 _ZN3pst8services5sound6mobile10ClearPhase14FinalizeEffectEv
+ SYM 0x14fee0 0x538 12 EffectUpdateClearPhase
+ SYM 0x14fc0c 0x48 12 EffectGetVersionClearPhase
+ SYM 0x142399 0xa4 12 _ZN3pst8services5sound6mobile6DseeAi11ResetEffectEv
+ SYM 0x17da7c 0x12c 12 clearphase_limiter_3216
+ SYM 0x117791 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD2Ev
+ SYM 0xe6f15 0x68 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7destroyEv
+ SYM 0x12655d 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer14FinalizeEffectEv
+ SYM 0x150db0 0x0 12 clearphase_Interleave_Int_asm
+ SYM 0x2f1564 0x20000 28 clearphase_coef_176
+ SYM 0x10b89d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x10c519 0x14c 12 _ZN3pst8services5sound6mobile9Resampler8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x140ced 0x30 12 _ZN3pst8services5sound6mobile6DseeAi4DropEv
+ SYM 0x17b438 0x2f8 12 clearphase_main
+ SYM 0x12b661 0xea8 12 _ZN3pst8services5sound6mobile16VinylParamReader20ParseCartridgeParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x150d80 0x0 12 clearphase_DeInterleave_Int_asm
+ SYM 0x1584fc 0x348 12 dc_phase_linearizer_init
+ SYM 0x311564 0x20000 28 clearphase_coef_192
+ SYM 0x157c94 0xec 12 EffectInitDCPhaseLinearizer
+ SYM 0x135749 0x1d8 12 _ZN13FixedPointDSP13ResamplingFIR19runResamplingFilterEPKiS2_PiS3_i
+ SYM 0x10f1e1 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD1Ev
+ SYM 0x187fac 0x0 12 DSEEHX_Conv8_neon_f32
+ SYM 0x1a2664 0x1008 16 clearphase_armSP_FFT_S32TwiddleTable
+ SYM 0x2bd5e4 0x6c 24 _ZTVN3pst8services5sound6mobile6DseeAiE
+ SYM 0x17bef0 0x4b4 12 clearphase_update_coef
+ SYM 0x1264e9 0x74 12 _ZN3pst8services5sound6mobile9Vinylizer4ExitEv
+ SYM 0x10b9c9 0x48 12 _ZN3pst8services5sound6mobile9ResamplerD0Ev
+ SYM 0x158a40 0x0 12 dc_phase_linearizer_proc_CortexA7_ASM
+ SYM 0x2bceb8 0x6c 24 _ZTVN3pst8services5sound6mobile17DcPhaseLinearizerE
+ SYM 0x141651 0x2cc 12 _ZN3pst8services5sound6mobile6DseeAi18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x18877c 0x0 12 DSEEHX_CReLU_neon_f32
+ SYM 0x110dd5 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceWpERKNS1_12OutputDeviceE
+ SYM 0x142219 0xf0 12 _ZN3pst8services5sound6mobile6DseeAi10GetCodecFsERKi
+ SYM 0x1119d1 0x60 12 _ZN3pst8services5sound6mobile10ClearPhase6ConfigERNS1_10TrackParamE
+ SYM 0x157c28 0x6c 12 EffectResetDCPhaseLinearizer
+ SYM 0x127801 0x174 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERKb
+ SYM 0x15811c 0x32c 12 EffectExecuteDCPhaseLinearizer
+ SYM 0x1634ed 0xbb4 12 EffectGetParamRealVinyl
+ SYM 0x127685 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer11ResetEffectEv
+ SYM 0x17dba8 0x128 12 clearphase_limiter_1616
+ SYM 0x17d778 0xb0 12 clearphase_Fixed2Float
+ SYM 0x141531 0x114 12 _ZN3pst8services5sound6mobile6DseeAi8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x1405bd 0x5c 12 _ZN3pst8services5sound6mobile6DseeAiD0Ev
+ SYM 0x1640d1 0x30 12 EffectGetVariableRealVinyl
+ SYM 0x1404c1 0xa8 12 _ZN3pst8services5sound6mobile6DseeAiC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x127975 0x8c 12 _ZN3pst8services5sound6mobile15CreateVinylizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x140d59 0x738 12 _ZN3pst8services5sound6mobile6DseeAi8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x10b985 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD2Ev
+ SYM 0x17b730 0x2f8 12 clearphase_main_1K
+ SYM 0x118295 0x274 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14UpdateProcCondEbb
+ SYM 0x125f31 0x5c 12 _ZN3pst8services5sound6mobile9VinylizerD0Ev
+ SYM 0x12734d 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer6ConfigERNS1_10TrackParamE
+ SYM 0x17ba28 0x2f8 12 clearphase_main_2K
+ SYM 0x110cf1 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedDeviceSpkERKNS1_12OutputDeviceE
+ SYM 0x127b31 0x120 12 _ZN3pst8services5sound6mobile16VinylParamReader15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEESC_R25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x118695 0xe4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x17d4c0 0x8c 12 clearphase_reset
+ SYM 0x117ac1 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4DropEv
+ SYM 0x1185ad 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x119141 0xc8 12 _ZN3pst4base11make_uniqueINS_8services5sound6mobile17DcPhaseLinearizerEJRKNSt3__112basic_stringIcNS6_11char_traitsIcEENS6_9allocatorIcEEEEEEENS6_10unique_ptrIT_NS6_14default_deleteISG_EEEEDpOT0_
+ SYM 0x140569 0x54 12 _ZN3pst8services5sound6mobile6DseeAiD2Ev
+ SYM 0xe6e95 0x80 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEPNS0_6__baseISD_EE
+ SYM 0x1404c1 0xa8 12 _ZN3pst8services5sound6mobile6DseeAiC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x140619 0x68 12 _ZN3pst8services5sound6mobile6DseeAi4InitEv
+ SYM 0x13ab61 0x8c 12 _ZN13FixedPointDSP13ResamplingFIR19resetDataPtrToStartEv
+ SYM 0x125edd 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD2Ev
+ SYM 0x142675 0x50 12 _ZN3pst8services5sound6mobile6DseeAi11GetOutputFsERKi
+ SYM 0x111a81 0xe8 12 _ZN3pst8services5sound6mobile10ClearPhase14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x150418 0x124 12 EffectSetParamClearPhase
+ SYM 0x142309 0x40 12 _ZN3pst8services5sound6mobile6DseeAi9GetVbrFlgERKNS1_12PreAudioInfo11BitrateTypeE
+ SYM 0x164349 0x30 12 EffectFinalizeRealVinyl
+ SYM 0x10c229 0xe4 12 _ZN3pst8services5sound6mobile9Resampler14FillSilentDataEPNS1_10DataPacketERKNS2_11SRConvParamE
+ SYM 0x110c0d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceHpERKNS1_12OutputDeviceE
+ SYM 0x15053c 0xb0 12 EffectGetParamClearPhase
+ SYM 0x1192d9 0x13c 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE12__find_equalIS5_EERPNS_16__tree_node_baseIPvEENS_21__tree_const_iteratorIS7_PNS_11__tree_nodeIS7_SH_EEiEERPNS_15__tree_end_nodeISJ_EESK_RKT_
+ SYM 0x110eb9 0x498 12 _ZN3pst8services5sound6mobile10ClearPhase15IsProcessNeededERKNS1_12OutputDeviceERKNS1_14HeadphoneModelEb
+ SYM 0x14262d 0x48 12 _ZN3pst8services5sound6mobile6DseeAi22GetSuitableWrittenSizeERKj
+ SYM 0x1a138c 0x10 16 _ZN13FixedPointDSP17ResamplingFIRInfo7trivialE
+ SYM 0x1887fc 0x0 12 DSEEHX_DELTA_neon_f32
+ SYM 0x10c7a5 0xe4 12 _ZN3pst8services5sound6mobile15CreateResamplerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x11769d 0x3c 12 _ZNSt3__13mapIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tNS_4lessIS4_EENS_9allocatorINS_4pairIKS4_S5_EEEEED2Ev
+ SYM 0x110a01 0x128 12 _ZN3pst8services5sound6mobile10ClearPhase8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x13a745 0x3c 12 _ZN9Rendering6BlobV140getRendererResample88k2To192kFilterIndexEv
+ SYM 0x1505ec 0x2a0 12 EffectExecuteClearPhase
+ SYM 0x111351 0x1e4 12 _ZN3pst8services5sound6mobile10ClearPhase15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x10f7e5 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase4DropEv
+ SYM 0x158844 0x68 12 dc_phase_linearizer_reset
+ SYM 0x126115 0x320 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamEv
+ SYM 0x10baf9 0x520 12 _ZN3pst8services5sound6mobile9Resampler18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x11789d 0x104 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer10InitEffectEv
+ SYM 0x10baa5 0x54 12 _ZN3pst8services5sound6mobile9Resampler4ExitEv
+ SYM 0x183ce8 0x0 12 DSEEHX_Copy_data_neon_f32
+ SYM 0x157ff0 0x12c 12 EffectGetParamDCPhaseLinearizer
+ SYM 0x15dd71 0x1314 12 EffectInitRealVinyl
+ SYM 0x1425a5 0x88 12 _ZN3pst8services5sound6mobile6DseeAi20GetFrameLengthDseeAiERKNS1_10TrackParamE
+ SYM 0xe6e25 0x70 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEv
+ SYM 0x128b51 0xb4 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseArmResonanceParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x118c59 0x50 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x17c518 0xf4 12 clearphase_process_1K
+ SYM 0x3418c4 0x30 29 clearphase_coef_target
+ SYM 0x11781d 0x80 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4InitEv
+ SYM 0x140681 0x3b8 12 _ZN3pst8services5sound6mobile6DseeAi13LoadCoefFilesEv
+ SYM 0x2c01e0 0xde0 28 clearphase_virtualbass_coef_table
+ SYM 0x17c60c 0xe4 12 clearphase_process_2K
+ SYM 0x17d828 0x94 12 clearphase_Interleave_Int
+ SYM 0x2bcaf8 0x6c 24 _ZTVN3pst8services5sound6mobile9ResamplerE
+ SYM 0x13a865 0x74 12 _ZN9Rendering6BlobV131getRendererResamplerFilterIndexEjj
+ SYM 0x162911 0xbdc 12 EffectSetParamRealVinyl
+ SYM 0x127585 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer17ProcessCtrlPacketEPNS1_10DataPacketE
+ SYM 0x111a31 0x50 12 _ZN3pst8services5sound6mobile10ClearPhase21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x1189a9 0x250 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x14243d 0x168 12 _ZN3pst8services5sound6mobile6DseeAi14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x1106dd 0x2ac 12 _ZN3pst8services5sound6mobile10ClearPhase14UpdateProcCondEbb
+ SYM 0x118f55 0x168 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x135555 0x1f4 12 _ZN13FixedPointDSP13ResamplingFIR19runUpsamplingFilterEPKiS2_PiS3_i
+ SYM 0x158990 0xb0 12 dc_phase_linearizer_Fixed2Float
+ SYM 0x10c665 0xf8 12 _ZN3pst8services5sound6mobile9Resampler12ConfigureLibERPvRKNS2_11SRConvParamE
+ SYM 0x127ad1 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC1Ev
+ SYM 0x1a139c 0x8 16 _ZN13FixedPointDSP17ResamplingFIRInfo9trivialCfE
+ SYM 0xe6dc5 0x60 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED0Ev
+ SYM 0xe6fcd 0x3c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEclEOS6_
+ STR 0x34286 EffectExecuteClearPhase
+ STR 0x3429e EffectFinalizeClearPhase
+ STR 0x342b7 EffectGetDelaySizeClearPhase
+ STR 0x342d4 EffectGetVersionClearPhase
+ STR 0x342ef EffectInitClearPhase
+ STR 0x34304 EffectResetClearPhase
+ STR 0x3431a EffectSetParamClearPhase
+ STR 0x372f2 EffectExecuteDCPhaseLinearizer
+ STR 0x37311 EffectFinalizeDCPhaseLinearizer
+ STR 0x37331 EffectGetDelaySizeDCPhaseLinearizer
+ STR 0x37355 EffectGetVersionDCPhaseLinearizer
+ STR 0x37377 EffectInitDCPhaseLinearizer
+ STR 0x37393 EffectResetDCPhaseLinearizer
+ STR 0x373b0 EffectSetParamDCPhaseLinearizer
+ STR 0x3be04 EffectExecuteRealVinyl
+ STR 0x3be1b EffectFinalizeRealVinyl
+ STR 0x3be33 EffectInitRealVinyl
+ STR 0x3be47 EffectResetRealVinyl
+ STR 0x3be5c EffectSetParamRealVinyl
+ STR 0x4511f clearphase_reset
+ STR 0x45130 clearphase_coef_table
+ STR 0x45146 EffectUpdateClearPhase
+ STR 0x4515d clearphase_zeropad
+ STR 0x45170 clearphase_omxSP_FFTInit_R_S32
+ STR 0x4519b clearphase_virtualbass_coef_table
+ STR 0x451bd EffectGetParamClearPhase
+ STR 0x451d6 clearphase_Float2Fixed
+ STR 0x451ed ClearPhase_Core_proc
+ STR 0x45202 clearphase_DeInterleave_Int_asm
+ STR 0x45222 clearphase_Fixed2Float
+ STR 0x45239 clearphase_Interleave_Int_asm
+ STR 0x45257 clearphase_coef_target
+ STR 0x4526e clearphase_armSP_FFT_S32TwiddleTable
+ STR 0x457f5 dc_phase_linearizer_reset
+ STR 0x4580f dc_phase_linearizer_init
+ STR 0x45828 EffectUpdateDCPhaseLinearizer
+ STR 0x45846 EffectGetParamDCPhaseLinearizer
+ STR 0x45866 dc_phase_linearizer_Interleave_Int_asm
+ STR 0x4588d dc_phase_linearizer_proc_CortexA7_ASM
+ STR 0x458b3 dc_phase_linearizer_DeInterleave_Int_asm
+ STR 0x458dc dc_phase_linearizer_Float2Fixed
+ STR 0x458fc dc_phase_linearizer_Fixed2Float
+ STR 0x4627f EffectGetParamRealVinyl
+ STR 0x46297 EffectGetVariableRealVinyl
+ STR 0x462b2 EffectGetVersionRealVinyl
+ STR 0x462cc EffectSetVariableRealVinyl
+ STR 0x462e7 EffectUpdateRealVinyl
+ STR 0x48612 DSEEHX_Memcpy_neon_f32
+ STR 0x48642 DSEEHX_Copy_data_neon_f32
+ STR 0x48677 DSEEHX_Memmove_neon_f32
+ STR 0x48f43 clearphase_main
+ STR 0x48f87 clearphase_coef_44
+ STR 0x48f9a clearphase_coef_48
+ STR 0x48fad clearphase_main_1K
+ STR 0x48fe0 clearphase_coef_88
+ STR 0x48ff3 clearphase_coef_96
+ STR 0x49006 clearphase_main_2K
+ STR 0x49039 clearphase_coef_176
+ STR 0x4904d clearphase_coef_192
+ STR 0x4908c clearphase_update_coef
+ STR 0x490a3 clearphase_off
+ STR 0x490b2 clearphase_process
+ STR 0x490c5 clearphase_virtualbass_main
+ STR 0x490e1 clearphase_limiter
+ STR 0x490f4 clearphase_process_1K
+ STR 0x4910a clearphase_process_2K
+ STR 0x49120 clearphase_Interleave_Int
+ STR 0x4913a clearphase_DeInterleave_Int
+ STR 0x49156 clearphase_limiter_3216
+ STR 0x4916e clearphase_limiter_1616
+ STR 0x49186 clearphase_sat32
+ STR 0x491ba clearphase_makehfw_asm_case0
+ STR 0x491d7 clearphase_makehfw_asm_case1
+ STR 0x4935a DSEEHX_Standardizing_neon_f32
+ STR 0x49378 DSEEHX_CReLU_neon_f32
+ STR 0x49393 DSEEHX_Pooling_neon_f32
+ STR 0x49413 DSEEHX_Conv8_neon_f32
+ STR 0x49429 DSEEHX_Convolution_neon_f32
+ STR 0x49445 DSEEHX_Clip_neon_f32
+ STR 0x4945a DSEEHX_DELTA_neon_f32
+ STR 0x494fa DSEEHX_Add_neon_f32
+ STR 0x190d1b a2dpsnksingletrack
+ STR 0x190d2e uacalsasingletrack
+ STR 0x191496 btlgainmode
+ STR 0x19163d se_hp_dsd_native_enabled
+ STR 0x1919ee resampler
+ STR 0x191a00 clearphase
+ STR 0x191a1d dseehxlegacy
+ STR 0x191a2a dseehxcustom
+ STR 0x191a37 dseeai
+ STR 0x191a5f dcphaselinear
+ STR 0x191a75 vinylizer
+ STR 0x192d48 Resampler.cc
+ STR 0x19326d ClearPhase.cc
+ STR 0x19327b version of libclearphase: [%d.%d.%d]
+ STR 0x1932c9 ClearPhase_HP_NW750N_44100.lps
+ STR 0x1932e8 ClearPhase_HP_NW750N_48000.lps
+ STR 0x193307 ClearPhase_HP_NW750N_88200.lps
+ STR 0x193326 ClearPhase_HP_NW750N_96000.lps
+ STR 0x193345 ClearPhase_HP_NW750N_176400.lps
+ STR 0x193365 ClearPhase_HP_NW750N_192000.lps
+ STR 0x193385 ClearPhase_HP_NW500N_44100.lps
+ STR 0x1933a4 ClearPhase_HP_NW500N_48000.lps
+ STR 0x1933c3 ClearPhase_HP_NW500N_88200.lps
+ STR 0x1933e2 ClearPhase_HP_NW500N_96000.lps
+ STR 0x193401 ClearPhase_HP_NW500N_176400.lps
+ STR 0x193421 ClearPhase_HP_NW500N_192000.lps
+ STR 0x193441 ClearPhase_HP_NC31_44100.lps
+ STR 0x19345e ClearPhase_HP_NC31_48000.lps
+ STR 0x19347b ClearPhase_HP_NC31_88200.lps
+ STR 0x193498 ClearPhase_HP_NC31_96000.lps
+ STR 0x1934b5 ClearPhase_HP_NC31_176400.lps
+ STR 0x1934d3 ClearPhase_HP_NC31_192000.lps
+ STR 0x193508 EffectInitClearPhase error %d !!!
+ STR 0x19352a EffectFinalizeClearPhase error %d !!!
+ STR 0x193550 ClearPhase Headphone on
+ STR 0x193568 ClearPhase Headphone off
+ STR 0x193581 ClearPhase Speaker on
+ STR 0x193597 ClearPhase Speaker off
+ STR 0x1935ae ClearPhase Wmport on
+ STR 0x1935c3 ClearPhase Wmport off
+ STR 0x1935d9 EffectResetClearPhase error %d !!!
+ STR 0x1935fc EffectExecuteClearPhase error %d
+ STR 0x19366b EffectSetParamClearPhase error %d
+ STR 0x19396e kAlcVolTableBtlGainNormal
+ STR 0x193988 kAlcVolTableBtlGainHigh
+ STR 0x193a87 kAlcVolTableBtlGainNormalCew
+ STR 0x193aa4 kAlcVolTableBtlGainHighCew
+ STR 0x193cdb DcPhaseLinearizer.cc
+ STR 0x193cf0 version of libmodDCPhaseLinearizer: [%d.%d.%d]
+ STR 0x193d1f EffectInitDCPhaseLinearizer error %d !!!
+ STR 0x193d48 EffectSetParamDCPhaseLinearizer error %d
+ STR 0x193d71 EffectFinalizeDCPhaseLinearizer error %d !!!
+ STR 0x193d9e DcPhaseFilterType = [%u]
+ STR 0x193db7 DcPhaseLinearizerOnOff = [%u]
+ STR 0x193dd5 !!! EffectResetDCPhaseLinearizer error [%d]
+ STR 0x193e1c !!! EffectExecuteDCPhaseLinearizer error [%d]
+ STR 0x194164 kEq10bandVolTableBtlGainNormal
+ STR 0x194183 kEq10bandVolTableBtlGainHigh
+ STR 0x1942b4 kEq10bandVolTableBtlGainNormalCew
+ STR 0x1942d6 kEq10bandVolTableBtlGainHighCew
+ STR 0x1946cb kEq6bandVolTableBtlGainNormal
+ STR 0x1946e9 kEq6bandVolTableBtlGainHigh
+ STR 0x194810 kEq6bandVolTableBtlGainNormalCew
+ STR 0x194831 kEq6bandVolTableBtlGainHighCew
+ STR 0x194b98 kEqToneVolTableBtlGainNormal
+ STR 0x194bb5 kEqToneVolTableBtlGainHigh
+ STR 0x194cd2 kEqToneVolTableBtlGainNormalCew
+ STR 0x194cf2 kEqToneVolTableBtlGainHighCew
+ STR 0x194efd vinylcoeff.csv
+ STR 0x194f0c Vinylizer.cc
+ STR 0x194f19 No any params for VinylizerType
+ STR 0x194f55 No param for VinylizerType %u
+ STR 0x194f73 VinylizerType = [%u]
+ STR 0x194f88 VinylizerOnOff = [%u]
+ STR 0x194f9e EffectExecuteRealVinyl error
+ STR 0x194fdf EffectInitRealVinyl error %d !!!
+ STR 0x195000 EffectResetRealVinyl error %d !!!
+ STR 0x195022 EffectSetParamRealVinyl error %d
+ STR 0x195043 EffectFinalizeRealVinyl error %d
+ STR 0x19507d enabled tuning Vinylizer
+ STR 0x1950ab valid VinylizerType: %s
+ STR 0x1950c3 persist.sys.sony.icx.hardvinyl
+ STR 0x19510b VinylizerUtils.cc
+ STR 0x195148 vinylizer parameter size error size=%d
+ STR 0x19516f vinylizer parameter unusable
+ STR 0x196ad0 resampled_payload_size [%u], written_size [%u], append_size [%u]
+ STR 0x197155 DseeAi.cc
+ STR 0x197180 DseeAiOnOff = [%u]
+ STR 0x197264 sb = [%d] head_margin = [%d] dcrflg = [%d] gain_compensation_mode = [%d] gain_compensation = [%d] dsee_offset = [%d]
+ STR 0x1972f8 DseeAi_HP_ICX1290.bin
+ STR 0x19730e DseeAi_HP_ICX1290.dcfg
+ STR 0x197356 enabled tuning DseeAi
+ STR 0x19736c DseeAi.bin
+ STR 0x197377 DseeAi.dcfg
+ STR 0x1976ad [realvinyl] Init REALVINYL (ver. %04x.%02x.%02x)
+ STR 0x1976e0 [realvinyl] w_buf_size : %d - %d
+ STR 0x197703 [realvinyl] work_buf   : %p (org), %p (mod)
+ STR 0x197731 [realvinyl] shared_buf : %p (org), %p (mod)
+ STR 0x19775f [realvinyl] is_reset : %p, packet_count : %p
+ STR 0x19778e [realvinyl] cur_ch_num : %p, cur_fs : %p
+ STR 0x1977b9 [realvinyl] vf_vinyl_vib_iirbufp_d[0][0] : %p
+ STR 0x1977e9 [realvinyl] cur_param : %p, next_param : %p
+ STR 0x197817 [realvinyl] Work Buffer Size mismatch : %d (expected:%d)
+ STR 0x197852 [realvinyl] Shared Buffer Size mismatch : %d (expected:%d)
+ STR 0x19788f [realvinyl] Parameter Size too small : %d
+ STR 0x1978bb [realvinyl] CalcCoef - fc too large (%d) (fs:%d)
+ STR 0x1978ee [realvinyl] CalcCoef - set coef to through setting
+ STR 0x197923 [realvinyl] CalcCoef - qval out of range (%8.5f)
+ STR 0x197956 [realvinyl-compliiir] strange packet_count : %8.5f %8.5f %8.5f %8.5f
+ELF w1_libaudiohal-adleralsa.so size=155068 sha256=a5e6ba1e28dd8955ba94e47651f2ef357d6153a47337f55313a5268b0a7bfcf7
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0xfab5 0xd0 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa10IsMasterInEv
+ SYM 0xef2d 0x10c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa16SetOperationModeENS0_13OperationModeE
+ SYM 0x13065 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd128NativeCapableEv
+ SYM 0x10151 0x120 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa24SetOperationModeDualLpcmEv
+ SYM 0x10271 0x90 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa25SetOperationModeSingleDsdEv
+ SYM 0x13015 0x50 12 _ZN3pst8audiohal16OutputCapability20IsDsd64NativeCapableEv
+ SYM 0x130b5 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd256NativeCapableEv
+ SYM 0x100d5 0x7c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa20SetOperationModeNoneEv
+ STR 0x21e3a featured_dsd256_native_out: %d
+ STR 0x21f51 jack mode
+ STR 0x21fd6 jack status
+ STR 0x22044 DSD256 native out is not featured
+ELF w1_libDmpConfig.so size=79964 sha256=5a021694789d6a3cbb3b86800d20cfea9babe8437eecd98a69c3219f3054145b
+ STR 0x1058f SS_DSEE_ONOFF
+ STR 0x1059d SS_DSEECUST_ONOFF
+ STR 0x105af SS_DSEECUST_MODE
+ STR 0x108fc SS_DSEE_ONOFF_P1
+ STR 0x1090d SS_DSEECUST_ONOFF_P1
+ STR 0x10922 SS_DSEECUST_MODE_P1
+ STR 0x10d02 SS_DSEE_ONOFF_P2
+ STR 0x10d13 SS_DSEECUST_ONOFF_P2
+ STR 0x10d28 SS_DSEECUST_MODE_P2
+ STR 0x11108 SS_DSEE_ONOFF_P3
+ STR 0x11119 SS_DSEECUST_ONOFF_P3
+ STR 0x1112e SS_DSEECUST_MODE_P3
+ STR 0x1152a VOL_BTL_GAIN
+ STR 0x115ca DSEEAI_ONOFF
+ STR 0x115d7 VINYL_ONOFF
+ STR 0x115e3 VINYL_TYPE
+ STR 0x115ee DSEEAI_ONOFF_P1
+ STR 0x115fe VINYL_ONOFF_P1
+ STR 0x1160d VINYL_TYPE_P1
+ STR 0x1161b DSEEAI_ONOFF_P2
+ STR 0x1162b VINYL_ONOFF_P2
+ STR 0x1163a VINYL_TYPE_P2
+ STR 0x11648 DSEEAI_ONOFF_P3
+ STR 0x11658 VINYL_ONOFF_P3
+ STR 0x11667 VINYL_TYPE_P3
+ STR 0x116b7 AULOS_AMP_GAIN_BTL
+ELF w1_libDmpFeature.so size=71772 sha256=7308d5b355b7f3758dd46c78564646b1b04168be03ac8cba07d8b10070e514cc
+ SYM 0x8de1 0x64 12 _ZN3pst10dmpfeature10DmpFeature33GetFeatureVolumeBtlGainNormalInitEv
+ SYM 0x7de1 0x30 12 _ZN3pst10dmpfeature10DmpFeature28IsFeaturedUsbdacOutDsdNativeEv
+ SYM 0x8f71 0x64 12 _ZN3pst10dmpfeature10DmpFeature39GetFeatureVolumeBtlGainNormalAvlsThreshEv
+ SYM 0x9101 0x64 12 _ZN3pst10dmpfeature10DmpFeature43GetFeatureVolumeBtlGainNormalVolAlertThreshEv
+ SYM 0x7db1 0x30 12 _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0x9165 0x64 12 _ZN3pst10dmpfeature10DmpFeature41GetFeatureVolumeBtlGainHighVolAlertThreshEv
+ SYM 0x9219 0x88 12 _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x8bc9 0x5c 12 _ZN3pst10dmpfeature10DmpFeature22IsFeaturedBtlGain2StepEv
+ SYM 0x8e45 0x64 12 _ZN3pst10dmpfeature10DmpFeature31GetFeatureVolumeBtlGainHighInitEv
+ SYM 0x8fd5 0x64 12 _ZN3pst10dmpfeature10DmpFeature37GetFeatureVolumeBtlGainHighAvlsThreshEv
+ SYM 0x7fbd 0x1c0 12 _ZN3pst10dmpfeature10DmpFeature29GetDseeHxCustomHpDcfgFilenameERNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE
+ STR 0xf738 DseeHxCustom_HP_ICX1277.dcfg
+ STR 0xf755 DseeHxCustom_HP_ICX1278.dcfg
+ STR 0xf772 DseeHxCustom_HP_ICX1280.dcfg
+ELF w1_libEffectCtrlDmp.so size=125020 sha256=d0c797c96479fb2272ffe009edbee037a747a8302557ca5a079297a4b599f45e
+ SYM 0xff61 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsDcPhaseLinearizerOnEv
+ SYM 0x117cd 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffENS1_12UserPresetNoE
+ SYM 0x11b0d 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffEv
+ SYM 0xffa1 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseFilterTypeENS1_17DcPhaseFilterTypeE
+ SYM 0x13ec1 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffENS1_12UserPresetNoE
+ SYM 0x14565 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeENS1_12UserPresetNoE
+ SYM 0xe401 0x64 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeHxEb
+ SYM 0x14361 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffENS1_12UserPresetNoE
+ SYM 0xe29d 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp19SetClearPhaseWmportEb
+ SYM 0x10239 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp16SetVinylizerTypeEj
+ SYM 0x11675 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffEv
+ SYM 0xe25d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsClearPhaseSpeakerOnEv
+ SYM 0x13fcd 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeEv
+ SYM 0x100c1 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20GetDcPhaseFilterTypeEv
+ SYM 0x10101 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp12SetVinylizerEb
+ SYM 0xe139 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp20SetClearPhaseSpeakerEb
+ SYM 0xdf0d 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp22SetClearPhaseHeadphoneEb
+ SYM 0x140c5 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeENS1_12UserPresetNoE
+ SYM 0x14209 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffEv
+ SYM 0x101f9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp13IsVinylizerOnEv
+ SYM 0xe6bd 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeHxOnEv
+ SYM 0xe73d 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeAiEb
+ SYM 0x11c65 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffENS1_12UserPresetNoE
+ SYM 0xe6fd 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16IsDseeHxCustomOnEv
+ SYM 0xe465 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp15SetDseeHxCustomEb
+ SYM 0x10359 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16GetVinylizerTypeEv
+ SYM 0x10bf9 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffEv
+ SYM 0x113d9 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffEv
+ SYM 0xe0f9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp23IsClearPhaseHeadphoneOnEv
+ SYM 0x11009 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffENS1_12UserPresetNoE
+ SYM 0x11111 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffEv
+ SYM 0xe3c1 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20IsClearPhaseWmportOnEv
+ SYM 0x11531 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffENS1_12UserPresetNoE
+ SYM 0x10e85 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffEv
+ SYM 0x119cd 0x104 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeENS1_12UserPresetNoE
+ SYM 0x1446d 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeEv
+ SYM 0x118d5 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeEv
+ SYM 0x11295 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffENS1_12UserPresetNoE
+ SYM 0xe59d 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp19SetDseeHxCustomModeENS1_16DseeHxCustomModeE
+ SYM 0xe55d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp19GetDseeHxCustomModeEv
+ SYM 0xe835 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeAiOnEv
+ SYM 0x13d69 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffEv
+ SYM 0xfe69 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseLinearizerEb
+ SYM 0x10d7d 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffENS1_12UserPresetNoE
+ STR 0x1c00b resampler
+ STR 0x1c01d clearphase
+ STR 0x1c03a dseehxlegacy
+ STR 0x1c047 dseehxcustom
+ STR 0x1c054 dseeai
+ STR 0x1c07c dcphaselinear
+ STR 0x1c092 vinylizer
+ELF w1_libSoundServiceFw.so size=3306868 sha256=6cfb1d17860f7657fc5e19ddf41b03f98b33b16d230e0d15e591ade15e021d83
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst8services6volume13VolumeService14GetBtlGainModeEv
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature29GetDseeHxCustomHpDcfgFilenameERNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE
+ SYM 0x13df09 0x11c 12 _ZN3pst8services5sound6mobile12DseeHxCustom10InitEffectEv
+ SYM 0x10969d 0x144 12 _ZN3pst8services5sound6mobile9Resampler10ProcessLibEPvRKNS2_11SRConvParamEPhjjPj
+ SYM 0x1093a9 0x178 12 _ZN3pst8services5sound6mobile9Resampler9ConfigureEv
+ SYM 0x13da9d 0x3c 12 _ZNSt3__13mapIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEENS_4lessIS4_EENS8_INS_4pairIKS4_SA_EEEEED2Ev
+ SYM 0x114b21 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD1Ev
+ SYM 0x10c6ad 0x120 12 _ZN3pst8services5sound6mobile10ClearPhase4InitEv
+ SYM 0x13eedd 0x488 12 _ZN3pst8services5sound6mobile12DseeHxCustom15ConfigureEffectEv
+ SYM 0x13f6f1 0x50 12 _ZN3pst8services5sound6mobile12DseeHxCustom21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x124e91 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD2Ev
+ SYM 0x1792f4 0xe4 12 clearphase_Float2Fixed
+ SYM 0x13f829 0x168 12 _ZN3pst8services5sound6mobile12DseeHxCustom14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x13e09d 0x78 12 _ZN3pst8services5sound6mobile12DseeHxCustom14FinalizeEffectEv
+ SYM 0x179930 0x6c 12 clearphase_sat32
+ SYM 0x13edf9 0xe4 12 _ZN3pst8services5sound6mobile12DseeHxCustom15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x109521 0x50 12 _ZN3pst8services5sound6mobile9Resampler17IsPreSRConvNeededEv
+ SYM 0x178350 0xdd0 12 ClearPhase_Core_proc
+ SYM 0x10eef9 0x168 12 _ZN3pst8services5sound6mobile10ClearPhase14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x1243bd 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0xe4109 0x5c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED2Ev
+ SYM 0x13ece5 0x114 12 _ZN3pst8services5sound6mobile12DseeHxCustom8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x12398d 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer4DropEv
+ SYM 0x2b31d0 0x6c 24 _ZTVN3pst8services5sound6mobile9VinylizerE
+ SYM 0x14e240 0x220 12 EffectInitClearPhase
+ SYM 0x156a34 0x48 12 EffectGetDelaySizeDCPhaseLinearizer
+ SYM 0x10c5d1 0x64 12 _ZN3pst8services5sound6mobile10ClearPhaseD0Ev
+ SYM 0x125329 0xbb8 12 _ZN3pst8services5sound6mobile16VinylParamReader25ParseVinylVibrationParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x1097e1 0x5c 12 _ZN3pst8services5sound6mobile9Resampler14IsSRConvNeededEv
+ SYM 0x1401c5 0x40 12 _ZN3pst8services5sound6mobile12DseeHxCustom6IsProcEv
+ SYM 0x10eb09 0x258 12 _ZN3pst8services5sound6mobile10ClearPhase18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x13ff41 0x1f4 12 _ZN3pst8services5sound6mobile12DseeHxCustom17SetParametricDataENS1_16DseeHxCustomModeEPij
+ SYM 0x116495 0x3c 12 _ZN3pst8services5sound6mobile23CreateDcPhaseLinearizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x156300 0xb4 12 EffectUpdateDCPhaseLinearizer
+ SYM 0x114da9 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FinalizeEffectEv
+ SYM 0x2b7564 0x8000 28 clearphase_coef_44
+ SYM 0x2bf564 0x8000 28 clearphase_coef_48
+ SYM 0x1237c5 0xb4 12 _ZN3pst8services5sound6mobile9Vinylizer10InitEffectEv
+ SYM 0x109571 0x48 12 _ZN3pst8services5sound6mobile9Resampler18IsDataSizeSuitableERKNS2_11SRConvParamEj
+ SYM 0x162681 0x248 12 EffectResetRealVinyl
+ SYM 0x2b2d98 0x6c 24 _ZTVN3pst8services5sound6mobile10ClearPhaseE
+ SYM 0x15e541 0x1f6c 12 EffectExecuteRealVinyl
+ SYM 0x14ee84 0xe0 12 EffectGetDelaySizeClearPhase
+ SYM 0x10c571 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD2Ev
+ SYM 0x162621 0x30 12 EffectSetVariableRealVinyl
+ SYM 0x1242a9 0x114 12 _ZN3pst8services5sound6mobile9Vinylizer15ConfigureEffectEv
+ SYM 0x115899 0xa4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer11ResetEffectEv
+ SYM 0x10983d 0x6c 12 _ZN3pst8services5sound6mobile9Resampler5DrainEPNS1_10DataPacketE
+ SYM 0x108d15 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD1Ev
+ SYM 0x2c7564 0x10000 28 clearphase_coef_88
+ SYM 0x14ef64 0x36c 12 clearphase_omxSP_FFTInit_R_S32
+ SYM 0x15d641 0xefc 12 EffectUpdateRealVinyl
+ SYM 0x179c8c 0x0 12 clearphase_makehfw_asm_case0
+ SYM 0x17adc4 0x0 12 clearphase_makehfw_asm_case1
+ SYM 0xe1df5 0xe4 12 _ZN3pst8services5sound24SoundServiceEventHandler19HandleChangeGainBtlERKNS0_6volume11BtlGainModeE
+ SYM 0x124d91 0x68 12 _ZNSt3__16__treeINS_12__value_typeIj25ST_EFFECT_REALVINYL_PARAMEENS_19__map_value_compareIjS3_NS_4lessIjEELb1EEENS_9allocatorIS3_EEE7destroyEPNS_11__tree_nodeIS3_PvEE
+ SYM 0x2d7564 0x10000 28 clearphase_coef_96
+ SYM 0x10dd19 0x78 12 _ZN3pst8services5sound6mobile10ClearPhase11ResetEffectEv
+ SYM 0xe431d 0x50 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE18destroy_deallocateEv
+ SYM 0x15d605 0x34 12 EffectGetVersionRealVinyl
+ SYM 0x115b09 0x230 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15ConfigureEffectEv
+ SYM 0x1791ac 0xec 12 clearphase_coef_table
+ SYM 0x10f391 0x48 12 _ZN3pst8services5sound6mobile16CreateClearPhaseERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x12326d 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD1Ev
+ SYM 0x10c9e1 0x88 12 _ZN3pst8services5sound6mobile10ClearPhase10InitEffectEv
+ SYM 0x116039 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x12482d 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x12331d 0x188 12 _ZN3pst8services5sound6mobile9Vinylizer4InitEv
+ SYM 0x114e21 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5DrainEPNS1_10DataPacketE
+ SYM 0x1247dd 0x50 12 _ZN3pst8services5sound6mobile9Vinylizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x179a14 0x278 12 clearphase_virtualbass_main
+ SYM 0x12395d 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer5DrainEPNS1_10DataPacketE
+ SYM 0x11644d 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer22GetSuitableWrittenSizeEj
+ SYM 0x2b36a4 0x6c 24 _ZTVN3pst8services5sound6mobile12DseeHxCustomE
+ SYM 0x114d31 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4ExitEv
+ SYM 0x1244a5 0x238 12 _ZN3pst8services5sound6mobile9Vinylizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x1571e0 0x0 12 dc_phase_linearizer_Interleave_Int_asm
+ SYM 0xe3801 0x3c 12 _ZN3pst8services5sound19VolumeEventListener20OnBtlGainModeChangedERKNS0_6volume11BtlGainModeE
+ SYM 0x10cbe1 0xe8c 12 _ZN3pst8services5sound6mobile10ClearPhase8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1795b0 0x12c 12 clearphase_limiter
+ SYM 0x109aed 0x48 12 _ZN3pst8services5sound6mobile9Resampler19GetSuitableDataSizeERKNS2_11SRConvParamEj
+ SYM 0x13e145 0x30 12 _ZN3pst8services5sound6mobile12DseeHxCustom4DropEv
+ SYM 0xe344d 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC1ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0x1569c8 0x6c 12 EffectFinalizeDCPhaseLinearizer
+ SYM 0x10c7cd 0x214 12 _ZN3pst8services5sound6mobile10ClearPhase13LoadCoefFilesEv
+ SYM 0x1231f1 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x116599 0x68 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE7destroyEPNS_11__tree_nodeIS7_PvEE
+ SYM 0x137df5 0xfc 12 _ZN13FixedPointDSP13ResamplingFIR9setFilterEPKNS_17ResamplingFIRInfoEPKi
+ SYM 0x17951c 0x94 12 clearphase_DeInterleave_Int
+ SYM 0x114a69 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1402e5 0x70 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE7destroyEPNS_11__tree_nodeISC_PvEE
+ SYM 0x124fe1 0x348 12 _ZN3pst8services5sound6mobile16VinylParamReader10ParseCoeffEPNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEER25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x178004 0x80 12 clearphase_off
+ SYM 0x156160 0x48 12 EffectGetVersionDCPhaseLinearizer
+ SYM 0x156e2c 0xe4 12 dc_phase_linearizer_Float2Fixed
+ SYM 0x114ebd 0x768 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x12f28d 0xc0 12 _ZN3pst8services5sound6mobile6MqaDec24AppendResampledSilentPcmEPNS1_10DataPacketE
+ SYM 0x13d851 0x130 12 _ZN3pst8services5sound6mobile12DseeHxCustomC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x10f349 0x48 12 _ZN3pst8services5sound6mobile10ClearPhase22GetSuitableWrittenSizeEj
+ SYM 0x1231f1 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1403bd 0x88 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE30__emplace_hint_unique_key_argsIS5_JRKNS_4pairIKS5_SB_EEEEENS_15__tree_iteratorISC_PNS_11__tree_nodeISC_PvEEiEENS_21__tree_const_iteratorISC_ST_iEERKT_DpOT0_
+ SYM 0x1161a9 0x13c 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14SetEffectParamENS1_17DcPhaseFilterTypeERKNS1_10TrackParamEP13DCPL_Config_tj
+ SYM 0x10ca69 0x70 12 _ZN3pst8services5sound6mobile10ClearPhase4ExitEv
+ SYM 0x10cb45 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase5DrainEPNS1_10DataPacketE
+ SYM 0x13da0d 0x90 12 _ZN3pst8services5sound6mobile12DseeHxCustomD0Ev
+ SYM 0x178084 0xf4 12 clearphase_process
+ SYM 0x114a69 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1563b4 0x1bc 12 EffectSetParamDCPhaseLinearizer
+ SYM 0x125f95 0x1300 12 _ZN3pst8services5sound6mobile16VinylParamReader24ParseStylusScratchParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x10f061 0x2e8 12 _ZN3pst8services5sound6mobile10ClearPhase10SetLpsDataERKNS1_10TrackParamENS1_12OutputDeviceENS1_14HeadphoneModelEPPj
+ SYM 0x124b45 0x4c 12 _ZN3pst8services5sound6mobile9Vinylizer22GetSuitableWrittenSizeEj
+ SYM 0x2b265c 0x24 24 _ZTVNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEE
+ SYM 0xe344d 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC2ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0x13d851 0x130 12 _ZN3pst8services5sound6mobile12DseeHxCustomC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0xe6151 0x2f8 12 _ZN3pst8services5sound21SoundServiceProcessor21CreateSilentDsdNativeERKNS1_22ISoundServiceProcessor15SilentAudioArgsERNSt3__16vectorIPNS1_10DataPacketENS7_9allocatorISA_EEEE
+ SYM 0x13d981 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustomD2Ev
+ SYM 0x10c48d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x116121 0x88 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5GetFSENS1_5FSampE
+ SYM 0x1571b0 0x0 12 dc_phase_linearizer_DeInterleave_Int_asm
+ SYM 0x13fced 0x40 12 _ZN3pst8services5sound6mobile12DseeHxCustom9GetVbrFlgENS1_12PreAudioInfo11BitrateTypeE
+ SYM 0x14f2d0 0x0 12 clearphase_zeropad
+ SYM 0x10deb9 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedHeadphoneERKNS1_14HeadphoneModelE
+ SYM 0x10e8c5 0x244 12 _ZN3pst8services5sound6mobile10ClearPhase15ConfigureEffectEv
+ SYM 0x13f691 0x60 12 _ZN3pst8services5sound6mobile12DseeHxCustom6ConfigERNS1_10TrackParamES5_
+ SYM 0x13dad9 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustom4InitEv
+ SYM 0x108da1 0x94 12 _ZN3pst8services5sound6mobile9Resampler4InitEv
+ SYM 0x114b65 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD0Ev
+ SYM 0x14e1d4 0x6c 12 EffectResetClearPhase
+ SYM 0x124e91 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD1Ev
+ SYM 0x108c2d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x127295 0x175c 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseSurfaceNoiseParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x13e925 0x31c 12 _ZN3pst8services5sound6mobile12DseeHxCustom14UpdateProcCondEbb
+ SYM 0x10c48d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x124e61 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC2Ev
+ SYM 0x1239f9 0x8b0 12 _ZN3pst8services5sound6mobile9Vinylizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x115f89 0x60 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer6ConfigERNS1_10TrackParamE
+ SYM 0x124a85 0xc0 12 _ZN3pst8services5sound6mobile9Vinylizer14SetEffectParamEv
+ SYM 0x14ee0c 0x78 12 EffectFinalizeClearPhase
+ SYM 0xf19f9 0x1d0 12 _ZN3pst8services5sound6mobile10PreFilters18ConfigureResamplerEv
+ SYM 0x10cad9 0x6c 12 _ZN3pst8services5sound6mobile10ClearPhase14FinalizeEffectEv
+ SYM 0x14e460 0x538 12 EffectUpdateClearPhase
+ SYM 0x14e18c 0x48 12 EffectGetVersionClearPhase
+ SYM 0x1796dc 0x12c 12 clearphase_limiter_3216
+ SYM 0x114b21 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD2Ev
+ SYM 0xe42b5 0x68 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7destroyEv
+ SYM 0x14017d 0x48 12 _ZN3pst8services5sound6mobile18CreateDseeHxCustomERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x1238ed 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer14FinalizeEffectEv
+ SYM 0x14f330 0x0 12 clearphase_Interleave_Int_asm
+ SYM 0x2e7564 0x20000 28 clearphase_coef_176
+ SYM 0x108c2d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1098a9 0x14c 12 _ZN3pst8services5sound6mobile9Resampler8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x177098 0x2f8 12 clearphase_main
+ SYM 0x1289f1 0xea8 12 _ZN3pst8services5sound6mobile16VinylParamReader20ParseCartridgeParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x14f300 0x0 12 clearphase_DeInterleave_Int_asm
+ SYM 0x156a7c 0x348 12 dc_phase_linearizer_init
+ SYM 0x307564 0x20000 28 clearphase_coef_192
+ SYM 0x13ec41 0xa4 12 _ZN3pst8services5sound6mobile12DseeHxCustom11ResetEffectEv
+ SYM 0x156214 0xec 12 EffectInitDCPhaseLinearizer
+ SYM 0x132ad9 0x1d8 12 _ZN13FixedPointDSP13ResamplingFIR19runResamplingFilterEPKiS2_PiS3_i
+ SYM 0x10c571 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD1Ev
+ SYM 0x13db65 0xc0 12 _ZN3pst8services5sound6mobile12DseeHxCustom19CreateDcfgFileTableEv
+ SYM 0x1989a8 0x1008 16 clearphase_armSP_FFT_S32TwiddleTable
+ SYM 0x177b50 0x4b4 12 clearphase_update_coef
+ SYM 0x123879 0x74 12 _ZN3pst8services5sound6mobile9Vinylizer4ExitEv
+ SYM 0x108d59 0x48 12 _ZN3pst8services5sound6mobile9ResamplerD0Ev
+ SYM 0x156fc0 0x0 12 dc_phase_linearizer_proc_CortexA7_ASM
+ SYM 0x2b2f78 0x6c 24 _ZTVN3pst8services5sound6mobile17DcPhaseLinearizerE
+ SYM 0x10e165 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceWpERKNS1_12OutputDeviceE
+ SYM 0x10ed61 0x60 12 _ZN3pst8services5sound6mobile10ClearPhase6ConfigERNS1_10TrackParamE
+ SYM 0x1561a8 0x6c 12 EffectResetDCPhaseLinearizer
+ SYM 0x13f991 0x50 12 _ZN3pst8services5sound6mobile12DseeHxCustom11GetOutputFsEi
+ SYM 0x124b91 0x174 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERKb
+ SYM 0x15669c 0x32c 12 EffectExecuteDCPhaseLinearizer
+ SYM 0x161a6d 0xbb4 12 EffectGetParamRealVinyl
+ SYM 0x124a15 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer11ResetEffectEv
+ SYM 0x179808 0x128 12 clearphase_limiter_1616
+ SYM 0x1793d8 0xb0 12 clearphase_Fixed2Float
+ SYM 0x162651 0x30 12 EffectGetVariableRealVinyl
+ SYM 0x124d05 0x8c 12 _ZN3pst8services5sound6mobile15CreateVinylizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x108d15 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD2Ev
+ SYM 0x177390 0x2f8 12 clearphase_main_1K
+ SYM 0x115625 0x274 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14UpdateProcCondEbb
+ SYM 0x1232c1 0x5c 12 _ZN3pst8services5sound6mobile9VinylizerD0Ev
+ SYM 0x1246dd 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer6ConfigERNS1_10TrackParamE
+ SYM 0x177688 0x2f8 12 clearphase_main_2K
+ SYM 0x10e081 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedDeviceSpkERKNS1_12OutputDeviceE
+ SYM 0x124ec1 0x120 12 _ZN3pst8services5sound6mobile16VinylParamReader15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEESC_R25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x115a25 0xe4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x179120 0x8c 12 clearphase_reset
+ SYM 0x114e51 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4DropEv
+ SYM 0x11593d 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x1164d1 0xc8 12 _ZN3pst4base11make_uniqueINS_8services5sound6mobile17DcPhaseLinearizerEJRKNSt3__112basic_stringIcNS6_11char_traitsIcEENS6_9allocatorIcEEEEEEENS6_10unique_ptrIT_NS6_14default_deleteISG_EEEEDpOT0_
+ SYM 0x13fbf9 0xf4 12 _ZN3pst8services5sound6mobile12DseeHxCustom10GetCodecFsEi
+ SYM 0xe4235 0x80 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEPNS0_6__baseISD_EE
+ SYM 0x137ef1 0x8c 12 _ZN13FixedPointDSP13ResamplingFIR19resetDataPtrToStartEv
+ SYM 0x12326d 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD2Ev
+ SYM 0x10ee11 0xe8 12 _ZN3pst8services5sound6mobile10ClearPhase14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x13f9e1 0x218 12 _ZN3pst8services5sound6mobile12DseeHxCustom16ResolveCodecTypeENS1_12PreAudioInfo9CodecTypeE
+ SYM 0x13f371 0x320 12 _ZN3pst8services5sound6mobile12DseeHxCustom18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x14e998 0x124 12 EffectSetParamClearPhase
+ SYM 0x13e1b1 0x774 12 _ZN3pst8services5sound6mobile12DseeHxCustom8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x13fd2d 0x48 12 _ZN3pst8services5sound6mobile12DseeHxCustom6GetAbrEii
+ SYM 0x140135 0x48 12 _ZN3pst8services5sound6mobile12DseeHxCustom22GetSuitableWrittenSizeEj
+ SYM 0x1628c9 0x30 12 EffectFinalizeRealVinyl
+ SYM 0x1095b9 0xe4 12 _ZN3pst8services5sound6mobile9Resampler14FillSilentDataEPNS1_10DataPacketERKNS2_11SRConvParamE
+ SYM 0x10df9d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceHpERKNS1_12OutputDeviceE
+ SYM 0x14eabc 0xb0 12 EffectGetParamClearPhase
+ SYM 0x116669 0x13c 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE12__find_equalIS5_EERPNS_16__tree_node_baseIPvEENS_21__tree_const_iteratorIS7_PNS_11__tree_nodeIS7_SH_EEiEERPNS_15__tree_end_nodeISJ_EESK_RKT_
+ SYM 0x10e249 0x498 12 _ZN3pst8services5sound6mobile10ClearPhase15IsProcessNeededERKNS1_12OutputDeviceERKNS1_14HeadphoneModelEb
+ SYM 0x19721c 0x10 16 _ZN13FixedPointDSP17ResamplingFIRInfo7trivialE
+ SYM 0x109b35 0xe4 12 _ZN3pst8services5sound6mobile15CreateResamplerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x114a2d 0x3c 12 _ZNSt3__13mapIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tNS_4lessIS4_EENS_9allocatorINS_4pairIKS4_S5_EEEEED2Ev
+ SYM 0x10dd91 0x128 12 _ZN3pst8services5sound6mobile10ClearPhase8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x137ad5 0x3c 12 _ZN9Rendering6BlobV140getRendererResample88k2To192kFilterIndexEv
+ SYM 0x14eb6c 0x2a0 12 EffectExecuteClearPhase
+ SYM 0x10e6e1 0x1e4 12 _ZN3pst8services5sound6mobile10ClearPhase15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x13f741 0xe8 12 _ZN3pst8services5sound6mobile12DseeHxCustom14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x10cb75 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase4DropEv
+ SYM 0x156dc4 0x68 12 dc_phase_linearizer_reset
+ SYM 0x1234a5 0x320 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamEv
+ SYM 0x13e025 0x78 12 _ZN3pst8services5sound6mobile12DseeHxCustom4ExitEv
+ SYM 0x108e89 0x520 12 _ZN3pst8services5sound6mobile9Resampler18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x114c2d 0x104 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer10InitEffectEv
+ SYM 0x108e35 0x54 12 _ZN3pst8services5sound6mobile9Resampler4ExitEv
+ SYM 0x156570 0x12c 12 EffectGetParamDCPhaseLinearizer
+ SYM 0x15c2f1 0x1314 12 EffectInitRealVinyl
+ SYM 0x13e115 0x30 12 _ZN3pst8services5sound6mobile12DseeHxCustom5DrainEPNS1_10DataPacketE
+ SYM 0xe41c5 0x70 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEv
+ SYM 0x125ee1 0xb4 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseArmResonanceParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x115fe9 0x50 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x178178 0xf4 12 clearphase_process_1K
+ SYM 0x3379f4 0x30 29 clearphase_coef_target
+ SYM 0x114bad 0x80 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4InitEv
+ SYM 0x2b61e0 0xde0 28 clearphase_virtualbass_coef_table
+ SYM 0x17826c 0xe4 12 clearphase_process_2K
+ SYM 0x179488 0x94 12 clearphase_Interleave_Int
+ SYM 0x2b2bb8 0x6c 24 _ZTVN3pst8services5sound6mobile9ResamplerE
+ SYM 0x13d981 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustomD1Ev
+ SYM 0x137bf5 0x74 12 _ZN9Rendering6BlobV131getRendererResamplerFilterIndexEjj
+ SYM 0x13dc25 0x2e4 12 _ZN3pst8services5sound6mobile12DseeHxCustom13LoadCoefFilesEv
+ SYM 0x160e91 0xbdc 12 EffectSetParamRealVinyl
+ SYM 0x13fd75 0x1cc 12 _ZN3pst8services5sound6mobile12DseeHxCustom12SetDcfgParamENS1_12OutputDeviceEPNS2_9DcfgParamEj
+ SYM 0x124915 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer17ProcessCtrlPacketEPNS1_10DataPacketE
+ SYM 0x10edc1 0x50 12 _ZN3pst8services5sound6mobile10ClearPhase21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x115d39 0x250 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x10da6d 0x2ac 12 _ZN3pst8services5sound6mobile10ClearPhase14UpdateProcCondEbb
+ SYM 0x1162e5 0x168 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x1328e5 0x1f4 12 _ZN13FixedPointDSP13ResamplingFIR19runUpsamplingFilterEPKiS2_PiS3_i
+ SYM 0x140445 0x13c 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE12__find_equalIS5_EERPNS_16__tree_node_baseIPvEENS_21__tree_const_iteratorISC_PNS_11__tree_nodeISC_SL_EEiEERPNS_15__tree_end_nodeISN_EESO_RKT_
+ SYM 0x156f10 0xb0 12 dc_phase_linearizer_Fixed2Float
+ SYM 0x1099f5 0xf8 12 _ZN3pst8services5sound6mobile9Resampler12ConfigureLibERPvRKNS2_11SRConvParamE
+ SYM 0x124e61 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC1Ev
+ SYM 0x19722c 0x8 16 _ZN13FixedPointDSP17ResamplingFIRInfo9trivialCfE
+ SYM 0xe4165 0x60 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED0Ev
+ SYM 0xe436d 0x3c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEclEOS6_
+ STR 0x33edc EffectExecuteClearPhase
+ STR 0x33ef4 EffectFinalizeClearPhase
+ STR 0x33f0d EffectGetDelaySizeClearPhase
+ STR 0x33f2a EffectGetVersionClearPhase
+ STR 0x33f45 EffectInitClearPhase
+ STR 0x33f5a EffectResetClearPhase
+ STR 0x33f70 EffectSetParamClearPhase
+ STR 0x36f48 EffectExecuteDCPhaseLinearizer
+ STR 0x36f67 EffectFinalizeDCPhaseLinearizer
+ STR 0x36f87 EffectGetDelaySizeDCPhaseLinearizer
+ STR 0x36fab EffectGetVersionDCPhaseLinearizer
+ STR 0x36fcd EffectInitDCPhaseLinearizer
+ STR 0x36fe9 EffectResetDCPhaseLinearizer
+ STR 0x37006 EffectSetParamDCPhaseLinearizer
+ STR 0x3ba5a EffectExecuteRealVinyl
+ STR 0x3ba71 EffectFinalizeRealVinyl
+ STR 0x3ba89 EffectInitRealVinyl
+ STR 0x3ba9d EffectResetRealVinyl
+ STR 0x3bab2 EffectSetParamRealVinyl
+ STR 0x45e8a clearphase_reset
+ STR 0x45e9b clearphase_coef_table
+ STR 0x45eb1 EffectUpdateClearPhase
+ STR 0x45ec8 clearphase_zeropad
+ STR 0x45edb clearphase_omxSP_FFTInit_R_S32
+ STR 0x45f06 clearphase_virtualbass_coef_table
+ STR 0x45f28 EffectGetParamClearPhase
+ STR 0x45f41 clearphase_Float2Fixed
+ STR 0x45f58 ClearPhase_Core_proc
+ STR 0x45f6d clearphase_DeInterleave_Int_asm
+ STR 0x45f8d clearphase_Fixed2Float
+ STR 0x45fa4 clearphase_Interleave_Int_asm
+ STR 0x45fc2 clearphase_coef_target
+ STR 0x45fd9 clearphase_armSP_FFT_S32TwiddleTable
+ STR 0x46560 dc_phase_linearizer_reset
+ STR 0x4657a dc_phase_linearizer_init
+ STR 0x46593 EffectUpdateDCPhaseLinearizer
+ STR 0x465b1 EffectGetParamDCPhaseLinearizer
+ STR 0x465d1 dc_phase_linearizer_Interleave_Int_asm
+ STR 0x465f8 dc_phase_linearizer_proc_CortexA7_ASM
+ STR 0x4661e dc_phase_linearizer_DeInterleave_Int_asm
+ STR 0x46647 dc_phase_linearizer_Float2Fixed
+ STR 0x46667 dc_phase_linearizer_Fixed2Float
+ STR 0x46ffa EffectGetParamRealVinyl
+ STR 0x47012 EffectGetVariableRealVinyl
+ STR 0x4702d EffectGetVersionRealVinyl
+ STR 0x4704b EffectSetVariableRealVinyl
+ STR 0x4706a EffectUpdateRealVinyl
+ STR 0x4968a clearphase_main
+ STR 0x496ce clearphase_coef_44
+ STR 0x496e1 clearphase_coef_48
+ STR 0x496f4 clearphase_main_1K
+ STR 0x49727 clearphase_coef_88
+ STR 0x4973a clearphase_coef_96
+ STR 0x4974d clearphase_main_2K
+ STR 0x49780 clearphase_coef_176
+ STR 0x49794 clearphase_coef_192
+ STR 0x497d3 clearphase_update_coef
+ STR 0x497ea clearphase_off
+ STR 0x497f9 clearphase_process
+ STR 0x4980c clearphase_virtualbass_main
+ STR 0x49828 clearphase_limiter
+ STR 0x4983b clearphase_process_1K
+ STR 0x49851 clearphase_process_2K
+ STR 0x49867 clearphase_Interleave_Int
+ STR 0x49881 clearphase_DeInterleave_Int
+ STR 0x4989d clearphase_limiter_3216
+ STR 0x498b5 clearphase_limiter_1616
+ STR 0x498cd clearphase_sat32
+ STR 0x49901 clearphase_makehfw_asm_case0
+ STR 0x4991e clearphase_makehfw_asm_case1
+ STR 0x1871e3 a2dpsnksingletrack
+ STR 0x1871f6 uacalsasingletrack
+ STR 0x18795e btlgainmode
+ STR 0x187b05 se_hp_dsd_native_enabled
+ STR 0x187eb6 resampler
+ STR 0x187ec8 clearphase
+ STR 0x187ee5 dseehxlegacy
+ STR 0x187ef2 dseehxcustom
+ STR 0x187eff dseeai
+ STR 0x187f27 dcphaselinear
+ STR 0x187f3d vinylizer
+ STR 0x189210 Resampler.cc
+ STR 0x189735 ClearPhase.cc
+ STR 0x189743 version of libclearphase: [%d.%d.%d]
+ STR 0x189791 ClearPhase_HP_NW750N_44100.lps
+ STR 0x1897b0 ClearPhase_HP_NW750N_48000.lps
+ STR 0x1897cf ClearPhase_HP_NW750N_88200.lps
+ STR 0x1897ee ClearPhase_HP_NW750N_96000.lps
+ STR 0x18980d ClearPhase_HP_NW750N_176400.lps
+ STR 0x18982d ClearPhase_HP_NW750N_192000.lps
+ STR 0x18984d ClearPhase_HP_NW500N_44100.lps
+ STR 0x18986c ClearPhase_HP_NW500N_48000.lps
+ STR 0x18988b ClearPhase_HP_NW500N_88200.lps
+ STR 0x1898aa ClearPhase_HP_NW500N_96000.lps
+ STR 0x1898c9 ClearPhase_HP_NW500N_176400.lps
+ STR 0x1898e9 ClearPhase_HP_NW500N_192000.lps
+ STR 0x189909 ClearPhase_HP_NC31_44100.lps
+ STR 0x189926 ClearPhase_HP_NC31_48000.lps
+ STR 0x189943 ClearPhase_HP_NC31_88200.lps
+ STR 0x189960 ClearPhase_HP_NC31_96000.lps
+ STR 0x18997d ClearPhase_HP_NC31_176400.lps
+ STR 0x18999b ClearPhase_HP_NC31_192000.lps
+ STR 0x1899d0 EffectInitClearPhase error %d !!!
+ STR 0x1899f2 EffectFinalizeClearPhase error %d !!!
+ STR 0x189a18 ClearPhase Headphone on
+ STR 0x189a30 ClearPhase Headphone off
+ STR 0x189a49 ClearPhase Speaker on
+ STR 0x189a5f ClearPhase Speaker off
+ STR 0x189a76 ClearPhase Wmport on
+ STR 0x189a8b ClearPhase Wmport off
+ STR 0x189aa1 EffectResetClearPhase error %d !!!
+ STR 0x189ac4 EffectExecuteClearPhase error %d
+ STR 0x189b33 EffectSetParamClearPhase error %d
+ STR 0x189e36 kAlcVolTableBtlGainNormal
+ STR 0x189e50 kAlcVolTableBtlGainHigh
+ STR 0x189f4f kAlcVolTableBtlGainNormalCew
+ STR 0x189f6c kAlcVolTableBtlGainHighCew
+ STR 0x18a1a3 DcPhaseLinearizer.cc
+ STR 0x18a1b8 version of libmodDCPhaseLinearizer: [%d.%d.%d]
+ STR 0x18a1e7 EffectInitDCPhaseLinearizer error %d !!!
+ STR 0x18a210 EffectSetParamDCPhaseLinearizer error %d
+ STR 0x18a239 EffectFinalizeDCPhaseLinearizer error %d !!!
+ STR 0x18a266 DcPhaseFilterType = [%u]
+ STR 0x18a27f DcPhaseLinearizerOnOff = [%u]
+ STR 0x18a29d !!! EffectResetDCPhaseLinearizer error [%d]
+ STR 0x18a2e4 !!! EffectExecuteDCPhaseLinearizer error [%d]
+ STR 0x18a62c kEq10bandVolTableBtlGainNormal
+ STR 0x18a64b kEq10bandVolTableBtlGainHigh
+ STR 0x18a77c kEq10bandVolTableBtlGainNormalCew
+ STR 0x18a79e kEq10bandVolTableBtlGainHighCew
+ STR 0x18ab93 kEq6bandVolTableBtlGainNormal
+ STR 0x18abb1 kEq6bandVolTableBtlGainHigh
+ STR 0x18acd8 kEq6bandVolTableBtlGainNormalCew
+ STR 0x18acf9 kEq6bandVolTableBtlGainHighCew
+ STR 0x18b060 kEqToneVolTableBtlGainNormal
+ STR 0x18b07d kEqToneVolTableBtlGainHigh
+ STR 0x18b19a kEqToneVolTableBtlGainNormalCew
+ STR 0x18b1ba kEqToneVolTableBtlGainHighCew
+ STR 0x18b3c5 vinylcoeff.csv
+ STR 0x18b3d4 Vinylizer.cc
+ STR 0x18b3e1 No any params for VinylizerType
+ STR 0x18b41d No param for VinylizerType %u
+ STR 0x18b43b VinylizerType = [%u]
+ STR 0x18b450 VinylizerOnOff = [%u]
+ STR 0x18b466 EffectExecuteRealVinyl error
+ STR 0x18b4a7 EffectInitRealVinyl error %d !!!
+ STR 0x18b4c8 EffectResetRealVinyl error %d !!!
+ STR 0x18b4ea EffectSetParamRealVinyl error %d
+ STR 0x18b50b EffectFinalizeRealVinyl error %d
+ STR 0x18b545 enabled tuning Vinylizer
+ STR 0x18b573 valid VinylizerType: %s
+ STR 0x18b58b persist.sys.sony.icx.hardvinyl
+ STR 0x18b5d3 VinylizerUtils.cc
+ STR 0x18b610 vinylizer parameter size error size=%d
+ STR 0x18b637 vinylizer parameter unusable
+ STR 0x18cf98 resampled_payload_size [%u], written_size [%u], append_size [%u]
+ STR 0x18d61d DseeHxCustom.cc
+ STR 0x18d64e DseeHxCustom_Mode_0.bin
+ STR 0x18d666 DseeHxCustom_Mode_1.bin
+ STR 0x18d67e DseeHxCustom_Mode_2.bin
+ STR 0x18d696 DseeHxCustom_Mode_3.bin
+ STR 0x18d6ae DseeHxCustom_Mode_4.bin
+ STR 0x18d752 DseeHxCustomMode = [%u]
+ STR 0x18d76a DseeHxCustomOnOff = [%u]
+ STR 0x18d81e sb = [%d] head_margin = [%d] dcrflg = [%d] gain_compensation_mode = [%d] gain_compensation = [%d] dsee_offset = [%d]
+ STR 0x18dcce [realvinyl] Init REALVINYL (ver. %04x.%02x.%02x)
+ STR 0x18dd01 [realvinyl] w_buf_size : %d - %d
+ STR 0x18dd24 [realvinyl] work_buf   : %p (org), %p (mod)
+ STR 0x18dd52 [realvinyl] shared_buf : %p (org), %p (mod)
+ STR 0x18dd80 [realvinyl] is_reset : %p, packet_count : %p
+ STR 0x18ddaf [realvinyl] cur_ch_num : %p, cur_fs : %p
+ STR 0x18ddda [realvinyl] vf_vinyl_vib_iirbufp_d[0][0] : %p
+ STR 0x18de0a [realvinyl] cur_param : %p, next_param : %p
+ STR 0x18de38 [realvinyl] Work Buffer Size mismatch : %d (expected:%d)
+ STR 0x18de73 [realvinyl] Shared Buffer Size mismatch : %d (expected:%d)
+ STR 0x18deb0 [realvinyl] Parameter Size too small : %d
+ STR 0x18dedc [realvinyl] CalcCoef - fc too large (%d) (fs:%d)
+ STR 0x18df0f [realvinyl] CalcCoef - set coef to through setting
+ STR 0x18df44 [realvinyl] CalcCoef - qval out of range (%8.5f)
+ STR 0x18df77 [realvinyl-compliiir] strange packet_count : %8.5f %8.5f %8.5f %8.5f
+ELF wm1_libaudiohal-adleralsa.so size=155068 sha256=a5e6ba1e28dd8955ba94e47651f2ef357d6153a47337f55313a5268b0a7bfcf7
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0xfab5 0xd0 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa10IsMasterInEv
+ SYM 0xef2d 0x10c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa16SetOperationModeENS0_13OperationModeE
+ SYM 0x13065 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd128NativeCapableEv
+ SYM 0x10151 0x120 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa24SetOperationModeDualLpcmEv
+ SYM 0x10271 0x90 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa25SetOperationModeSingleDsdEv
+ SYM 0x13015 0x50 12 _ZN3pst8audiohal16OutputCapability20IsDsd64NativeCapableEv
+ SYM 0x130b5 0x50 12 _ZN3pst8audiohal16OutputCapability21IsDsd256NativeCapableEv
+ SYM 0x100d5 0x7c 12 _ZN3pst8audiohal19AudioHalInAdlerAlsa20SetOperationModeNoneEv
+ STR 0x21e3a featured_dsd256_native_out: %d
+ STR 0x21f51 jack mode
+ STR 0x21fd6 jack status
+ STR 0x22044 DSD256 native out is not featured
+ELF wm1_libDmpConfig.so size=79964 sha256=5a021694789d6a3cbb3b86800d20cfea9babe8437eecd98a69c3219f3054145b
+ STR 0x1058f SS_DSEE_ONOFF
+ STR 0x1059d SS_DSEECUST_ONOFF
+ STR 0x105af SS_DSEECUST_MODE
+ STR 0x108fc SS_DSEE_ONOFF_P1
+ STR 0x1090d SS_DSEECUST_ONOFF_P1
+ STR 0x10922 SS_DSEECUST_MODE_P1
+ STR 0x10d02 SS_DSEE_ONOFF_P2
+ STR 0x10d13 SS_DSEECUST_ONOFF_P2
+ STR 0x10d28 SS_DSEECUST_MODE_P2
+ STR 0x11108 SS_DSEE_ONOFF_P3
+ STR 0x11119 SS_DSEECUST_ONOFF_P3
+ STR 0x1112e SS_DSEECUST_MODE_P3
+ STR 0x1152a VOL_BTL_GAIN
+ STR 0x115ca DSEEAI_ONOFF
+ STR 0x115d7 VINYL_ONOFF
+ STR 0x115e3 VINYL_TYPE
+ STR 0x115ee DSEEAI_ONOFF_P1
+ STR 0x115fe VINYL_ONOFF_P1
+ STR 0x1160d VINYL_TYPE_P1
+ STR 0x1161b DSEEAI_ONOFF_P2
+ STR 0x1162b VINYL_ONOFF_P2
+ STR 0x1163a VINYL_TYPE_P2
+ STR 0x11648 DSEEAI_ONOFF_P3
+ STR 0x11658 VINYL_ONOFF_P3
+ STR 0x11667 VINYL_TYPE_P3
+ STR 0x116b7 AULOS_AMP_GAIN_BTL
+ELF wm1_libDmpFeature.so size=71772 sha256=7308d5b355b7f3758dd46c78564646b1b04168be03ac8cba07d8b10070e514cc
+ SYM 0x8de1 0x64 12 _ZN3pst10dmpfeature10DmpFeature33GetFeatureVolumeBtlGainNormalInitEv
+ SYM 0x7de1 0x30 12 _ZN3pst10dmpfeature10DmpFeature28IsFeaturedUsbdacOutDsdNativeEv
+ SYM 0x8f71 0x64 12 _ZN3pst10dmpfeature10DmpFeature39GetFeatureVolumeBtlGainNormalAvlsThreshEv
+ SYM 0x9101 0x64 12 _ZN3pst10dmpfeature10DmpFeature43GetFeatureVolumeBtlGainNormalVolAlertThreshEv
+ SYM 0x7db1 0x30 12 _ZN3pst10dmpfeature10DmpFeature26IsFeaturedDsd256ProcNativeEv
+ SYM 0x9165 0x64 12 _ZN3pst10dmpfeature10DmpFeature41GetFeatureVolumeBtlGainHighVolAlertThreshEv
+ SYM 0x9219 0x88 12 _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x8bc9 0x5c 12 _ZN3pst10dmpfeature10DmpFeature22IsFeaturedBtlGain2StepEv
+ SYM 0x8e45 0x64 12 _ZN3pst10dmpfeature10DmpFeature31GetFeatureVolumeBtlGainHighInitEv
+ SYM 0x8fd5 0x64 12 _ZN3pst10dmpfeature10DmpFeature37GetFeatureVolumeBtlGainHighAvlsThreshEv
+ SYM 0x7fbd 0x1c0 12 _ZN3pst10dmpfeature10DmpFeature29GetDseeHxCustomHpDcfgFilenameERNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE
+ STR 0xf738 DseeHxCustom_HP_ICX1277.dcfg
+ STR 0xf755 DseeHxCustom_HP_ICX1278.dcfg
+ STR 0xf772 DseeHxCustom_HP_ICX1280.dcfg
+ELF wm1_libEffectCtrlDmp.so size=125020 sha256=d0c797c96479fb2272ffe009edbee037a747a8302557ca5a079297a4b599f45e
+ SYM 0xff61 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsDcPhaseLinearizerOnEv
+ SYM 0x117cd 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffENS1_12UserPresetNoE
+ SYM 0x11b0d 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffEv
+ SYM 0xffa1 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseFilterTypeENS1_17DcPhaseFilterTypeE
+ SYM 0x13ec1 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffENS1_12UserPresetNoE
+ SYM 0x14565 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeENS1_12UserPresetNoE
+ SYM 0xe401 0x64 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeHxEb
+ SYM 0x14361 0x10c 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffENS1_12UserPresetNoE
+ SYM 0xe29d 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp19SetClearPhaseWmportEb
+ SYM 0x10239 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp16SetVinylizerTypeEj
+ SYM 0x11675 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDseeHxCustomOnOffEv
+ SYM 0xe25d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp21IsClearPhaseSpeakerOnEv
+ SYM 0x13fcd 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeEv
+ SYM 0x100c1 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20GetDcPhaseFilterTypeEv
+ SYM 0x10101 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp12SetVinylizerEb
+ SYM 0xe139 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp20SetClearPhaseSpeakerEb
+ SYM 0xdf0d 0x124 12 _ZN3pst8services5sound13EffectCtrlDmp22SetClearPhaseHeadphoneEb
+ SYM 0x140c5 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp23UpdateDcPhaseFilterTypeENS1_12UserPresetNoE
+ SYM 0x14209 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp20UpdateVinylizerOnOffEv
+ SYM 0x101f9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp13IsVinylizerOnEv
+ SYM 0xe6bd 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeHxOnEv
+ SYM 0xe73d 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp9SetDseeAiEb
+ SYM 0x11c65 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeAiOnOffENS1_12UserPresetNoE
+ SYM 0xe6fd 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16IsDseeHxCustomOnEv
+ SYM 0xe465 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp15SetDseeHxCustomEb
+ SYM 0x10359 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp16GetVinylizerTypeEv
+ SYM 0x10bf9 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffEv
+ SYM 0x113d9 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffEv
+ SYM 0xe0f9 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp23IsClearPhaseHeadphoneOnEv
+ SYM 0x11009 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffENS1_12UserPresetNoE
+ SYM 0x11111 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffEv
+ SYM 0xe3c1 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp20IsClearPhaseWmportOnEv
+ SYM 0x11531 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp17UpdateDseeHxOnOffENS1_12UserPresetNoE
+ SYM 0x10e85 0x184 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateClearPhaseSpeakerOnOffEv
+ SYM 0x119cd 0x104 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeENS1_12UserPresetNoE
+ SYM 0x1446d 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp19UpdateVinylizerTypeEv
+ SYM 0x118d5 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp22UpdateDseeHxCustomModeEv
+ SYM 0x11295 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp27UpdateClearPhaseWmportOnOffENS1_12UserPresetNoE
+ SYM 0xe59d 0x120 12 _ZN3pst8services5sound13EffectCtrlDmp19SetDseeHxCustomModeENS1_16DseeHxCustomModeE
+ SYM 0xe55d 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp19GetDseeHxCustomModeEv
+ SYM 0xe835 0x40 12 _ZN3pst8services5sound13EffectCtrlDmp10IsDseeAiOnEv
+ SYM 0x13d69 0x158 12 _ZN3pst8services5sound13EffectCtrlDmp28UpdateDcPhaseLinearizerOnOffEv
+ SYM 0xfe69 0xf8 12 _ZN3pst8services5sound13EffectCtrlDmp20SetDcPhaseLinearizerEb
+ SYM 0x10d7d 0x108 12 _ZN3pst8services5sound13EffectCtrlDmp30UpdateClearPhaseHeadphoneOnOffENS1_12UserPresetNoE
+ STR 0x1c00b resampler
+ STR 0x1c01d clearphase
+ STR 0x1c03a dseehxlegacy
+ STR 0x1c047 dseehxcustom
+ STR 0x1c054 dseeai
+ STR 0x1c07c dcphaselinear
+ STR 0x1c092 vinylizer
+ELF wm1_libSoundServiceFw.so size=3306868 sha256=6cfb1d17860f7657fc5e19ddf41b03f98b33b16d230e0d15e591ade15e021d83
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst8services6volume13VolumeService14GetBtlGainModeEv
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv
+ SYM 0x0 0x0 SHN_UNDEF _ZN3pst10dmpfeature10DmpFeature29GetDseeHxCustomHpDcfgFilenameERNSt3__112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE
+ SYM 0x13df09 0x11c 12 _ZN3pst8services5sound6mobile12DseeHxCustom10InitEffectEv
+ SYM 0x10969d 0x144 12 _ZN3pst8services5sound6mobile9Resampler10ProcessLibEPvRKNS2_11SRConvParamEPhjjPj
+ SYM 0x1093a9 0x178 12 _ZN3pst8services5sound6mobile9Resampler9ConfigureEv
+ SYM 0x13da9d 0x3c 12 _ZNSt3__13mapIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEENS_4lessIS4_EENS8_INS_4pairIKS4_SA_EEEEED2Ev
+ SYM 0x114b21 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD1Ev
+ SYM 0x10c6ad 0x120 12 _ZN3pst8services5sound6mobile10ClearPhase4InitEv
+ SYM 0x13eedd 0x488 12 _ZN3pst8services5sound6mobile12DseeHxCustom15ConfigureEffectEv
+ SYM 0x13f6f1 0x50 12 _ZN3pst8services5sound6mobile12DseeHxCustom21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x124e91 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD2Ev
+ SYM 0x1792f4 0xe4 12 clearphase_Float2Fixed
+ SYM 0x13f829 0x168 12 _ZN3pst8services5sound6mobile12DseeHxCustom14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x13e09d 0x78 12 _ZN3pst8services5sound6mobile12DseeHxCustom14FinalizeEffectEv
+ SYM 0x179930 0x6c 12 clearphase_sat32
+ SYM 0x13edf9 0xe4 12 _ZN3pst8services5sound6mobile12DseeHxCustom15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x109521 0x50 12 _ZN3pst8services5sound6mobile9Resampler17IsPreSRConvNeededEv
+ SYM 0x178350 0xdd0 12 ClearPhase_Core_proc
+ SYM 0x10eef9 0x168 12 _ZN3pst8services5sound6mobile10ClearPhase14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x1243bd 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0xe4109 0x5c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED2Ev
+ SYM 0x13ece5 0x114 12 _ZN3pst8services5sound6mobile12DseeHxCustom8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x12398d 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer4DropEv
+ SYM 0x2b31d0 0x6c 24 _ZTVN3pst8services5sound6mobile9VinylizerE
+ SYM 0x14e240 0x220 12 EffectInitClearPhase
+ SYM 0x156a34 0x48 12 EffectGetDelaySizeDCPhaseLinearizer
+ SYM 0x10c5d1 0x64 12 _ZN3pst8services5sound6mobile10ClearPhaseD0Ev
+ SYM 0x125329 0xbb8 12 _ZN3pst8services5sound6mobile16VinylParamReader25ParseVinylVibrationParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x1097e1 0x5c 12 _ZN3pst8services5sound6mobile9Resampler14IsSRConvNeededEv
+ SYM 0x1401c5 0x40 12 _ZN3pst8services5sound6mobile12DseeHxCustom6IsProcEv
+ SYM 0x10eb09 0x258 12 _ZN3pst8services5sound6mobile10ClearPhase18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x13ff41 0x1f4 12 _ZN3pst8services5sound6mobile12DseeHxCustom17SetParametricDataENS1_16DseeHxCustomModeEPij
+ SYM 0x116495 0x3c 12 _ZN3pst8services5sound6mobile23CreateDcPhaseLinearizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x156300 0xb4 12 EffectUpdateDCPhaseLinearizer
+ SYM 0x114da9 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FinalizeEffectEv
+ SYM 0x2b7564 0x8000 28 clearphase_coef_44
+ SYM 0x2bf564 0x8000 28 clearphase_coef_48
+ SYM 0x1237c5 0xb4 12 _ZN3pst8services5sound6mobile9Vinylizer10InitEffectEv
+ SYM 0x109571 0x48 12 _ZN3pst8services5sound6mobile9Resampler18IsDataSizeSuitableERKNS2_11SRConvParamEj
+ SYM 0x162681 0x248 12 EffectResetRealVinyl
+ SYM 0x2b2d98 0x6c 24 _ZTVN3pst8services5sound6mobile10ClearPhaseE
+ SYM 0x15e541 0x1f6c 12 EffectExecuteRealVinyl
+ SYM 0x14ee84 0xe0 12 EffectGetDelaySizeClearPhase
+ SYM 0x10c571 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD2Ev
+ SYM 0x162621 0x30 12 EffectSetVariableRealVinyl
+ SYM 0x1242a9 0x114 12 _ZN3pst8services5sound6mobile9Vinylizer15ConfigureEffectEv
+ SYM 0x115899 0xa4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer11ResetEffectEv
+ SYM 0x10983d 0x6c 12 _ZN3pst8services5sound6mobile9Resampler5DrainEPNS1_10DataPacketE
+ SYM 0x108d15 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD1Ev
+ SYM 0x2c7564 0x10000 28 clearphase_coef_88
+ SYM 0x14ef64 0x36c 12 clearphase_omxSP_FFTInit_R_S32
+ SYM 0x15d641 0xefc 12 EffectUpdateRealVinyl
+ SYM 0x179c8c 0x0 12 clearphase_makehfw_asm_case0
+ SYM 0x17adc4 0x0 12 clearphase_makehfw_asm_case1
+ SYM 0xe1df5 0xe4 12 _ZN3pst8services5sound24SoundServiceEventHandler19HandleChangeGainBtlERKNS0_6volume11BtlGainModeE
+ SYM 0x124d91 0x68 12 _ZNSt3__16__treeINS_12__value_typeIj25ST_EFFECT_REALVINYL_PARAMEENS_19__map_value_compareIjS3_NS_4lessIjEELb1EEENS_9allocatorIS3_EEE7destroyEPNS_11__tree_nodeIS3_PvEE
+ SYM 0x2d7564 0x10000 28 clearphase_coef_96
+ SYM 0x10dd19 0x78 12 _ZN3pst8services5sound6mobile10ClearPhase11ResetEffectEv
+ SYM 0xe431d 0x50 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE18destroy_deallocateEv
+ SYM 0x15d605 0x34 12 EffectGetVersionRealVinyl
+ SYM 0x115b09 0x230 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15ConfigureEffectEv
+ SYM 0x1791ac 0xec 12 clearphase_coef_table
+ SYM 0x10f391 0x48 12 _ZN3pst8services5sound6mobile16CreateClearPhaseERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x12326d 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD1Ev
+ SYM 0x10c9e1 0x88 12 _ZN3pst8services5sound6mobile10ClearPhase10InitEffectEv
+ SYM 0x116039 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x12482d 0xe8 12 _ZN3pst8services5sound6mobile9Vinylizer14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x12331d 0x188 12 _ZN3pst8services5sound6mobile9Vinylizer4InitEv
+ SYM 0x114e21 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5DrainEPNS1_10DataPacketE
+ SYM 0x1247dd 0x50 12 _ZN3pst8services5sound6mobile9Vinylizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x179a14 0x278 12 clearphase_virtualbass_main
+ SYM 0x12395d 0x30 12 _ZN3pst8services5sound6mobile9Vinylizer5DrainEPNS1_10DataPacketE
+ SYM 0x11644d 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer22GetSuitableWrittenSizeEj
+ SYM 0x2b36a4 0x6c 24 _ZTVN3pst8services5sound6mobile12DseeHxCustomE
+ SYM 0x114d31 0x78 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4ExitEv
+ SYM 0x1244a5 0x238 12 _ZN3pst8services5sound6mobile9Vinylizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x1571e0 0x0 12 dc_phase_linearizer_Interleave_Int_asm
+ SYM 0xe3801 0x3c 12 _ZN3pst8services5sound19VolumeEventListener20OnBtlGainModeChangedERKNS0_6volume11BtlGainModeE
+ SYM 0x10cbe1 0xe8c 12 _ZN3pst8services5sound6mobile10ClearPhase8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1795b0 0x12c 12 clearphase_limiter
+ SYM 0x109aed 0x48 12 _ZN3pst8services5sound6mobile9Resampler19GetSuitableDataSizeERKNS2_11SRConvParamEj
+ SYM 0x13e145 0x30 12 _ZN3pst8services5sound6mobile12DseeHxCustom4DropEv
+ SYM 0xe344d 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC1ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0x1569c8 0x6c 12 EffectFinalizeDCPhaseLinearizer
+ SYM 0x10c7cd 0x214 12 _ZN3pst8services5sound6mobile10ClearPhase13LoadCoefFilesEv
+ SYM 0x1231f1 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x116599 0x68 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE7destroyEPNS_11__tree_nodeIS7_PvEE
+ SYM 0x137df5 0xfc 12 _ZN13FixedPointDSP13ResamplingFIR9setFilterEPKNS_17ResamplingFIRInfoEPKi
+ SYM 0x17951c 0x94 12 clearphase_DeInterleave_Int
+ SYM 0x114a69 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1402e5 0x70 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE7destroyEPNS_11__tree_nodeISC_PvEE
+ SYM 0x124fe1 0x348 12 _ZN3pst8services5sound6mobile16VinylParamReader10ParseCoeffEPNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEER25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x178004 0x80 12 clearphase_off
+ SYM 0x156160 0x48 12 EffectGetVersionDCPhaseLinearizer
+ SYM 0x156e2c 0xe4 12 dc_phase_linearizer_Float2Fixed
+ SYM 0x114ebd 0x768 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x12f28d 0xc0 12 _ZN3pst8services5sound6mobile6MqaDec24AppendResampledSilentPcmEPNS1_10DataPacketE
+ SYM 0x13d851 0x130 12 _ZN3pst8services5sound6mobile12DseeHxCustomC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x10f349 0x48 12 _ZN3pst8services5sound6mobile10ClearPhase22GetSuitableWrittenSizeEj
+ SYM 0x1231f1 0x7c 12 _ZN3pst8services5sound6mobile9VinylizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1403bd 0x88 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE30__emplace_hint_unique_key_argsIS5_JRKNS_4pairIKS5_SB_EEEEENS_15__tree_iteratorISC_PNS_11__tree_nodeISC_PvEEiEENS_21__tree_const_iteratorISC_ST_iEERKT_DpOT0_
+ SYM 0x1161a9 0x13c 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14SetEffectParamENS1_17DcPhaseFilterTypeERKNS1_10TrackParamEP13DCPL_Config_tj
+ SYM 0x10ca69 0x70 12 _ZN3pst8services5sound6mobile10ClearPhase4ExitEv
+ SYM 0x10cb45 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase5DrainEPNS1_10DataPacketE
+ SYM 0x13da0d 0x90 12 _ZN3pst8services5sound6mobile12DseeHxCustomD0Ev
+ SYM 0x178084 0xf4 12 clearphase_process
+ SYM 0x114a69 0xb8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1563b4 0x1bc 12 EffectSetParamDCPhaseLinearizer
+ SYM 0x125f95 0x1300 12 _ZN3pst8services5sound6mobile16VinylParamReader24ParseStylusScratchParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x10f061 0x2e8 12 _ZN3pst8services5sound6mobile10ClearPhase10SetLpsDataERKNS1_10TrackParamENS1_12OutputDeviceENS1_14HeadphoneModelEPPj
+ SYM 0x124b45 0x4c 12 _ZN3pst8services5sound6mobile9Vinylizer22GetSuitableWrittenSizeEj
+ SYM 0x2b265c 0x24 24 _ZTVNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEE
+ SYM 0xe344d 0x200 12 _ZN3pst8services5sound19VolumeEventListenerC2ENSt3__18functionIFvRKiS6_EEENS4_IFvRKNS0_6volume15VolumeConditionEEEENS4_IFvRKNS9_11BtlGainModeEEEENS4_IFvRKNS9_10SeGainModeEEEE
+ SYM 0x13d851 0x130 12 _ZN3pst8services5sound6mobile12DseeHxCustomC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0xe6151 0x2f8 12 _ZN3pst8services5sound21SoundServiceProcessor21CreateSilentDsdNativeERKNS1_22ISoundServiceProcessor15SilentAudioArgsERNSt3__16vectorIPNS1_10DataPacketENS7_9allocatorISA_EEEE
+ SYM 0x13d981 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustomD2Ev
+ SYM 0x10c48d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x116121 0x88 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer5GetFSENS1_5FSampE
+ SYM 0x1571b0 0x0 12 dc_phase_linearizer_DeInterleave_Int_asm
+ SYM 0x13fced 0x40 12 _ZN3pst8services5sound6mobile12DseeHxCustom9GetVbrFlgENS1_12PreAudioInfo11BitrateTypeE
+ SYM 0x14f2d0 0x0 12 clearphase_zeropad
+ SYM 0x10deb9 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedHeadphoneERKNS1_14HeadphoneModelE
+ SYM 0x10e8c5 0x244 12 _ZN3pst8services5sound6mobile10ClearPhase15ConfigureEffectEv
+ SYM 0x13f691 0x60 12 _ZN3pst8services5sound6mobile12DseeHxCustom6ConfigERNS1_10TrackParamES5_
+ SYM 0x13dad9 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustom4InitEv
+ SYM 0x108da1 0x94 12 _ZN3pst8services5sound6mobile9Resampler4InitEv
+ SYM 0x114b65 0x48 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD0Ev
+ SYM 0x14e1d4 0x6c 12 EffectResetClearPhase
+ SYM 0x124e91 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderD1Ev
+ SYM 0x108c2d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC2ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x127295 0x175c 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseSurfaceNoiseParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x13e925 0x31c 12 _ZN3pst8services5sound6mobile12DseeHxCustom14UpdateProcCondEbb
+ SYM 0x10c48d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhaseC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x124e61 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC2Ev
+ SYM 0x1239f9 0x8b0 12 _ZN3pst8services5sound6mobile9Vinylizer8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x115f89 0x60 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer6ConfigERNS1_10TrackParamE
+ SYM 0x124a85 0xc0 12 _ZN3pst8services5sound6mobile9Vinylizer14SetEffectParamEv
+ SYM 0x14ee0c 0x78 12 EffectFinalizeClearPhase
+ SYM 0xf19f9 0x1d0 12 _ZN3pst8services5sound6mobile10PreFilters18ConfigureResamplerEv
+ SYM 0x10cad9 0x6c 12 _ZN3pst8services5sound6mobile10ClearPhase14FinalizeEffectEv
+ SYM 0x14e460 0x538 12 EffectUpdateClearPhase
+ SYM 0x14e18c 0x48 12 EffectGetVersionClearPhase
+ SYM 0x1796dc 0x12c 12 clearphase_limiter_3216
+ SYM 0x114b21 0x44 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizerD2Ev
+ SYM 0xe42b5 0x68 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7destroyEv
+ SYM 0x14017d 0x48 12 _ZN3pst8services5sound6mobile18CreateDseeHxCustomERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x1238ed 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer14FinalizeEffectEv
+ SYM 0x14f330 0x0 12 clearphase_Interleave_Int_asm
+ SYM 0x2e7564 0x20000 28 clearphase_coef_176
+ SYM 0x108c2d 0xe8 12 _ZN3pst8services5sound6mobile9ResamplerC1ERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x1098a9 0x14c 12 _ZN3pst8services5sound6mobile9Resampler8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x177098 0x2f8 12 clearphase_main
+ SYM 0x1289f1 0xea8 12 _ZN3pst8services5sound6mobile16VinylParamReader20ParseCartridgeParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x14f300 0x0 12 clearphase_DeInterleave_Int_asm
+ SYM 0x156a7c 0x348 12 dc_phase_linearizer_init
+ SYM 0x307564 0x20000 28 clearphase_coef_192
+ SYM 0x13ec41 0xa4 12 _ZN3pst8services5sound6mobile12DseeHxCustom11ResetEffectEv
+ SYM 0x156214 0xec 12 EffectInitDCPhaseLinearizer
+ SYM 0x132ad9 0x1d8 12 _ZN13FixedPointDSP13ResamplingFIR19runResamplingFilterEPKiS2_PiS3_i
+ SYM 0x10c571 0x60 12 _ZN3pst8services5sound6mobile10ClearPhaseD1Ev
+ SYM 0x13db65 0xc0 12 _ZN3pst8services5sound6mobile12DseeHxCustom19CreateDcfgFileTableEv
+ SYM 0x1989a8 0x1008 16 clearphase_armSP_FFT_S32TwiddleTable
+ SYM 0x177b50 0x4b4 12 clearphase_update_coef
+ SYM 0x123879 0x74 12 _ZN3pst8services5sound6mobile9Vinylizer4ExitEv
+ SYM 0x108d59 0x48 12 _ZN3pst8services5sound6mobile9ResamplerD0Ev
+ SYM 0x156fc0 0x0 12 dc_phase_linearizer_proc_CortexA7_ASM
+ SYM 0x2b2f78 0x6c 24 _ZTVN3pst8services5sound6mobile17DcPhaseLinearizerE
+ SYM 0x10e165 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceWpERKNS1_12OutputDeviceE
+ SYM 0x10ed61 0x60 12 _ZN3pst8services5sound6mobile10ClearPhase6ConfigERNS1_10TrackParamE
+ SYM 0x1561a8 0x6c 12 EffectResetDCPhaseLinearizer
+ SYM 0x13f991 0x50 12 _ZN3pst8services5sound6mobile12DseeHxCustom11GetOutputFsEi
+ SYM 0x124b91 0x174 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERKb
+ SYM 0x15669c 0x32c 12 EffectExecuteDCPhaseLinearizer
+ SYM 0x161a6d 0xbb4 12 EffectGetParamRealVinyl
+ SYM 0x124a15 0x70 12 _ZN3pst8services5sound6mobile9Vinylizer11ResetEffectEv
+ SYM 0x179808 0x128 12 clearphase_limiter_1616
+ SYM 0x1793d8 0xb0 12 clearphase_Fixed2Float
+ SYM 0x162651 0x30 12 EffectGetVariableRealVinyl
+ SYM 0x124d05 0x8c 12 _ZN3pst8services5sound6mobile15CreateVinylizerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x108d15 0x44 12 _ZN3pst8services5sound6mobile9ResamplerD2Ev
+ SYM 0x177390 0x2f8 12 clearphase_main_1K
+ SYM 0x115625 0x274 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14UpdateProcCondEbb
+ SYM 0x1232c1 0x5c 12 _ZN3pst8services5sound6mobile9VinylizerD0Ev
+ SYM 0x1246dd 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer6ConfigERNS1_10TrackParamE
+ SYM 0x177688 0x2f8 12 clearphase_main_2K
+ SYM 0x10e081 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase18IsAdaptedDeviceSpkERKNS1_12OutputDeviceE
+ SYM 0x124ec1 0x120 12 _ZN3pst8services5sound6mobile16VinylParamReader15LoadEffectParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEESC_R25ST_EFFECT_REALVINYL_PARAMRKb
+ SYM 0x115a25 0xe4 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x179120 0x8c 12 clearphase_reset
+ SYM 0x114e51 0x30 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4DropEv
+ SYM 0x11593d 0xe8 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x1164d1 0xc8 12 _ZN3pst4base11make_uniqueINS_8services5sound6mobile17DcPhaseLinearizerEJRKNSt3__112basic_stringIcNS6_11char_traitsIcEENS6_9allocatorIcEEEEEEENS6_10unique_ptrIT_NS6_14default_deleteISG_EEEEDpOT0_
+ SYM 0x13fbf9 0xf4 12 _ZN3pst8services5sound6mobile12DseeHxCustom10GetCodecFsEi
+ SYM 0xe4235 0x80 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEPNS0_6__baseISD_EE
+ SYM 0x137ef1 0x8c 12 _ZN13FixedPointDSP13ResamplingFIR19resetDataPtrToStartEv
+ SYM 0x12326d 0x54 12 _ZN3pst8services5sound6mobile9VinylizerD2Ev
+ SYM 0x10ee11 0xe8 12 _ZN3pst8services5sound6mobile10ClearPhase14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x13f9e1 0x218 12 _ZN3pst8services5sound6mobile12DseeHxCustom16ResolveCodecTypeENS1_12PreAudioInfo9CodecTypeE
+ SYM 0x13f371 0x320 12 _ZN3pst8services5sound6mobile12DseeHxCustom18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x14e998 0x124 12 EffectSetParamClearPhase
+ SYM 0x13e1b1 0x774 12 _ZN3pst8services5sound6mobile12DseeHxCustom8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE
+ SYM 0x13fd2d 0x48 12 _ZN3pst8services5sound6mobile12DseeHxCustom6GetAbrEii
+ SYM 0x140135 0x48 12 _ZN3pst8services5sound6mobile12DseeHxCustom22GetSuitableWrittenSizeEj
+ SYM 0x1628c9 0x30 12 EffectFinalizeRealVinyl
+ SYM 0x1095b9 0xe4 12 _ZN3pst8services5sound6mobile9Resampler14FillSilentDataEPNS1_10DataPacketERKNS2_11SRConvParamE
+ SYM 0x10df9d 0xe4 12 _ZN3pst8services5sound6mobile10ClearPhase17IsAdaptedDeviceHpERKNS1_12OutputDeviceE
+ SYM 0x14eabc 0xb0 12 EffectGetParamClearPhase
+ SYM 0x116669 0x13c 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tEENS_19__map_value_compareIS5_S7_NS_4lessIS5_EELb1EEENS_9allocatorIS7_EEE12__find_equalIS5_EERPNS_16__tree_node_baseIPvEENS_21__tree_const_iteratorIS7_PNS_11__tree_nodeIS7_SH_EEiEERPNS_15__tree_end_nodeISJ_EESK_RKT_
+ SYM 0x10e249 0x498 12 _ZN3pst8services5sound6mobile10ClearPhase15IsProcessNeededERKNS1_12OutputDeviceERKNS1_14HeadphoneModelEb
+ SYM 0x19721c 0x10 16 _ZN13FixedPointDSP17ResamplingFIRInfo7trivialE
+ SYM 0x109b35 0xe4 12 _ZN3pst8services5sound6mobile15CreateResamplerERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE
+ SYM 0x114a2d 0x3c 12 _ZNSt3__13mapIN3pst8services5sound17DcPhaseFilterTypeE13DCPL_Config_tNS_4lessIS4_EENS_9allocatorINS_4pairIKS4_S5_EEEEED2Ev
+ SYM 0x10dd91 0x128 12 _ZN3pst8services5sound6mobile10ClearPhase8GetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEERSA_
+ SYM 0x137ad5 0x3c 12 _ZN9Rendering6BlobV140getRendererResample88k2To192kFilterIndexEv
+ SYM 0x14eb6c 0x2a0 12 EffectExecuteClearPhase
+ SYM 0x10e6e1 0x1e4 12 _ZN3pst8services5sound6mobile10ClearPhase15IsAdaptedDeviceERKNS1_12OutputDeviceE
+ SYM 0x13f741 0xe8 12 _ZN3pst8services5sound6mobile12DseeHxCustom14FillSilentDataEPNS1_10DataPacketEPj
+ SYM 0x10cb75 0x30 12 _ZN3pst8services5sound6mobile10ClearPhase4DropEv
+ SYM 0x156dc4 0x68 12 dc_phase_linearizer_reset
+ SYM 0x1234a5 0x320 12 _ZN3pst8services5sound6mobile9Vinylizer15LoadEffectParamEv
+ SYM 0x13e025 0x78 12 _ZN3pst8services5sound6mobile12DseeHxCustom4ExitEv
+ SYM 0x108e89 0x520 12 _ZN3pst8services5sound6mobile9Resampler18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x114c2d 0x104 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer10InitEffectEv
+ SYM 0x108e35 0x54 12 _ZN3pst8services5sound6mobile9Resampler4ExitEv
+ SYM 0x156570 0x12c 12 EffectGetParamDCPhaseLinearizer
+ SYM 0x15c2f1 0x1314 12 EffectInitRealVinyl
+ SYM 0x13e115 0x30 12 _ZN3pst8services5sound6mobile12DseeHxCustom5DrainEPNS1_10DataPacketE
+ SYM 0xe41c5 0x70 12 _ZNKSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EE7__cloneEv
+ SYM 0x125ee1 0xb4 12 _ZN3pst8services5sound6mobile16VinylParamReader23ParseArmResonanceParamsEPKNSt3__16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEEiR25ST_EFFECT_REALVINYL_PARAM
+ SYM 0x115fe9 0x50 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x178178 0xf4 12 clearphase_process_1K
+ SYM 0x3379f4 0x30 29 clearphase_coef_target
+ SYM 0x114bad 0x80 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer4InitEv
+ SYM 0x2b61e0 0xde0 28 clearphase_virtualbass_coef_table
+ SYM 0x17826c 0xe4 12 clearphase_process_2K
+ SYM 0x179488 0x94 12 clearphase_Interleave_Int
+ SYM 0x2b2bb8 0x6c 24 _ZTVN3pst8services5sound6mobile9ResamplerE
+ SYM 0x13d981 0x8c 12 _ZN3pst8services5sound6mobile12DseeHxCustomD1Ev
+ SYM 0x137bf5 0x74 12 _ZN9Rendering6BlobV131getRendererResamplerFilterIndexEjj
+ SYM 0x13dc25 0x2e4 12 _ZN3pst8services5sound6mobile12DseeHxCustom13LoadCoefFilesEv
+ SYM 0x160e91 0xbdc 12 EffectSetParamRealVinyl
+ SYM 0x13fd75 0x1cc 12 _ZN3pst8services5sound6mobile12DseeHxCustom12SetDcfgParamENS1_12OutputDeviceEPNS2_9DcfgParamEj
+ SYM 0x124915 0x100 12 _ZN3pst8services5sound6mobile9Vinylizer17ProcessCtrlPacketEPNS1_10DataPacketE
+ SYM 0x10edc1 0x50 12 _ZN3pst8services5sound6mobile10ClearPhase21IsWrittenSizeSuitableEPKNS1_10DataPacketE
+ SYM 0x115d39 0x250 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer18ProcessAudioPacketEPNS1_10DataPacketE
+ SYM 0x10da6d 0x2ac 12 _ZN3pst8services5sound6mobile10ClearPhase14UpdateProcCondEbb
+ SYM 0x1162e5 0x168 12 _ZN3pst8services5sound6mobile17DcPhaseLinearizer14CheckAudioInfoERKNS1_10TrackParamE
+ SYM 0x1328e5 0x1f4 12 _ZN13FixedPointDSP13ResamplingFIR19runUpsamplingFilterEPKiS2_PiS3_i
+ SYM 0x140445 0x13c 12 _ZNSt3__16__treeINS_12__value_typeIN3pst8services5sound16DseeHxCustomModeENS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEENS_19__map_value_compareIS5_SC_NS_4lessIS5_EELb1EEENS9_ISC_EEE12__find_equalIS5_EERPNS_16__tree_node_baseIPvEENS_21__tree_const_iteratorISC_PNS_11__tree_nodeISC_SL_EEiEERPNS_15__tree_end_nodeISN_EESO_RKT_
+ SYM 0x156f10 0xb0 12 dc_phase_linearizer_Fixed2Float
+ SYM 0x1099f5 0xf8 12 _ZN3pst8services5sound6mobile9Resampler12ConfigureLibERPvRKNS2_11SRConvParamE
+ SYM 0x124e61 0x30 12 _ZN3pst8services5sound6mobile16VinylParamReaderC1Ev
+ SYM 0x19722c 0x8 16 _ZN13FixedPointDSP17ResamplingFIRInfo9trivialCfE
+ SYM 0xe4165 0x60 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EED0Ev
+ SYM 0xe436d 0x3c 12 _ZNSt3__110__function6__funcINS_8functionIFvRKN3pst8services6volume11BtlGainModeEEEENS_9allocatorISA_EEFvS6_EEclEOS6_
+ STR 0x33edc EffectExecuteClearPhase
+ STR 0x33ef4 EffectFinalizeClearPhase
+ STR 0x33f0d EffectGetDelaySizeClearPhase
+ STR 0x33f2a EffectGetVersionClearPhase
+ STR 0x33f45 EffectInitClearPhase
+ STR 0x33f5a EffectResetClearPhase
+ STR 0x33f70 EffectSetParamClearPhase
+ STR 0x36f48 EffectExecuteDCPhaseLinearizer
+ STR 0x36f67 EffectFinalizeDCPhaseLinearizer
+ STR 0x36f87 EffectGetDelaySizeDCPhaseLinearizer
+ STR 0x36fab EffectGetVersionDCPhaseLinearizer
+ STR 0x36fcd EffectInitDCPhaseLinearizer
+ STR 0x36fe9 EffectResetDCPhaseLinearizer
+ STR 0x37006 EffectSetParamDCPhaseLinearizer
+ STR 0x3ba5a EffectExecuteRealVinyl
+ STR 0x3ba71 EffectFinalizeRealVinyl
+ STR 0x3ba89 EffectInitRealVinyl
+ STR 0x3ba9d EffectResetRealVinyl
+ STR 0x3bab2 EffectSetParamRealVinyl
+ STR 0x45e8a clearphase_reset
+ STR 0x45e9b clearphase_coef_table
+ STR 0x45eb1 EffectUpdateClearPhase
+ STR 0x45ec8 clearphase_zeropad
+ STR 0x45edb clearphase_omxSP_FFTInit_R_S32
+ STR 0x45f06 clearphase_virtualbass_coef_table
+ STR 0x45f28 EffectGetParamClearPhase
+ STR 0x45f41 clearphase_Float2Fixed
+ STR 0x45f58 ClearPhase_Core_proc
+ STR 0x45f6d clearphase_DeInterleave_Int_asm
+ STR 0x45f8d clearphase_Fixed2Float
+ STR 0x45fa4 clearphase_Interleave_Int_asm
+ STR 0x45fc2 clearphase_coef_target
+ STR 0x45fd9 clearphase_armSP_FFT_S32TwiddleTable
+ STR 0x46560 dc_phase_linearizer_reset
+ STR 0x4657a dc_phase_linearizer_init
+ STR 0x46593 EffectUpdateDCPhaseLinearizer
+ STR 0x465b1 EffectGetParamDCPhaseLinearizer
+ STR 0x465d1 dc_phase_linearizer_Interleave_Int_asm
+ STR 0x465f8 dc_phase_linearizer_proc_CortexA7_ASM
+ STR 0x4661e dc_phase_linearizer_DeInterleave_Int_asm
+ STR 0x46647 dc_phase_linearizer_Float2Fixed
+ STR 0x46667 dc_phase_linearizer_Fixed2Float
+ STR 0x46ffa EffectGetParamRealVinyl
+ STR 0x47012 EffectGetVariableRealVinyl
+ STR 0x4702d EffectGetVersionRealVinyl
+ STR 0x4704b EffectSetVariableRealVinyl
+ STR 0x4706a EffectUpdateRealVinyl
+ STR 0x4968a clearphase_main
+ STR 0x496ce clearphase_coef_44
+ STR 0x496e1 clearphase_coef_48
+ STR 0x496f4 clearphase_main_1K
+ STR 0x49727 clearphase_coef_88
+ STR 0x4973a clearphase_coef_96
+ STR 0x4974d clearphase_main_2K
+ STR 0x49780 clearphase_coef_176
+ STR 0x49794 clearphase_coef_192
+ STR 0x497d3 clearphase_update_coef
+ STR 0x497ea clearphase_off
+ STR 0x497f9 clearphase_process
+ STR 0x4980c clearphase_virtualbass_main
+ STR 0x49828 clearphase_limiter
+ STR 0x4983b clearphase_process_1K
+ STR 0x49851 clearphase_process_2K
+ STR 0x49867 clearphase_Interleave_Int
+ STR 0x49881 clearphase_DeInterleave_Int
+ STR 0x4989d clearphase_limiter_3216
+ STR 0x498b5 clearphase_limiter_1616
+ STR 0x498cd clearphase_sat32
+ STR 0x49901 clearphase_makehfw_asm_case0
+ STR 0x4991e clearphase_makehfw_asm_case1
+ STR 0x1871e3 a2dpsnksingletrack
+ STR 0x1871f6 uacalsasingletrack
+ STR 0x18795e btlgainmode
+ STR 0x187b05 se_hp_dsd_native_enabled
+ STR 0x187eb6 resampler
+ STR 0x187ec8 clearphase
+ STR 0x187ee5 dseehxlegacy
+ STR 0x187ef2 dseehxcustom
+ STR 0x187eff dseeai
+ STR 0x187f27 dcphaselinear
+ STR 0x187f3d vinylizer
+ STR 0x189210 Resampler.cc
+ STR 0x189735 ClearPhase.cc
+ STR 0x189743 version of libclearphase: [%d.%d.%d]
+ STR 0x189791 ClearPhase_HP_NW750N_44100.lps
+ STR 0x1897b0 ClearPhase_HP_NW750N_48000.lps
+ STR 0x1897cf ClearPhase_HP_NW750N_88200.lps
+ STR 0x1897ee ClearPhase_HP_NW750N_96000.lps
+ STR 0x18980d ClearPhase_HP_NW750N_176400.lps
+ STR 0x18982d ClearPhase_HP_NW750N_192000.lps
+ STR 0x18984d ClearPhase_HP_NW500N_44100.lps
+ STR 0x18986c ClearPhase_HP_NW500N_48000.lps
+ STR 0x18988b ClearPhase_HP_NW500N_88200.lps
+ STR 0x1898aa ClearPhase_HP_NW500N_96000.lps
+ STR 0x1898c9 ClearPhase_HP_NW500N_176400.lps
+ STR 0x1898e9 ClearPhase_HP_NW500N_192000.lps
+ STR 0x189909 ClearPhase_HP_NC31_44100.lps
+ STR 0x189926 ClearPhase_HP_NC31_48000.lps
+ STR 0x189943 ClearPhase_HP_NC31_88200.lps
+ STR 0x189960 ClearPhase_HP_NC31_96000.lps
+ STR 0x18997d ClearPhase_HP_NC31_176400.lps
+ STR 0x18999b ClearPhase_HP_NC31_192000.lps
+ STR 0x1899d0 EffectInitClearPhase error %d !!!
+ STR 0x1899f2 EffectFinalizeClearPhase error %d !!!
+ STR 0x189a18 ClearPhase Headphone on
+ STR 0x189a30 ClearPhase Headphone off
+ STR 0x189a49 ClearPhase Speaker on
+ STR 0x189a5f ClearPhase Speaker off
+ STR 0x189a76 ClearPhase Wmport on
+ STR 0x189a8b ClearPhase Wmport off
+ STR 0x189aa1 EffectResetClearPhase error %d !!!
+ STR 0x189ac4 EffectExecuteClearPhase error %d
+ STR 0x189b33 EffectSetParamClearPhase error %d
+ STR 0x189e36 kAlcVolTableBtlGainNormal
+ STR 0x189e50 kAlcVolTableBtlGainHigh
+ STR 0x189f4f kAlcVolTableBtlGainNormalCew
+ STR 0x189f6c kAlcVolTableBtlGainHighCew
+ STR 0x18a1a3 DcPhaseLinearizer.cc
+ STR 0x18a1b8 version of libmodDCPhaseLinearizer: [%d.%d.%d]
+ STR 0x18a1e7 EffectInitDCPhaseLinearizer error %d !!!
+ STR 0x18a210 EffectSetParamDCPhaseLinearizer error %d
+ STR 0x18a239 EffectFinalizeDCPhaseLinearizer error %d !!!
+ STR 0x18a266 DcPhaseFilterType = [%u]
+ STR 0x18a27f DcPhaseLinearizerOnOff = [%u]
+ STR 0x18a29d !!! EffectResetDCPhaseLinearizer error [%d]
+ STR 0x18a2e4 !!! EffectExecuteDCPhaseLinearizer error [%d]
+ STR 0x18a62c kEq10bandVolTableBtlGainNormal
+ STR 0x18a64b kEq10bandVolTableBtlGainHigh
+ STR 0x18a77c kEq10bandVolTableBtlGainNormalCew
+ STR 0x18a79e kEq10bandVolTableBtlGainHighCew
+ STR 0x18ab93 kEq6bandVolTableBtlGainNormal
+ STR 0x18abb1 kEq6bandVolTableBtlGainHigh
+ STR 0x18acd8 kEq6bandVolTableBtlGainNormalCew
+ STR 0x18acf9 kEq6bandVolTableBtlGainHighCew
+ STR 0x18b060 kEqToneVolTableBtlGainNormal
+ STR 0x18b07d kEqToneVolTableBtlGainHigh
+ STR 0x18b19a kEqToneVolTableBtlGainNormalCew
+ STR 0x18b1ba kEqToneVolTableBtlGainHighCew
+ STR 0x18b3c5 vinylcoeff.csv
+ STR 0x18b3d4 Vinylizer.cc
+ STR 0x18b3e1 No any params for VinylizerType
+ STR 0x18b41d No param for VinylizerType %u
+ STR 0x18b43b VinylizerType = [%u]
+ STR 0x18b450 VinylizerOnOff = [%u]
+ STR 0x18b466 EffectExecuteRealVinyl error
+ STR 0x18b4a7 EffectInitRealVinyl error %d !!!
+ STR 0x18b4c8 EffectResetRealVinyl error %d !!!
+ STR 0x18b4ea EffectSetParamRealVinyl error %d
+ STR 0x18b50b EffectFinalizeRealVinyl error %d
+ STR 0x18b545 enabled tuning Vinylizer
+ STR 0x18b573 valid VinylizerType: %s
+ STR 0x18b58b persist.sys.sony.icx.hardvinyl
+ STR 0x18b5d3 VinylizerUtils.cc
+ STR 0x18b610 vinylizer parameter size error size=%d
+ STR 0x18b637 vinylizer parameter unusable
+ STR 0x18cf98 resampled_payload_size [%u], written_size [%u], append_size [%u]
+ STR 0x18d61d DseeHxCustom.cc
+ STR 0x18d64e DseeHxCustom_Mode_0.bin
+ STR 0x18d666 DseeHxCustom_Mode_1.bin
+ STR 0x18d67e DseeHxCustom_Mode_2.bin
+ STR 0x18d696 DseeHxCustom_Mode_3.bin
+ STR 0x18d6ae DseeHxCustom_Mode_4.bin
+ STR 0x18d752 DseeHxCustomMode = [%u]
+ STR 0x18d76a DseeHxCustomOnOff = [%u]
+ STR 0x18d81e sb = [%d] head_margin = [%d] dcrflg = [%d] gain_compensation_mode = [%d] gain_compensation = [%d] dsee_offset = [%d]
+ STR 0x18dcce [realvinyl] Init REALVINYL (ver. %04x.%02x.%02x)
+ STR 0x18dd01 [realvinyl] w_buf_size : %d - %d
+ STR 0x18dd24 [realvinyl] work_buf   : %p (org), %p (mod)
+ STR 0x18dd52 [realvinyl] shared_buf : %p (org), %p (mod)
+ STR 0x18dd80 [realvinyl] is_reset : %p, packet_count : %p
+ STR 0x18ddaf [realvinyl] cur_ch_num : %p, cur_fs : %p
+ STR 0x18ddda [realvinyl] vf_vinyl_vib_iirbufp_d[0][0] : %p
+ STR 0x18de0a [realvinyl] cur_param : %p, next_param : %p
+ STR 0x18de38 [realvinyl] Work Buffer Size mismatch : %d (expected:%d)
+ STR 0x18de73 [realvinyl] Shared Buffer Size mismatch : %d (expected:%d)
+ STR 0x18deb0 [realvinyl] Parameter Size too small : %d
+ STR 0x18dedc [realvinyl] CalcCoef - fc too large (%d) (fs:%d)
+ STR 0x18df0f [realvinyl] CalcCoef - set coef to through setting
+ STR 0x18df44 [realvinyl] CalcCoef - qval out of range (%8.5f)
+ STR 0x18df77 [realvinyl-compliiir] strange packet_count : %8.5f %8.5f %8.5f %8.5f
+CFG a50_DseeAi.dcfg: 0000000000000000000000000000000000000000
+CFG a50_DseeAi_HP_ICX1290.dcfg: 0000000000000000000000000100000002000000
+CFG a50_DseeAi_HP_ICX1300.dcfg: 0000000000000000000000000100000002000000
+CFG a50_DseeHxCustom_HP_ICX1277.dcfg: 0000000000000000000000000100000002000000
+CFG a50_DseeHxCustom_HP_ICX1278.dcfg: 0000000000000000000000000100000000000000
+CFG a50_DseeHxCustom_HP_ICX1280.dcfg: 0000000000000000000000000100000005000000
+CFG wm1_DseeAi.dcfg: 0000000000000000000000000000000000000000
+CFG wm1_DseeAi_HP_ICX1291.dcfg: 0000000000000000000000000100000001000000
+CFG wm1_DseeAi_HP_ICX1300.dcfg: 0000000000000000000000000100000002000000
+CFG wm1_DseeHxCustom_HP_ICX1277.dcfg: 0000000000000000000000000100000002000000
+CFG wm1_DseeHxCustom_HP_ICX1278.dcfg: 0000000000000000000000000100000000000000
+CFG wm1_DseeHxCustom_HP_ICX1280.dcfg: 0000000000000000000000000100000005000000
+CFG w1_DseeHxCustom_HP_ICX1277.dcfg: 0000000000000000000000000100000002000000
+CFG w1_DseeHxCustom_HP_ICX1278.dcfg: 0000000000000000000000000100000002000000

@@ -1,0 +1,44 @@
+# macOS metadata
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Firmware archives, installers, and disk images
+*.zip
+*.dmg
+*.exe
+*.img
+*.UPG
+*.upg
+*.encrypted
+
+# Extracted & built firmware directories
+/extracted/
+/optimized/
+/optimized_*/
+/windows_*/
+
+# Local tools, Ghidra projects, and runtime caches
+/tools/ghidra_*/
+/tools/platform-tools/
+/tools/rea_work/
+/tools/firmware_analysis/projects/
+hsperfdata_*/
+*.rep/
+*.gpr
+*.gbf
+
+# Proprietary Sony firmware binaries, extracted kernels, and vendor configs
+/tools/firmware_analysis/HgrmMediaPlayerApp*
+/tools/firmware_analysis/libUsbDeviceAudioPlayerService*
+/tools/firmware_analysis/m3_dsd_flagship/a50_*
+/tools/firmware_analysis/m3_dsd_flagship/stock_*
+/tools/firmware_analysis/m3_dsd_flagship/w1_*
+/tools/firmware_analysis/m3_dsd_flagship/wm1_*
+*.dcfg
+*.ko
+/tools/custom_dsp/tests/test_custom_dsp.exe

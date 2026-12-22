@@ -1,0 +1,174 @@
+#include "../custom_dsp.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x); return 1; } } while (0)
+#define RATE 48000
+#define FRAMES 48000
+
+static void put32(unsigned char *p, unsigned int n) { p[0]=(unsigned char)n; p[1]=(unsigned char)(n>>8); p[2]=(unsigned char)(n>>16); p[3]=(unsigned char)(n>>24); }
+static void putbe(unsigned char *p, unsigned int n) { p[0]=(unsigned char)(n>>24); p[1]=(unsigned char)(n>>16); p[2]=(unsigned char)(n>>8); p[3]=(unsigned char)n; }
+static size_t vorbis(unsigned char *p, const char *a, const char *b) {
+    size_t n=0, l=strlen(a), m=strlen(b);
+    put32(p+n,0); n+=4; put32(p+n,2); n+=4; put32(p+n,(unsigned int)l); n+=4; memcpy(p+n,a,l); n+=l;
+    put32(p+n,(unsigned int)m); n+=4; memcpy(p+n,b,m); n+=m; return n;
+}
+
+static double gain_at(dsp_engine *e, double f) {
+    float in[2*FRAMES], out[2*FRAMES]; double a=0,b=0;
+    int i;
+    for (i=0;i<FRAMES;++i) { in[2*i]=(float)(0.05*sin(2*3.14159265358979323846*f*i/RATE)); in[2*i+1]=in[2*i]; }
+    if (dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)!=0) return -1;
+    for (i=FRAMES/2;i<FRAMES;++i) { double s=sin(2*3.14159265358979323846*f*i/RATE), c=cos(2*3.14159265358979323846*f*i/RATE); a+=out[2*i]*s; b+=out[2*i]*c; }
+    return sqrt(a*a+b*b)*2/(FRAMES/2)/0.05;
+}
+
+static int peq(void) {
+    dsp_config c; dsp_engine *e; int t; double expected;
+    for (t=DSP_PEAK;t<=DSP_HIGH_PASS;++t) {
+        dsp_config_init(&c); c.eq.auto_preamp=0; c.eq.count=1; c.eq.filters[0].type=(dsp_filter_type)t;
+        c.eq.filters[0].frequency=1000; c.eq.filters[0].gain_db=6; c.eq.filters[0].q=0.7071;
+        e=dsp_create(RATE); CHECK(e); CHECK(dsp_set_config(e,&c)==DSP_OK);
+        expected=t==DSP_PEAK ? 6 : (t==DSP_LOW_SHELF || t==DSP_HIGH_SHELF ? 3 : -3.0103);
+        if (t==DSP_LOW_SHELF || t==DSP_HIGH_SHELF) expected=3;
+        CHECK(fabs(dsp_linear_to_db(gain_at(e,1000))-expected)<0.1);
+        dsp_destroy(e);
+    }
+    dsp_config_init(&c); c.eq.auto_preamp=1; c.eq.count=1; c.eq.filters[0].gain_db=12;
+    CHECK(dsp_eq_peak_db(&c.eq,RATE)>11.99); CHECK(dsp_eq_auto_preamp(&c.eq,RATE)<-11.99);
+    e=dsp_create(RATE); CHECK(e); CHECK(dsp_set_config(e,&c)==DSP_OK);
+    { float in[2*FRAMES], out[2*FRAMES]; int i; for(i=0;i<FRAMES;++i) in[2*i]=in[2*i+1]=(float)(0.99*sin(i*0.13)); CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK); for(i=0;i<FRAMES*2;++i) CHECK(fabs(out[i])<=1.0f); }
+    dsp_destroy(e); return 0;
+}
+
+static int band_balance(void) {
+    dsp_config c; dsp_engine *e; float in[2*FRAMES], out[2*FRAMES]; int i;
+    dsp_config_init(&c); c.eq.auto_preamp=0; c.eq.count=16; c.balance=6;
+    for(i=0;i<16;++i) { c.eq.filters[i].frequency=100.0+i*700.0; c.eq.filters[i].gain_db=0; c.eq.filters[i].q=1; }
+    e=dsp_create(RATE); CHECK(e); CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for(i=0;i<FRAMES;++i) in[2*i]=in[2*i+1]=0.5f;
+    CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK);
+    CHECK(fabs(out[2*(FRAMES-1)]-0.5f*dsp_db_to_linear(-6))<1e-6);
+    CHECK(out[2*(FRAMES-1)+1]==0.5f);
+    dsp_destroy(e); return 0;
+}
+
+static int autoeq(void) {
+    dsp_config c; const char *text="Preamp: -7.2 dB\nFilter 1: ON PK Fc 100 Hz Gain 3 dB Q 1.2\nFilter 2: ON LSC Fc 200 Hz Gain -2 dB Q 0.71\nFilter 3: ON HP Fc 8000 Hz Gain 0 dB Q 0.707\n";
+    dsp_config_init(&c); CHECK(dsp_parse_autoeq(text,&c)==DSP_OK); CHECK(c.eq.count==3); CHECK(c.eq.preamp_db==-7.2);
+    CHECK(c.eq.filters[0].frequency==100 && c.eq.filters[0].gain_db==3 && c.eq.filters[0].q==1.2);
+    CHECK(c.eq.filters[1].type==DSP_LOW_SHELF && c.eq.filters[2].type==DSP_HIGH_PASS);
+    CHECK(dsp_parse_ini("[dsp]\npreamp=-2\nbalance=3\ncrossfeed=chu_moy\nreplaygain=album\n",&c)==DSP_OK);
+    CHECK(c.balance==3 && c.crossfeed.preset==DSP_CROSS_CHU_MOY && c.replaygain.mode==DSP_RG_ALBUM);
+    return 0;
+}
+
+static int crossfeed(void) {
+    dsp_config c; dsp_engine *e; float in[2*FRAMES], out[2*FRAMES]; int i; double a,b,aa,bb;
+    dsp_config_init(&c); c.crossfeed.preset=DSP_CROSS_DEFAULT; e=dsp_create(RATE); CHECK(e); CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for(i=0;i<FRAMES;++i) { in[2*i]=(float)(0.2*sin(2*3.14159265358979323846*100*i/RATE)); in[2*i+1]=0; }
+    CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK);
+    a=b=aa=bb=0;
+    for(i=FRAMES/2;i<FRAMES;++i) { double s=sin(2*3.14159265358979323846*100*i/RATE); a+=out[2*i]*s; b+=out[2*i+1]*s; }
+    CHECK(b>0.01*FRAMES && a>b && b/a>0.3 && b/a<0.7);
+    for(i=0;i<FRAMES;++i) { in[2*i]=(float)(0.2*sin(2*3.14159265358979323846*10000*i/RATE)); in[2*i+1]=0; }
+    CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK);
+    for(i=FRAMES/2;i<FRAMES;++i) { double s=sin(2*3.14159265358979323846*10000*i/RATE); aa+=out[2*i]*s; bb+=out[2*i+1]*s; }
+    CHECK(fabs(aa/(FRAMES/2)*2/0.2-1)<0.02); CHECK(fabs(bb/aa)<0.1);
+    dsp_destroy(e); return 0;
+}
+
+static int tags(void) {
+    dsp_replaygain_tags t; dsp_replaygain_config c; unsigned char p[2048], x[2048]; size_t n, pos;
+    memset(p,0,sizeof(p)); n=vorbis(p,"REPLAYGAIN_TRACK_GAIN=-6 dB","REPLAYGAIN_TRACK_PEAK=0.75");
+    memcpy(x,"fLaC",4); x[4]=0x84; x[5]=0; x[6]=(unsigned char)(n>>8); x[7]=(unsigned char)n; memcpy(x+8,p,n);
+    CHECK(dsp_parse_tags(&t,x,n+8,"flac")==DSP_OK); CHECK(t.track_gain==-6 && t.track_peak==0.75);
+    memset(x,0,sizeof(x)); memcpy(x,"ID3",3); x[3]=3; x[6]=0; x[7]=0; x[8]=0; x[9]=70;
+    memcpy(x+10,"TXXX",4); putbe(x+14,60); x[20]=0; strcpy((char *)x+21,"REPLAYGAIN_ALBUM_GAIN"); strcpy((char *)x+43,"-3 dB");
+    CHECK(dsp_parse_tags(&t,x,80,"mp3")==DSP_OK); CHECK(t.album_gain==-3);
+    memset(x,0,sizeof(x)); memcpy(x,"OpusTags",8); memcpy(x+8,p,n);
+    CHECK(dsp_parse_tags(&t,x,n+8,"opus")==DSP_OK); CHECK(t.track_gain==-6);
+    memset(x,0,sizeof(x)); memcpy(x,"OggS",4); x[26]=1; x[27]=(unsigned char)(n+8); memcpy(x+28,"OpusTags",8); memcpy(x+36,p,n);
+    CHECK(dsp_parse_tags(&t,x,n+36,NULL)==DSP_OK); CHECK(t.track_gain==-6);
+    memset(x,0,sizeof(x)); pos=0;
+    putbe(x+pos,98); memcpy(x+pos+4,"moov",4); pos+=8;
+    putbe(x+pos,90); memcpy(x+pos+4,"udta",4); pos+=8;
+    putbe(x+pos,82); memcpy(x+pos+4,"meta",4); pos+=12;
+    putbe(x+pos,70); memcpy(x+pos+4,"ilst",4); pos+=8;
+    putbe(x+pos,62); memcpy(x+pos+4,"----",4); pos+=8;
+    putbe(x+pos,33); memcpy(x+pos+4,"name",4); strcpy((char *)x+pos+12,"REPLAYGAIN_TRACK_GAIN"); pos+=33;
+    putbe(x+pos,21); memcpy(x+pos+4,"data",4); strcpy((char *)x+pos+16,"-6 dB");
+    CHECK(dsp_parse_tags(&t,x,98,"m4a")==DSP_OK); CHECK(t.track_gain==-6);
+    CHECK(dsp_parse_tags(&t,x,98,NULL)==DSP_OK);
+    c.mode=DSP_RG_TRACK; c.prevent_clipping=1; c.fallback_db=-2;
+    CHECK(fabs(dsp_replaygain_gain(&c,&t)-dsp_db_to_linear(-6))<1e-9);
+    t.track_gain=8; t.track_peak=0.5; t.present|=DSP_TAG_TRACK_PEAK; CHECK(fabs(dsp_replaygain_gain(&c,&t)-2)<1e-9);
+    c.mode=DSP_RG_ALBUM; t.present=DSP_TAG_ALBUM_GAIN; t.album_gain=-4; CHECK(fabs(dsp_replaygain_gain(&c,&t)-dsp_db_to_linear(-4))<1e-9);
+    t.present=0; CHECK(fabs(dsp_replaygain_gain(&c,&t)-dsp_db_to_linear(-2))<1e-9);
+    return 0;
+}
+
+static int fade(void) {
+    dsp_config c; dsp_engine *e=dsp_create(RATE); float in[2*FRAMES], out[2*FRAMES]; int i;
+    dsp_config_init(&c); c.manual_preamp_db=-12; CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for(i=0;i<FRAMES;++i) in[2*i]=in[2*i+1]=0.5f;
+    CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,1)==DSP_OK);
+    for(i=0;i<FRAMES;++i) in[2*i]=in[2*i+1]=0.5f;
+    CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK);
+    CHECK(dsp_set_bypass(e,1)==DSP_OK); CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK);
+    for(i=1;i<FRAMES;++i) CHECK(fabs(out[2*i]-out[2*i-2])<0.001);
+    CHECK(out[2*(RATE/20-1)]==0.5f);
+    CHECK(out[2*(RATE/20)]==0.5f);
+    CHECK(dsp_set_direct_source(e,1)==DSP_OK); CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK); CHECK(memcmp(in,out,FRAMES*8)==0);
+    CHECK(dsp_set_direct_source(e,0)==DSP_OK); CHECK(dsp_set_native_dsd(e,1)==DSP_OK); CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,FRAMES)==DSP_OK); CHECK(memcmp(in,out,FRAMES*8)==0);
+    dsp_destroy(e); return 0;
+}
+
+static int rapid_fade(void) {
+    dsp_config c; dsp_engine *e=dsp_create(RATE); float in[2]={0.5f,0.5f}, out[2]; int i;
+    dsp_config_init(&c); c.manual_preamp_db=-12; CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for(i=0;i<1000;++i) CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,1)==DSP_OK);
+    c.manual_preamp_db=6; CHECK(dsp_set_config(e,&c)==DSP_OK);
+    { float last=out[0]; CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,1)==DSP_OK); CHECK(fabs(out[0]-last)<0.001); }
+    dsp_destroy(e); return 0;
+}
+
+static int watcher(void) {
+    char path[1024]; const char *slash=strrchr(__FILE__,'/'); const char *back=strrchr(__FILE__,'\\'); const char *end=back && (!slash || back>slash) ? back : slash;
+    size_t n=end ? (size_t)(end-__FILE__)+1 : 0;
+    FILE *f; dsp_config c; dsp_engine *e=dsp_create(RATE); dsp_config_watcher *w;
+    CHECK(e); if (n>=sizeof(path)-16) return 1;
+    memcpy(path,__FILE__,n); strcpy(path+n,"watch-test.ini");
+    f=fopen(path,"w"); CHECK(f); fputs("[DSP]\nbalance=3\n",f); fclose(f);
+    w=dsp_config_watch(path,e); CHECK(w); { int r=dsp_config_poll(w); CHECK(r==DSP_OK || r==DSP_NO_CHANGE); } CHECK(dsp_config_poll(w)==DSP_NO_CHANGE);
+    CHECK(dsp_get_config(e,&c)==DSP_OK && c.balance==3);
+    f=fopen(path,"w"); CHECK(f); fputs("[DSP]\nbalance=-4\n# changed\n",f); fclose(f);
+    { int r=dsp_config_poll(w); CHECK(r==DSP_OK || r==DSP_NO_CHANGE); } CHECK(dsp_get_config(e,&c)==DSP_OK && c.balance==-4);
+    dsp_config_watch_destroy(w); CHECK(remove(path)==0); dsp_destroy(e); return 0;
+}
+
+static int formats(void) {
+    dsp_engine *e=dsp_create(RATE); dsp_config c; int i, f; unsigned char data[128], out[128];
+    for(f=DSP_S16_LE;f<=DSP_FLOAT_LE;++f) {
+        memset(data,0,sizeof(data)); for(i=0;i<128;++i) data[i]=(unsigned char)(i*17);
+        CHECK(dsp_process(e,(dsp_format)f,data,out,8)==DSP_OK);
+        CHECK(memcmp(data,out,(f==DSP_S16_LE ? 32 : (f==DSP_S24_3LE ? 48 : 64)))==0);
+    }
+    dsp_config_init(&c); c.eq.auto_preamp=0; CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for(f=DSP_S16_LE;f<=DSP_FLOAT_LE;++f) {
+        size_t n=f==DSP_S16_LE ? 2 : (f==DSP_S24_3LE ? 3 : 4);
+        memset(data,0,sizeof(data)); for(i=0;i<8;++i) { data[2*i*n]=0x42; data[(2*i+1)*n]=0x23; }
+        CHECK(dsp_process(e,(dsp_format)f,data,out,8)==DSP_OK);
+        CHECK(memcmp(data,out,16*n)==0);
+    }
+    dsp_destroy(e); return 0;
+}
+
+int main(void) {
+    int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
+    if (!result) puts("custom DSP tests: PASS");
+    return result;
+}

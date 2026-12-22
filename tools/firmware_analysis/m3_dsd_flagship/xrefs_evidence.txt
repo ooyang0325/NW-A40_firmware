@@ -1,0 +1,42 @@
+RELOC a50_libDmpFeature.so property_get 0x11d54
+ PLT 0x7024 00c68fe20aca8ce228fdbce5
+  0x7024 add ip, pc, #0, #12
+  0x7028 add ip, ip, #0xa000
+  0x702c ldr pc, [ip, #0xd28]!
+ XREF 0x9202
+ XREF 0x928a
+ XREF 0x9312
+RELOC a50_libSoundServiceFw.so _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv 0x2bed14
+ PLT 0x5c3fc 02c68fe262ca8ce210f9bce5
+  0x5c3fc add ip, pc, #0x200000
+  0x5c400 add ip, ip, #0x62000
+  0x5c404 ldr pc, [ip, #0x910]!
+ XREF 0x10658e
+RELOC w1_libDmpFeature.so property_get 0x11d54
+ PLT 0x7024 00c68fe20aca8ce228fdbce5
+  0x7024 add ip, pc, #0, #12
+  0x7028 add ip, ip, #0xa000
+  0x702c ldr pc, [ip, #0xd28]!
+ XREF 0x9256
+ XREF 0x92de
+ XREF 0x9366
+RELOC w1_libSoundServiceFw.so _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv 0x2b4dd8
+ PLT 0x5be30 02c68fe258ca8ce2a0ffbce5
+  0x5be30 add ip, pc, #0x200000
+  0x5be34 add ip, ip, #88, #20
+  0x5be38 ldr pc, [ip, #0xfa0]!
+ XREF 0x10391e
+RELOC wm1_libDmpFeature.so property_get 0x11d54
+ PLT 0x7024 00c68fe20aca8ce228fdbce5
+  0x7024 add ip, pc, #0, #12
+  0x7028 add ip, ip, #0xa000
+  0x702c ldr pc, [ip, #0xd28]!
+ XREF 0x9256
+ XREF 0x92de
+ XREF 0x9366
+RELOC wm1_libSoundServiceFw.so _ZN3pst10dmpfeature10DmpFeature23IsFeaturedSeHpDsdNativeEv 0x2b4dd8
+ PLT 0x5be30 02c68fe258ca8ce2a0ffbce5
+  0x5be30 add ip, pc, #0x200000
+  0x5be34 add ip, ip, #88, #20
+  0x5be38 ldr pc, [ip, #0xfa0]!
+ XREF 0x10391e

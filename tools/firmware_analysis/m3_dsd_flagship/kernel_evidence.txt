@@ -1,0 +1,2804 @@
+KERNEL a50_kernel_xz_3f14.bin size=12543376 sha256=71f050c3d24067ad86ad3e8ea4d4712fd723e22147e002d71107faa8cefef2ed
+STR 0x7c9434 icx_power_init
+STR 0x7c9444 icx_bl_init
+STR 0x7c97ac mt_eint_snap_status_icx
+STR 0x7c97d0 eint.debug_eint_icx
+STR 0x7ce248 icx_set_emmc_mode
+STR 0x7cece0 icx_audio_i2c_devs_init
+STR 0x7ced08 icx_nfc_i2c_devs_init
+STR 0x7ced40 icx_cradle_init
+STR 0x7ced50 icx_radio_init
+STR 0x7dee88 "bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu", REC->bdi, REC->write_bw, REC->avg_write_bw, REC->dirty_rate, REC->dirty_ratelimit, REC->task_ratelimit, REC->balanced_dirty_ratelimit
+STR 0x7ff085 ataTaza[aea;ajaaaVa)b'b+b+dMd[d]dtdvdrdsd}dudfd
+STR 0x7ff0b9 d^d\dKdSd`dPd
+STR 0x816ed8 icx_lm3630_enable
+STR 0x816eec icx_lm3630
+STR 0x8182a0 icx_cradle_init
+STR 0x8182b0 icx_cradle_ioctl
+STR 0x8182ec icx_cradle_probe
+STR 0x82b420 mt_dac_set
+STR 0x82b42c mt_dac_probe
+STR 0x82b43c mt_dac_remove
+STR 0x82b44c mt_dac_shutdown
+STR 0x82b45c mt_dac_init
+STR 0x82fee8 pmic_chr_type_det_icx.dpdm_probe_wait_ms
+STR 0x82ff14 pmic_chr_type_det_icx.debug
+STR 0x83a738 synaptics-icx
+STR 0x83aa6c himax-hx8526-icx
+STR 0x83d4a4 icx_get_bid
+STR 0x83d4b0 icx_pm_helper_susped
+STR 0x83d4c8 icx_pm_helper_resume_lock_ms_store
+STR 0x83d4ec icx_pm_helper_resume_lock_cancel_store
+STR 0x83d514 icx_pm_helper_force_power_off_store
+STR 0x83d538 icx_pm_helper_probe
+STR 0x83d558 icx_pm_helper_resume
+STR 0x83d570 icx_pm_helper_init
+STR 0x83d584 icx_pm_helper_exit
+STR 0x83d598 icx_pm_helper_raise_resume_uevent
+STR 0x83d5bc icx_pm_helper_shutdown_remove
+STR 0x83d5dc icx_pm_helper_shutdown
+STR 0x83d5f4 icx_pm_helper_remove
+STR 0x83d60c icx_pm_helper
+STR 0x83d61c icx_pm_helper.icx_bid3
+STR 0x83d634 icx_pm_helper.icx_bid2
+STR 0x83d64c icx_pm_helper.icx_ship
+STR 0x83d664 icx_pm_helper.icx_modelid
+STR 0x83d680 icx_pm_helper.icx_sysinfo
+STR 0x83d69c icx_pm_helper.icx_boot_option
+STR 0x83d6bc icx_pm_helper.icx_boot_reason
+STR 0x83d6dc icx_pm_helper.debug
+STR 0x844bd4 dsd_deal_data
+STR 0x847c34 snd_usb_mixer_interrupt_v2
+STR 0x847da0 fill_playback_urb_dsd_dop
+STR 0x847f50 snd_get_dsd_type
+STR 0x847f64 snd_set_dsd_audio_fmt
+STR 0x847fc4 snd_force_create_dsd_node
+STR 0x8482a0 snd_soc_unregister_component
+STR 0x8482c0 snd_soc_register_dai
+STR 0x8482d8 snd_soc_register_component
+STR 0x8482f4 snd_soc_unregister_codec
+STR 0x848310 snd_soc_unregister_dai
+STR 0x848328 snd_soc_register_dais
+STR 0x848340 snd_soc_register_codec
+STR 0x848358 snd_soc_remove_platform
+STR 0x848370 snd_soc_register_platform
+STR 0x84838c snd_soc_add_platform
+STR 0x8483a4 snd_soc_unregister_card
+STR 0x8483e4 snd_soc_write
+STR 0x8483f4 snd_soc_read
+STR 0x848404 snd_soc_platform_write
+STR 0x84841c snd_soc_platform_read
+STR 0x848448 snd_soc_resume
+STR 0x848458 snd_soc_suspend
+STR 0x848468 snd_soc_get_pcm_runtime
+STR 0x848480 snd_soc_get_dai_substream
+STR 0x8484f8 snd_soc_core.pmdown_time
+STR 0x848578 "jack=%s %x", __get_str(name), (int)REC->val
+STR 0x8485a8 "jack=%s %x/%x", __get_str(name), (int)REC->val, (int)REC->mask
+STR 0x848a30 snd_soc_dapm_widget_in_card_paths
+STR 0x848a54 snd_soc_dapm_auto_nc_codec_pins
+STR 0x848a74 snd_soc_dapm_force_enable_pin
+STR 0x848a94 snd_soc_dapm_link_dai_widgets
+STR 0x848ab4 snd_soc_dapm_new_dai_widgets
+STR 0x848ad4 snd_soc_dapm_new_pcm
+STR 0x848b04 snd_soc_dapm_suspend_check
+STR 0x848b3c snd_soc_cache_sync
+STR 0x848b50 snd_soc_cache_exit
+STR 0x848b64 snd_soc_flat_cache_sync
+STR 0x848b7c snd_soc_cache_init
+STR 0x848f04 cxd3778gf_init
+STR 0x848f14 cxd3778gf_get_headphone_detect_mode_control
+STR 0x848f40 cxd3778gf_put_icx_dsd_remastering_mute_control
+STR 0x848f70 cxd3778gf_put_playback_latency_control
+STR 0x848f98 cxd3778gf_get_playback_latency_control
+STR 0x848fc0 cxd3778gf_put_debug_test_control
+STR 0x848fe4 cxd3778gf_get_debug_test_control
+STR 0x849008 cxd3778gf_put_clock_recovery_control
+STR 0x849030 cxd3778gf_get_clock_recovery_control
+STR 0x849058 cxd3778gf_put_headphone_detect_mode_control
+STR 0x849084 cxd3778gf_put_deep_early_suspend_control
+STR 0x8490b0 cxd3778gf_get_deep_early_suspend_control
+STR 0x8490dc cxd3778gf_put_standby_control
+STR 0x8490fc cxd3778gf_get_standby_control
+STR 0x84911c cxd3778gf_put_jack_mode_control
+STR 0x84913c cxd3778gf_get_jack_mode_control
+STR 0x84915c cxd3778gf_put_headphone_type_control
+STR 0x849184 cxd3778gf_get_headphone_type_control
+STR 0x8491ac cxd3778gf_put_headphone_smaster_se_gain_mode_control
+STR 0x8491e4 cxd3778gf_get_headphone_smaster_se_gain_mode_control
+STR 0x84921c cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+STR 0x849254 cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+STR 0x84928c cxd3778gf_put_headphone_amp_control
+STR 0x8492b0 cxd3778gf_get_headphone_amp_control
+STR 0x8492d4 cxd3778gf_put_input_device_control
+STR 0x8492f8 cxd3778gf_get_input_device_control
+STR 0x84931c cxd3778gf_put_output_device_control
+STR 0x849340 cxd3778gf_get_output_device_control
+STR 0x849364 cxd3778gf_get_icx_dsd_remastering_mute_control
+STR 0x849394 cxd3778gf_put_std_fader_mute_control
+STR 0x8493bc cxd3778gf_get_std_fader_mute_control
+STR 0x8493e4 cxd3778gf_put_icx_fader_mute_control
+STR 0x84940c cxd3778gf_get_icx_fader_mute_control
+STR 0x849434 cxd3778gf_put_dsd_timed_mute_control
+STR 0x84945c cxd3778gf_get_dsd_timed_mute_control
+STR 0x849484 cxd3778gf_put_icx_timed_mute_control
+STR 0x8494ac cxd3778gf_get_icx_timed_mute_control
+STR 0x8494d4 cxd3778gf_put_std_timed_mute_control
+STR 0x8494fc cxd3778gf_get_std_timed_mute_control
+STR 0x849524 cxd3778gf_put_timed_mute_control
+STR 0x849548 cxd3778gf_get_timed_mute_control
+STR 0x84956c cxd3778gf_put_analog_stream_mute_control
+STR 0x849598 cxd3778gf_get_analog_stream_mute_control
+STR 0x8495c4 cxd3778gf_put_analog_playback_mute_control
+STR 0x8495f0 cxd3778gf_get_analog_playback_mute_control
+STR 0x84961c cxd3778gf_put_capture_mute_control
+STR 0x849640 cxd3778gf_get_capture_mute_control
+STR 0x849664 cxd3778gf_put_playback_mute_control
+STR 0x849688 cxd3778gf_get_playback_mute_control
+STR 0x8496ac cxd3778gf_put_master_gain_control
+STR 0x8496d0 cxd3778gf_get_master_gain_control
+STR 0x8496f4 cxd3778gf_put_r_balance_volume_control
+STR 0x84971c cxd3778gf_get_r_balance_volume_control
+STR 0x849744 cxd3778gf_put_l_balance_volume_control
+STR 0x84976c cxd3778gf_get_l_balance_volume_control
+STR 0x849794 cxd3778gf_put_master_volume_control
+STR 0x8497b8 cxd3778gf_get_master_volume_control
+STR 0x8497dc cxd3778gf_put_sound_effect_control
+STR 0x849800 cxd3778gf_get_sound_effect_control
+STR 0x849824 cxd3778gf_put_nc_ignore_jack_state_control
+STR 0x849850 cxd3778gf_get_nc_ignore_jack_state_control
+STR 0x84987c cxd3778gf_put_user_ambient_gain_control
+STR 0x8498a4 cxd3778gf_get_user_ambient_gain_control
+STR 0x8498cc cxd3778gf_put_base_noise_cancel_gain_save_control
+STR 0x849900 cxd3778gf_put_base_noise_cancel_gain_right_control
+STR 0x849934 cxd3778gf_put_base_noise_cancel_gain_left_control
+STR 0x849968 cxd3778gf_get_base_noise_cancel_gain_right_control
+STR 0x84999c cxd3778gf_get_base_noise_cancel_gain_left_control
+STR 0x8499d0 cxd3778gf_put_user_noise_cancel_gain_control
+STR 0x849a00 cxd3778gf_get_user_noise_cancel_gain_control
+STR 0x849a30 cxd3778gf_get_noise_cancel_status_control
+STR 0x849a5c cxd3778gf_put_noise_cancel_mode_control
+STR 0x849a84 cxd3778gf_get_noise_cancel_mode_control
+STR 0x849aac cxd3778gf_codec_probe
+STR 0x84a244 cxd3778gf_i2c_probe
+STR 0x84a278 cxd3778gf_icx_dai_set_fmt
+STR 0x84a294 cxd3778gf_std_dai_set_fmt
+STR 0x84a408 CODEC_CXD3778GF
+STR 0x84a438 snd_soc_cxd3778gf.timed_mute_ms
+STR 0x84a464 cxd3778gf_timer_initialize
+STR 0x84a494 dsdif_pass_change
+STR 0x84a4b8 do_dsd_mute_termination_work
+STR 0x84a500 cxd3778gf_register_dnc_module
+STR 0x84a534 cxd3778gf_write_multiple_recovery
+STR 0x84a558 get_jack_status_se
+STR 0x84a56c cxd3778gf_core_initialize
+STR 0x84a598 cxd3778gf_startup
+STR 0x84a5ac cxd3778gf_shutdown
+STR 0x84a5c0 cxd3778gf_set_icx_pcm_setting
+STR 0x84a5e0 cxd3778gf_set_icx_dsd_setting
+STR 0x84a600 cxd3778gf_set_icx_playback_dai_rate
+STR 0x84a624 cxd3778gf_set_std_playback_dai_rate
+STR 0x84a648 cxd3778gf_set_icx_playback_dai_format
+STR 0x84a670 cxd3778gf_set_std_playback_dai_format
+STR 0x84a698 cxd3778gf_set_std_playback_dai_free
+STR 0x84a6bc cxd3778gf_put_noise_cancel_mode
+STR 0x84a6dc cxd3778gf_get_noise_cancel_mode
+STR 0x84a6fc cxd3778gf_get_noise_cancel_status
+STR 0x84a720 cxd3778gf_put_user_noise_cancel_gain
+STR 0x84a748 cxd3778gf_get_user_noise_cancel_gain
+STR 0x84a770 cxd3778gf_put_base_noise_cancel_gain
+STR 0x84a798 cxd3778gf_get_base_noise_cancel_gain
+STR 0x84a7c0 cxd3778gf_exit_base_noise_cancel_gain_adjustment
+STR 0x84a7f4 cxd3778gf_put_user_ambient_gain
+STR 0x84a814 cxd3778gf_put_sound_effect
+STR 0x84a830 cxd3778gf_get_sound_effect
+STR 0x84a84c cxd3778gf_put_master_volume
+STR 0x84a868 cxd3778gf_get_master_volume
+STR 0x84a884 cxd3778gf_put_l_balance_volume
+STR 0x84a8a4 cxd3778gf_put_r_balance_volume
+STR 0x84a8c4 cxd3778gf_get_l_balance_volume
+STR 0x84a8e4 cxd3778gf_get_r_balance_volume
+STR 0x84a904 cxd3778gf_put_master_gain
+STR 0x84a920 cxd3778gf_get_master_gain
+STR 0x84a93c cxd3778gf_put_playback_mute
+STR 0x84a958 cxd3778gf_get_playback_mute
+STR 0x84a974 cxd3778gf_put_capture_mute
+STR 0x84a990 cxd3778gf_get_capture_mute
+STR 0x84a9ac cxd3778gf_put_analog_playback_mute
+STR 0x84a9d0 cxd3778gf_get_analog_playback_mute
+STR 0x84a9f4 cxd3778gf_put_analog_stream_mute
+STR 0x84aa18 cxd3778gf_get_analog_stream_mute
+STR 0x84aa3c cxd3778gf_put_icx_fader_mute
+STR 0x84aa5c cxd3778gf_get_icx_fader_mute
+STR 0x84aa7c cxd3778gf_put_std_fader_mute
+STR 0x84aa9c cxd3778gf_get_std_fader_mute
+STR 0x84aacc set_timed_mute_for_first_playback_dsdnative
+STR 0x84aaf8 cxd3778gf_put_dsd_remastering_mute
+STR 0x84ab1c cxd3778gf_get_dsd_remastering_mute
+STR 0x84ab40 cxd3778gf_put_input_device
+STR 0x84ab5c cxd3778gf_get_input_device
+STR 0x84ab78 cxd3778gf_put_output_device
+STR 0x84ab94 cxd3778gf_get_output_device
+STR 0x84abb0 cxd3778gf_put_headphone_amp
+STR 0x84abcc cxd3778gf_get_headphone_amp
+STR 0x84abe8 cxd3778gf_put_headphone_smaster_se_gain_mode
+STR 0x84ac18 cxd3778gf_get_headphone_smaster_se_gain_mode
+STR 0x84ac48 cxd3778gf_put_headphone_smaster_btl_gain_mode
+STR 0x84ac78 cxd3778gf_get_headphone_smaster_btl_gain_mode
+STR 0x84aca8 cxd3778gf_put_headphone_type
+STR 0x84acc8 cxd3778gf_get_headphone_type
+STR 0x84ace8 cxd3778gf_put_jack_mode
+STR 0x84ad00 cxd3778gf_get_jack_mode
+STR 0x84ad18 cxd3778gf_get_jack_status_se
+STR 0x84ad38 cxd3778gf_get_jack_status_btl
+STR 0x84ad58 cxd3778gf_check_jack_status_se
+STR 0x84ad90 cxd3778gf_check_jack_status_btl
+STR 0x84adb0 cxd3778gf_put_headphone_detect_mode
+STR 0x84add4 cxd3778gf_get_headphone_detect_mode
+STR 0x84adf8 cxd3778gf_put_clock_recovery
+STR 0x84ae18 cxd3778gf_put_playback_latency
+STR 0x84ae38 cxd3778gf_get_playback_latency
+STR 0x84ae58 cxd3778gf_dnc_set_user_ambient_gain
+STR 0x84ae7c cxd3778gf_dnc_mute_canvol
+STR 0x84ae98 cxd3778gf_dnc_set_canvol
+STR 0x84aeb4 snd_soc_cxd3778gf.fade_amount
+STR 0x84aee0 snd_soc_cxd3778gf.monvol_wait_ms
+STR 0x84af04 cxd3778gf_switch_initialize
+STR 0x84af44 cxd3778gf_table_initialize
+STR 0x84af60 cxd3778gf_register_write_core
+STR 0x84af80 cxd3778gf_register_read_core
+STR 0x84afa0 cxd3778gf_ext_register_initialize
+STR 0x84afc4 cxd3778gf_register_use_ext_bus
+STR 0x84afe4 cxd3778gf_ext_register_finalize
+STR 0x84b004 cxd3778gf_register_write_multiple
+STR 0x84b028 cxd3778gf_register_read_multiple
+STR 0x84b04c cxd3778gf_register_modify
+STR 0x84b068 cxd3778gf_register_write
+STR 0x84b084 cxd3778gf_register_read
+STR 0x84b09c cxd3778gf_ext_force_shutdown
+STR 0x84b0bc cxd3778gf_ext_device_check
+STR 0x84b0d8 cxd3778gf_ext_change_preamp_gain
+STR 0x84b0fc cxd3778gf_ext_init
+STR 0x84b110 cxd3778gf_ext_i2c_resume
+STR 0x84b12c cxd3778gf_ext_i2c_suspend
+STR 0x84b148 cxd3778gf_ext_enable_i2c_bus
+STR 0x84b168 cxd3778gf_ext_i2c_poweroff
+STR 0x84b184 cxd3778gf_ext_i2c_remove
+STR 0x84b1a0 cxd3778gf_ext_i2c_probe
+STR 0x84b1b8 cxd3778gf_ext_reset
+STR 0x84b1e4 cxd3778gf_ext_start_fmonitor
+STR 0x84b204 cxd3778gf_ext_stop_fmonitor
+STR 0x84b220 cxd3778gf_ext_set_gain_index
+STR 0x84b240 cxd3778gf_ext_restore_preamp
+STR 0x84b2bc CODEC_CXD3778GF_EXT
+STR 0x84b2f0 pcm_master_icx_rate_hw_params
+STR 0x84b310 lp_slave_icx_rate_hw_params
+STR 0x84b32c dsd_icx_hw_params
+STR 0x84b340 pcm_slave_icx_rate_hw_params
+STR 0x84c26c mt8590_dsdenc_hw_params
+STR 0x84c284 mt8590_dsdenc_shutdown
+STR 0x84c29c mt8590_dsdenc_startup
+STR 0x84ce24 afe_i2s_out_master_dsd_configurate
+STR 0x84ce48 afe_i2s_in_master_dsd_configurate
+STR 0x84fe74 audacc_mod_init
+STR 0x84fe84 audacc_release
+STR 0x84fe94 audacc_ioctl
+STR 0x84fea4 audacc_mod_exit
+STR 0x84feb4 audacc_open
+STR 0x8f2ca3 Tcxd3778g
+STR 0x8f2cb9 Tcxd3778g
+STR 0x8f2cda Tcxd3778g
+STR 0x8f2cf1 Tcxd3778g
+STR 0x8f2d0f Tcxd3778g
+STR 0x8f2d23 Tcxd3778g
+STR 0x8f2d41 Tcxd3778g
+STR 0x8f2f1e Tcxd3778g
+STR 0x8f2f9d Tcxd3778gf
+STR 0x8f2fb3 Tcxd3778gf
+STR 0x8f2fc7 Tcxd3778gf
+STR 0x8f2fd7 Tcxd3778g
+STR 0x8f2fe5 Tcxd3778g
+STR 0x8f2ff9 Tcxd3778g
+STR 0x8f3009 Tcxd3778g
+STR 0x8f301a Tcxd3778g
+STR 0x8f302b Tcxd3778g
+STR 0x8f3043 Tcxd3778g
+STR 0x8f305b Tcxd3778gf%
+STR 0x8f3069 Tcxd3778gf
+STR 0x8f307b Tcxd3778gf
+STR 0x8f3091 Tcxd3778gf
+STR 0x8f30a6 Tcxd3778gf
+STR 0x8f30b9 Tcxd3778g
+STR 0x8f30cc Tcxd3778gf
+STR 0x8f30df Tcxd3778gf
+STR 0x8f30f3 Tcxd3778gf
+STR 0x8f3104 Tcxd3778gf
+STR 0x8f311b Tcxd3778gf
+STR 0x8f3133 Tcxd3778gf
+STR 0x8f314c Tcxd3778gf
+STR 0x8f3163 Tcxd3778gf
+STR 0x8f317d Tcxd3778gf
+STR 0x8f3198 Tcxd3778gf
+STR 0x8f31b1 Tcxd3778gf
+STR 0x8f31cb Tcxd3778gf
+STR 0x8f31e3 Tcxd3778gf
+STR 0x8f31fc Tcxd3778g
+STR 0x8f3212 Tcxd3778g
+STR 0x8f3228 Tcxd3778g
+STR 0x8f323f Tcxd3778g
+STR 0x8f3258 Tcxd3778g
+STR 0x8f3271 Tcxd3778g
+STR 0x8f328b Tcxd3778g
+STR 0x8f32a4 "Tcxd3778g
+STR 0x8f32c8 Tcxd3778g
+STR 0x8f32de Tcxd3778g
+STR 0x8f32f4 Tcxd3778g
+STR 0x8f330c Tcxd3778g
+STR 0x8f3324 Tcxd3778g
+STR 0x8f3338 Tcxd3778g
+STR 0x8f334c Tcxd3778g
+STR 0x8f3360 Tcxd3778g
+STR 0x8f3374 Tcxd3778g
+STR 0x8f338b Tcxd3778g
+STR 0x8f33a2 Tcxd3778g
+STR 0x8f33b9 Tcxd3778g
+STR 0x8f33d0 Tcxd3778g
+STR 0x8f33e2 Tcxd3778g
+STR 0x8f33f4 Tcxd3778g
+STR 0x8f3408 Tcxd3778g
+STR 0x8f341c Tcxd3778g
+STR 0x8f3431 Tcxd3778g
+STR 0x8f3446 Tcxd3778g
+STR 0x8f345d Tcxd3778g
+STR 0x8f3474 Tcxd3778g
+STR 0x8f348a Tcxd3778g
+STR 0x8f34a0 Tcxd3778g
+STR 0x8f34b4 Tcxd3778g
+STR 0x8f34c8 Tcxd3778g
+STR 0x8f34dd Tcxd3778g
+STR 0x8f34f2 Tcxd3778g
+STR 0x8f3502 Tcxd3778g
+STR 0x8f3515 Tcxd3778g
+STR 0x8f3527 Tcxd3778g
+STR 0x8f3541 Tcxd3778g
+STR 0x8f3551 Tcxd3778g
+STR 0x8f3564 Tcxd3778g
+STR 0x8f3576 Tcxd3778g
+STR 0x8f359b dsdna
+STR 0x8f35b3 Tcxd3778g
+STR 0x8f35ca Tcxd3778g
+STR 0x8f35e1 Tcxd3778g
+STR 0x8f35f2 Tcxd3778g
+STR 0x8f3603 Tcxd3778g
+STR 0x8f3615 Tcxd3778g
+STR 0x8f3627 Tcxd3778g
+STR 0x8f363b Tcxd3778g
+STR 0x8f364f Tcxd3778g
+STR 0x8f366d Tcxd3778g
+STR 0x8f368b Tcxd3778g
+STR 0x8f36aa Tcxd3778g
+STR 0x8f36c9 Tcxd3778g
+STR 0x8f36de Tcxd3778g
+STR 0x8f36f3 Tcxd3778g
+STR 0x8f3704 Tcxd3778g
+STR 0x8f3715 Tcxd3778g
+STR 0x8f3729 Tcxd3778g
+STR 0x8f373f Tcxd3778gf
+STR 0x8f3763 Tcxd3778gf
+STR 0x8f377c Tcxd3778g
+STR 0x8f3791 Tcxd3778g
+STR 0x8f37a7 Tcxd3778g
+STR 0x8f37be Tcxd3778g
+STR 0x8f37d6 Tcxd3778g
+STR 0x8f37ee Tcxd3778g
+STR 0x8f3802 Tcxd3778g
+STR 0x8f3816 Tcxd3778g
+STR 0x8f382d Tcxd3778g
+STR 0x8f3844 Tcxd3778g
+STR 0x8f3856 Tcxd3778g
+STR 0x8f387a Tcxd3778g
+STR 0x8f388c Tcxd3778g
+STR 0x8f38a1 Tcxd3778g
+STR 0x8f38b6 Tcxd3778g
+STR 0x8f38c8 Tcxd3778g
+STR 0x8f38da Tcxd3778g
+STR 0x8f38ed Tcxd3778g
+STR 0x8f38fd Tcxd3778g
+STR 0x8f3911 Tcxd3778g
+STR 0x8f3925 Tcxd3778g
+STR 0x8f393a Tcxd3778g
+STR 0x8f394f Tcxd3778g
+STR 0x8f396d Tcxd3778g
+STR 0x8f3986 Tcxd3778g
+STR 0x8f399b Tcxd3778g
+STR 0x8f3a1e Tcxd3778g
+STR 0x8f3a36 Tcxd3778g
+STR 0x8f3a4c Tcxd3778gf
+STR 0x8f3a60 Tcxd3778gf
+STR 0x8f3a78 Tcxd3778gf
+STR 0x8f3a8a Tcxd3778gf
+STR 0x8f3a9e Tcxd3778gf
+STR 0x8f3ab0 Tcxd3778gf
+STR 0x8f3ac0 Tcxd3778gf
+STR 0x8f3ad5 Tcxd3778gf
+STR 0x8f3aec Tcxd3778gf
+STR 0x8f3b02 Tcxd3778gf
+STR 0x8f3b15 Tcxd3778gf
+STR 0x8f3b28 Tcxd3778gf
+STR 0x8f3b3a Tcxd3778gf
+STR 0x8f3b4e Tcxd3778gf
+STR 0x8f3b63 Tcxd3778gf
+STR 0x8f3b76 Tcxd3778gf
+STR 0x8f3b89 Tcxd3778gf
+STR 0x8f3b9a Tcxd3778gf
+STR 0x8f3bae Tcxd3778gf
+STR 0x8f3bc1 Tcxd3778gf
+STR 0x8f3bd8 Tcxd3778gf
+STR 0x8f3bef Tcxd3778gf
+STR 0x8f3c04 Tcxd3778gf
+STR 0x8f3c1e Tcxd3778gf
+STR 0x8f3c38 Tcxd3778gf
+STR 0x8f3c5d Tcxd3778g
+STR 0x8f3c72 Tcxd3778g
+STR 0x8f3ca3 Tcxd3778g
+STR 0x8f3cb6 Tcxd3778g
+STR 0x8f3ccb Tcxd3778g
+STR 0x8f3cdd Tcxd3778g
+STR 0x8f3cee Tcxd3778g
+STR 0x8f3d01 Tcxd3778g
+STR 0x8f3d14 Tcxd3778g
+STR 0x8f3d27 Tcxd3778g
+STR 0x8f3d37 Tcxd3778g
+STR 0x8f3d45 Tcxd3778g
+STR 0x8f3d53 Tcxd3778gf
+STR 0x8f3d68 Tcxd3778g
+STR 0x8f3d7b Tcxd3778gf
+STR 0x8f3d92 Tcxd3778gf
+STR 0x8f3da9 Tcxd3778gf
+STR 0x8f3dc0 Tcxd3778gf
+STR 0x8f3dd6 Tcxd3778gf
+STR 0x8f3dec Tcxd3778g
+STR 0x8f3dfe Tcxd3778g
+STR 0x8f3e0b Tcxd3778g
+STR 0x8f3e19 Tcxd3778gf
+STR 0x8f3e2e Tcxd3778gf
+STR 0x8f3e44 Tcxd3778gf
+STR 0x8f3e5c Tcxd3778g
+STR 0x8f3e72 Tcxd3778g
+STR 0x8f3e89 Tcxd3778g
+STR 0x8f3e9e Tcxd3778g
+STR 0x8f3eb4 Tcxd3778g
+STR 0x8f3ec9 Tcxd3778gf
+STR 0x8f3edb Tcxd3778gf
+STR 0x8f3eee Tcxd3778gf
+STR 0x8f3f03 Tcxd3778gf
+STR 0x8f3f18 Tcxd3778g
+STR 0x8f3f2e Tcxd3778g
+STR 0x8f3f44 Tcxd3778g
+STR 0x8f3fa5 Tcxd3778g
+STR 0x8f3ff3 Tcxd3778g
+STR 0x8f4010 Tcxd3778g
+STR 0x8f4024 Tcxd3778g
+STR 0x8f4039 Tcxd3778g
+STR 0x8f404f Tcxd3778g
+STR 0x91eff3 cxd3778g
+STR 0x91f005 cxd3778g
+STR 0x93ecb1 cxd3778g
+STR 0x93ecce cxd3778g
+STR 0x94e752 cxd3778g
+STR 0x94e762 cxd3778g
+STR 0x951925 dcxd3778g
+STR 0x951947 dcxd3778g
+STR 0x95ed91 Dcxd3778g
+STR 0x95eda1 dcxd3778g
+STR 0x95edb3 dcxd3778gf
+STR 0x95edc6 dcxd3778g
+STR 0x95efdd dcxd3778g
+STR 0x95efed dcxd3778gf
+STR 0x95effe dcxd3778g
+STR 0x95f00e dcxd3778g
+STR 0x95f01c dcxd3778gf
+STR 0x95f02e dcxd3778g
+STR 0x95f04d Dcxd3778g
+STR 0x95f09d Dcxd3778g
+STR 0x95f0ee Dcxd3778g
+STR 0x95f103 Dcxd3778g
+STR 0x95f118 Dcxd3778g
+STR 0x95f138 dcxd3778g
+STR 0x95f14c dcxd3778g
+STR 0x973f3a Bcxd3778g
+STR 0x973fc4 Bcxd3778g
+STR 0x973fd9 Bcxd3778g
+STR 0x977048   Table: %08x  DAC: %08x
+STR 0x97aa9c [%s]: dac_device, retval=%d 
+STR 0x97aabc ****[dac_driver] Unable to device register(%d)
+STR 0x97af2c mt-dac
+STR 0x97af94 icx-machine
+STR 0x97b080 icx_key
+STR 0x97b088 icx_carddet
+STR 0x97b810 icx_pm_helper
+STR 0x982df8 MT_CG_AUDIO_DSD_ENC
+STR 0x983670 MT_MUX_8BDAC
+STR 0x9875b5 3%s() call icx i2c_register_board_info() fail:%d
+STR 0x987808 icx_cradle
+STR 0x9964bc Unbalanced IRQ %d wake disable
+STR 0x9965c5 4Unbalanced enable for IRQ %d
+STR 0x999acc Unbalanced parens
+STR 0x99f91c bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu
+STR 0x99fd30 balanced_dirty_ratelimit
+STR 0x9abf10 JBD: commit phase 1
+STR 0x9abf28 JBD: commit phase 2
+STR 0x9abf7c JBD: commit phase 3
+STR 0x9abfdc JBD: commit phase 4
+STR 0x9abff4 JBD: commit phase 5
+STR 0x9ac00c JBD: commit phase 6
+STR 0x9ac024 JBD: commit phase 7
+STR 0x9ac03c JBD: commit phase 8
+STR 0x9b3274 dac_override
+STR 0x9b3284 dac_read_search
+STR 0x9ba565 3icx_lm3630_i2c_write error ret = %d 
+STR 0x9ba5d1 3icx_lm3630_i2c_read error ret = %d 
+STR 0x9ba648 icx_lm3630
+STR 0x9bbfb1 6%s()[%d] ICX_CRADLE_GET_STATE
+STR 0x9bbffd 6[icx_cradle] TXD LO
+STR 0x9bc015 6[icx_cradle] TXD HI
+STR 0x9bc02d 4%s: ICX_CRADLE_DISABLE is unsupported.
+STR 0x9bc059 4%s: ICX_CRADLE_ENABLE is unsupported.
+STR 0x9bc09d 6stopping icx_cradle driver.
+STR 0x9d1774 DRIVER=ICX_DRIVER_NOT_MATCH
+STR 0x9dcc6c hx8379c_vdo_cmd_icx1288
+STR 0x9f5f64 ******** MT DAC driver probe!! ********
+STR 0x9f5f91 3****[mt_dac_driver] Unable to register driver (%d)
+STR 0x9f5fc8 ****[mt_dac_driver] Initialization : DONE 
+STR 0x9f5ff4 ******** MT DAC driver shutdown!! ********
+STR 0x9f6020 ******** MT DAC driver remove!! ********
+STR 0x9f604d 3WARNING! MTK 8bit DAC is disabled. But Call %s function.
+STR 0x9f6088 mt_dac_hal
+STR 0x9f6094 ../../../../../../kernel/drivers/misc/mediatek/dac/mt8590/mt_dac_hal.c
+STR 0xa145c8 ISINK_PHASE_DLY
+STR 0xa2ca21 5[MUSB]%s %d: [MUSB] let PHY resample VBUS, 0x6d=%x, 0x6c=%x
+STR 0xa2ca60 [MUSB]%s %d: [MUSB] let PHY resample VBUS, 0x6d=%x, 0x6c=%x
+STR 0xa32008 Sony Corporation
+STR 0xa3201c Sony Audio Type-B
+STR 0xa320e8 PHASE ERROR: data_size(%d) < data_size_from_cmnd(%d)
+STR 0xa32120 PHASE ERROR: conflict data dir(%d,%d),data_size_from_cmnd(%d)
+STR 0xa32dfc *************** DSD ALT = %d
+STR 0xa33314 sending phase-error status
+STR 0xa336c0 SONY    
+STR 0xa34660 [UAC] fill no sound DSD data  @Line %d!
+STR 0xa34a6c FORMAT=DSD
+STR 0xa355c4 synaptics-icx
+STR 0xa35998 himax-hx8526-icx
+STR 0xa38c44 Sony BTF-Pxn01Z
+STR 0xa38ca4 Sony BTF-PG472Z PAL/SECAM
+STR 0xa38cc0 Sony BTF-PK467Z NTSC-M-JP
+STR 0xa38cdc Sony BTF-PB463Z NTSC-M
+STR 0xa47d64 md/bitmap: map page allocation failed, hijacking
+STR 0xa4ffd0 Phase
+STR 0xa5092c unbalanced collection at end of report description
+STR 0xa50960 unbalanced delimiter at end of report description
+STR 0xa519bc hid_sony
+STR 0xa519c8 Fixing up Sony RF Receiver report descriptor
+STR 0xa519f8 Fixing up Sony Sixaxis report descriptor
+STR 0xa51a24 Sony Sixaxis clone detected. Using original report descriptor (size: %d clone; %d new)
+STR 0xa51a7c can't alloc sony descriptor
+STR 0xa54110 mixer
+STR 0xa547d4 Mixers
+STR 0xa547ec ../../../../../../kernel/sound/core/jack.c
+STR 0xa550d0 DSD_U8
+STR 0xa550d8 DSD_U16_LE
+STR 0xa550e4 DSD_U32_LE
+STR 0xa550f0 DSD_U16_BE
+STR 0xa550fc DSD_U32_BE
+STR 0xa551e4 [USB]%s:%d dsd_deal_data error:%d
+STR 0xa56430 PHASE 26
+STR 0xa56cfd 5[USB]format:%d DSD_U8:%d dsd_dop_type:0x%x dsd_type:0x%x dop_type:0x%x is dop:%d alt_idx:%d
+STR 0xa56ff8 USB Mixer: usb_id=0x%08x, ctrlif=%i, ctlerr=%i
+STR 0xa57374 Headphone
+STR 0xa573a1 3invalid MIXER UNIT descriptor %d
+STR 0xa573c4 Mixer Source %d
+STR 0xa57479 6usbmixer: master volume quirk for PCM2702 chip
+STR 0xa574ad 6usbmixer: volume control quirk for Tenx TP6911 Audio Headset
+STR 0xa575ac USB Mixer
+STR 0xa575b8 usbmixer
+STR 0xa575cc headphone
+STR 0xa577b0 Phase Inverter Control
+STR 0xa57ad8 Headphone Playback
+STR 0xa57aec Headphone Source
+STR 0xa57b50 %s jacks
+STR 0xa57cf4 &mixer->rc_waitq
+STR 0xa57d94 Headphone Playback Switch
+STR 0xa57db0 Headphone A Mix Playback Volume
+STR 0xa57dd0 Headphone B Mix Playback Volume
+STR 0xa58204 [USB]%s:%d dev:0x%x iface:%d dsd_dop_type:0x%x
+STR 0xa58618 [USB]KNOT DSD_B bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0xa58654 [USB]%s:%d DSD TYPE B:88200
+STR 0xa58674 [USB]%s:%d DSD TYPE B:176400
+STR 0xa58694 [USB]%s:%d DSD TYPE B:352800
+STR 0xa58730 [USB]KNOT DSD_A bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0xa587dc [USB]%s:%d dsd type:0x%x count:%d rate_min:%d rate_max:%d
+STR 0xa589e4 [USB]%s:%d DETECT DSD_TYPE_B
+STR 0xa58a28 [USB]%s:%d add dsd fp fail
+STR 0xa58df4 jack=%s %x/%x
+STR 0xa58e04 jack=%s %x
+STR 0xa59bcc ASoC: machine %s should use snd_soc_register_card()
+STR 0xa59c74 snd_soc_core
+STR 0xa59c9c snd_soc_cache_sync
+STR 0xa59cb0 snd_soc_jack_notify
+STR 0xa59cc4 snd_soc_jack_report
+STR 0xa59cd8 snd_soc_jack_irq
+STR 0xa59cec snd_soc_dapm_connected
+STR 0xa59d04 snd_soc_dapm_input_path
+STR 0xa59d1c snd_soc_dapm_output_path
+STR 0xa59d38 snd_soc_dapm_walk_done
+STR 0xa59d50 snd_soc_dapm_widget_event_done
+STR 0xa59d70 snd_soc_dapm_widget_event_start
+STR 0xa59d90 snd_soc_dapm_widget_power
+STR 0xa59dac snd_soc_dapm_done
+STR 0xa59dc0 snd_soc_dapm_start
+STR 0xa59dd4 snd_soc_bias_level_done
+STR 0xa59dec snd_soc_bias_level_start
+STR 0xa59e08 snd_soc_preg_read
+STR 0xa59e1c snd_soc_preg_write
+STR 0xa59e30 snd_soc_reg_read
+STR 0xa59e44 snd_soc_reg_write
+STR 0xa5a78c &jack->mutex
+STR 0xa5a79c &(&jack->notifier)->rwsem
+STR 0xa5b6a8 CXD3778GF
+STR 0xa5b6b5 6CXD3778GF: starting driver...
+STR 0xa5b6d9 6CXD3778GF: volume step : 120
+STR 0xa5b715 3snd_soc_register_codec(): code %d error occurred.
+STR 0xa5b808 DSD064
+STR 0xa5b810 DSD128
+STR 0xa5b818 DSD256
+STR 0xa5b820 snd_soc_cxd3778gf
+STR 0xa5b834 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf.c
+STR 0xa5b920 nc ignore jack state
+STR 0xa5b9e8 icx timed mute
+STR 0xa5b9f8 dsd timed mute
+STR 0xa5ba30 dsd remastering mute
+STR 0xa5ba6c headphone amp
+STR 0xa5ba7c headphone smaster gain mode
+STR 0xa5ba98 headphone smaster se gain mode
+STR 0xa5bab8 headphone smaster btl gain mode
+STR 0xa5bad8 noise cancel headphone type
+STR 0xa5baf4 jack mode
+STR 0xa5bb00 jack status se
+STR 0xa5bb10 jack status btl
+STR 0xa5bb34 headphone detect mode
+STR 0xa5bbcc smaster-se
+STR 0xa5bbd8 smaster-btl
+STR 0xa5bc54 DAI_CXD3778GF_STD
+STR 0xa5bc74 DAI_CXD3778GF_ICX
+STR 0xa5bc88 DAI_CXD3778GF_DAC
+STR 0xa5bc9c CODEC_CXD3778GF
+STR 0xa5bdf8 DSD_ENABLE
+STR 0xa5bf58 NS_DAC
+STR 0xa5c098 DAC_RSV
+STR 0xa5c67c SMS_DSD_CTRL0
+STR 0xa5c68c SMS_DSD_CTRL1
+STR 0xa5c6e8 OCDDET_DBTL
+STR 0xa5c724 cxd3778gf_thread
+STR 0xa5c785 3%s(): Cannot use DSD native by SE because of cxd3778gf's hardware limitation
+STR 0xa5c815 6CXD3778GF: hp(5pin) detect.
+STR 0xa5c835 6CXD3778GF: hp(3pin) detect.
+STR 0xa5c855 6CXD3778GF: hp(4pin) detect.
+STR 0xa5c875 6CXD3778GF: antenna detect.
+STR 0xa5c895 6CXD3778GF: no hp.
+STR 0xa5c9a8 dsd_mute_high_pri
+STR 0xa5c9bd 3%s(): Unable to create dsd mute workqueues
+STR 0xa5c9ed 6CXD3778GF: device ID = 0x%02X
+STR 0xa5ca11 6CXD3778GF: revision = 0x%02X
+STR 0xa5cb9c %s: DSD064,mute=%d[ms]
+STR 0xa5cbb4 %s: DSD128,mute=%d[ms]
+STR 0xa5cbcc %s: DSD256,mute=%d[ms]
+STR 0xa5cc01 6CXD3778GF: btl detect.
+STR 0xa5cc1d 6CXD3778GF: no btl.
+STR 0xa5cca8 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_control.c
+STR 0xa5ccf0 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_dnc.c
+STR 0xa5cd35 3switch_dev_register(headphone): code %d error occurred.
+STR 0xa5cdd8 cxd3778gf_ucom
+STR 0xa5cde8 cxd3778gf_antenna
+STR 0xa5cdfc cxd3778gf_h2w
+STR 0xa5cf0c icx_audio_cxd3778gf_data
+STR 0xa5cf80 ovt_dsd
+STR 0xa5d0c4 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_register.c
+STR 0xa5d341 3GPIO_AU_BTL_5V_EN mode: code %d error occured.
+STR 0xa5d375 3GPIO_AU_BTL_5V_EN dir: code %d error occured.
+STR 0xa5d3a9 3GPIO_AU_BTL_7V_EN mode: code %d error occured.
+STR 0xa5d3dd 3GPIO_AU_BTL_7V_EN dir: code %d error occured.
+STR 0xa5d85d 3GPIO_HP_BTL_MUTE_ON, mode: code %d error occured.
+STR 0xa5d895 3GPIO_HP_BTL_MUTE_ON, dir: code %d error occured.
+STR 0xa5d8c9 3GPIO_HP_BTL_MUTE_OFF mode: code %d error occured.
+STR 0xa5d901 3GPIO_HP_BTL_MUTE_OFF dir: code %d error occured.
+STR 0xa5df50 %s: ucon <-> cxd3778gf i2c connection error
+STR 0xa5e1c4 cxd3778gf_ext_thread
+STR 0xa5e2d4 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_ext.c
+STR 0xa5e318 CODEC_CXD3778GF_EXT
+STR 0xa5e339 3icx_machine_init(): code %d error occurred.
+STR 0xa5e368 CODEC_CXD3778GF.0-004e
+STR 0xa5e390 icx_machine
+STR 0xa5e39c ../../../../../../kernel/sound/soc/mediatek/mt8590/icx-machine-links.c
+STR 0xa5e3e4 sony-soc-card
+STR 0xa5e408 cxd3778gf-hires-out
+STR 0xa5e428 cxd3778gf-standard
+STR 0xa5e448 CXD3778GF_dsdenc
+STR 0xa5e45c dsdenc
+STR 0xa5e464 mt8590-dsdenc
+STR 0xa5e474 CXD3778GF_ICX_DSD
+STR 0xa5e488 cxd3778gf-dsd-out
+STR 0xa5e49c CXD3778GF_ICX_lowpower
+STR 0xa5e4b4 cxd3778gf-icx-lowpower
+STR 0xa5e4cc CXD3778GF_ICX_lowpower_test
+STR 0xa5e4e8 cxd3778gf-icx-lowpower_test
+STR 0xa5e871 3%s() amixer set error clk_value(1[16.384];2[22.579];3[24.576]),extdir_clkinfo.clk_value[%d]
+STR 0xa5efa4 %s() fs=0x%x,it will modify AFE_DAC_CON1(0x1204)
+STR 0xa5efd8 %s()Ext_CLK: fs=0x%x,it will AFE_DAC_CON1(0x1204)
+STR 0xa5f09c %s() fs=%d, hd_audio=%d, dsd_width=%d, channel=%s
+STR 0xa5f138 %s() : dsd_mode = 0x%x,fmt = 0x%x,ch_num = 0x%x,dsd_width = 0x%x
+STR 0xa5f7fc MT_STREAM_DSDR
+STR 0xa5f8e8 MT_STREAM_DSDW
+STR 0xa5fc40 %s():CLK_DIV = %d,Mclk_Div = %d,Lrck_Div= %d,DSDBCK = %d
+STR 0xa5fc7c %s() sample_rate_idx = %d,mclk_fs = %d,switch_clk = %d,eBitWidth = %d,DSDBCK = %d
+STR 0xa5fecd 4%s() warning: div_mclk_to_bck is 0 in dsd mode
+STR 0xa600c0 %s() cpu_dai id %d, dsdenc_mode %d
+STR 0xa600e4 %s() warning: can't open MT8590_DAI_DSDENC_ID because it has been occupied
+STR 0xa60130 %s() warning: can't open MT8590_DAI_DSDENC_ID because i2s1 has been occupied
+STR 0xa60389 4%s() warning: can't output multi channel in dsd mode
+STR 0xa605c8 ../../../../../../kernel/sound/soc/mediatek/mt8590/mt8590-dsdenc.c
+STR 0xa608a4 mt8590-dsdenc-record
+STR 0xa6102d 3%s() error: i2s-out id %d doesn't support DSD
+STR 0xa61061 3%s() error: i2s-in id %d doesn't support DSD
+STR 0xa61888 AFE_MEM_DSDR
+STR 0xa61928 AFE_MEM_DSDW
+STR 0xa619b1 3%s() call snd_soc_register_codec() return = %d
+STR 0xa61b18 %s() call snd_soc_register_codec() return %d
+STR 0xa6298d 3%s() error: misc_register audacc failed %d
+STR 0xa629bc &audacc_blockacc
+STR 0xa629d1 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, acc is not running
+STR 0xa62a15 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, bad acc value: 0x%08lx
+STR 0xa62a5d 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, block write acc is running, can't set new target acc
+STR 0xa62ac1 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, no more asys irq
+STR 0xa62b01 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, acc mon is busy
+STR 0xa62b41 3%s() error: unknown audacc cmd 0x%08x
+STR 0xa62b6d 3%s() error: misc_deregister audacc failed %d
+STR 0xa62b9d 3%s() error: audacc is running
+STR 0xa62bc1 3%s() error: kzalloc audacc_private failed
+STR 0xa62bf0 mt8590_audacc
+STR 0xa62c00 ../../../../../../kernel/sound/soc/mediatek/mt8590/mt8590-audacc.c
+STR 0xa62c44 audacc
+STR 0xa62cf0 AFE_DAC_CON0
+STR 0xa62d00 AFE_DAC_CON1
+STR 0xa62d10 AFE_DAC_CON2
+STR 0xa62d20 AFE_DAC_CON3
+STR 0xa62d30 AFE_DAC_CON4
+STR 0xa62d40 AFE_DAC_CON5
+STR 0xa63040 AFE_DSDR_BASE
+STR 0xa63050 AFE_DSDR_CUR
+STR 0xa63060 AFE_DSDR_END
+STR 0xa630c8 AFE_DSDW_BASE
+STR 0xa630d8 AFE_DSDW_CUR
+STR 0xa630e8 AFE_DSDW_END
+STR 0xa6389c DSD1_FADER_CON0
+STR 0xa638ac DSD2_FADER_CON0
+STR 0xa63910 DSD_ENC_CON0
+STR 0xa63920 DSD_ENC_CON1
+STR 0xa63930 DSD_ENC_CON2
+STR 0xa71a98 DelayedACKs
+STR 0xa71aa4 DelayedACKLocked
+STR 0xa71ab8 DelayedACKLost
+STR 0xa7cc80 snd_soc_cache_sync
+STR 0xa7cc94 snd_soc_jack_notify
+STR 0xa7cca8 snd_soc_jack_report
+STR 0xa7ccbc snd_soc_jack_irq
+STR 0xa7ccd0 snd_soc_dapm_connected
+STR 0xa7cce8 snd_soc_dapm_input_path
+STR 0xa7cd00 snd_soc_dapm_output_path
+STR 0xa7cd1c snd_soc_dapm_walk_done
+STR 0xa7cd34 snd_soc_dapm_widget_event_done
+STR 0xa7cd54 snd_soc_dapm_widget_event_start
+STR 0xa7cd74 snd_soc_dapm_widget_power
+STR 0xa7cd90 snd_soc_dapm_done
+STR 0xa7cda4 snd_soc_dapm_start
+STR 0xa7cdb8 snd_soc_bias_level_done
+STR 0xa7cdd0 snd_soc_bias_level_start
+STR 0xa7cdec snd_soc_preg_read
+STR 0xa7ce00 snd_soc_preg_write
+STR 0xa7ce14 snd_soc_reg_read
+STR 0xa7ce28 snd_soc_reg_write
+STR 0xa9359d icx_pm_helper_spm_stat
+STR 0xa937cf icx_key_spm_stat
+STR 0xa93ea0 register_icx_nvp_func
+STR 0xaa07b1 icx_cradle_get_accessary_status
+STR 0xaa07d1 icx_cradle_register_event_notifier
+STR 0xaa6ffe icx_pm_helper_bid3
+STR 0xaa7011 icx_pm_helper_bid2
+STR 0xaa7024 icx_pm_helper_ship
+STR 0xaa7037 icx_pm_helper_modelid
+STR 0xaa704d icx_pm_helper_sysinfo
+STR 0xaa7063 icx_pm_helper_boot_option
+STR 0xaa707d icx_pm_helper_boot_reason
+STR 0xaa8720 unregister_sound_mixer
+STR 0xaa8777 register_sound_mixer
+STR 0xaa8bd8 snd_jack_report
+STR 0xaa8be8 snd_jack_set_key
+STR 0xaa8bf9 snd_jack_set_parent
+STR 0xaa8c0d snd_jack_new
+STR 0xaa8f59 snd_pcm_hw_rule_noresample
+STR 0xaa95bc snd_soc_of_parse_daifmt
+STR 0xaa95d4 snd_soc_of_parse_audio_routing
+STR 0xaa95f3 snd_soc_of_parse_card_name
+STR 0xaa960e snd_soc_unregister_component
+STR 0xaa962b snd_soc_register_component
+STR 0xaa9646 snd_soc_unregister_codec
+STR 0xaa965f snd_soc_register_codec
+STR 0xaa9676 snd_soc_unregister_platform
+STR 0xaa9692 snd_soc_lookup_platform
+STR 0xaa96aa snd_soc_remove_platform
+STR 0xaa96c2 snd_soc_register_platform
+STR 0xaa96dc snd_soc_add_platform
+STR 0xaa96f1 snd_soc_unregister_card
+STR 0xaa9709 snd_soc_register_card
+STR 0xaa971f snd_soc_dai_digital_mute
+STR 0xaa9738 snd_soc_dai_set_tristate
+STR 0xaa9751 snd_soc_dai_set_channel_map
+STR 0xaa976d snd_soc_dai_set_tdm_slot
+STR 0xaa9786 snd_soc_dai_set_fmt
+STR 0xaa979a snd_soc_codec_set_pll
+STR 0xaa97b0 snd_soc_dai_set_pll
+STR 0xaa97c4 snd_soc_dai_set_clkdiv
+STR 0xaa97db snd_soc_codec_set_sysclk
+STR 0xaa97f4 snd_soc_dai_set_sysclk
+STR 0xaa980b snd_soc_put_strobe
+STR 0xaa981e snd_soc_get_strobe
+STR 0xaa9831 snd_soc_put_xr_sx
+STR 0xaa9843 snd_soc_get_xr_sx
+STR 0xaa9855 snd_soc_info_xr_sx
+STR 0xaa9868 snd_soc_bytes_put
+STR 0xaa987a snd_soc_bytes_get
+STR 0xaa988c snd_soc_bytes_info
+STR 0xaa989f snd_soc_limit_volume
+STR 0xaa98b4 snd_soc_get_volsw_range
+STR 0xaa98cc snd_soc_put_volsw_range
+STR 0xaa98e4 snd_soc_info_volsw_range
+STR 0xaa98fd snd_soc_put_volsw_s8
+STR 0xaa9912 snd_soc_get_volsw_s8
+STR 0xaa9927 snd_soc_info_volsw_s8
+STR 0xaa993d snd_soc_put_volsw_sx
+STR 0xaa9952 snd_soc_get_volsw_sx
+STR 0xaa9967 snd_soc_put_volsw
+STR 0xaa9979 snd_soc_get_volsw
+STR 0xaa998b snd_soc_info_volsw
+STR 0xaa999e snd_soc_info_volsw_ext
+STR 0xaa99b5 snd_soc_info_enum_ext
+STR 0xaa99cb snd_soc_put_value_enum_double
+STR 0xaa99e9 snd_soc_get_value_enum_double
+STR 0xaa9a07 snd_soc_put_enum_double
+STR 0xaa9a1f snd_soc_get_enum_double
+STR 0xaa9a37 snd_soc_info_enum_double
+STR 0xaa9a50 snd_soc_add_dai_controls
+STR 0xaa9a69 snd_soc_add_card_controls
+STR 0xaa9a83 snd_soc_add_platform_controls
+STR 0xaa9aa1 snd_soc_add_codec_controls
+STR 0xaa9abc snd_soc_cnew
+STR 0xaa9ac9 snd_soc_set_runtime_hwparams
+STR 0xaa9ae6 snd_soc_test_bits
+STR 0xaa9af8 snd_soc_update_bits_locked
+STR 0xaa9b13 snd_soc_update_bits
+STR 0xaa9b27 snd_soc_bulk_write_raw
+STR 0xaa9b3e snd_soc_write
+STR 0xaa9b4c snd_soc_read
+STR 0xaa9b59 snd_soc_free_ac97_codec
+STR 0xaa9b71 snd_soc_new_ac97_codec
+STR 0xaa9b88 snd_soc_platform_write
+STR 0xaa9b9f snd_soc_platform_read
+STR 0xaa9bb5 snd_soc_codec_writable_register
+STR 0xaa9bd5 snd_soc_codec_readable_register
+STR 0xaa9bf5 snd_soc_codec_volatile_register
+STR 0xaa9c15 snd_soc_pm_ops
+STR 0xaa9c24 snd_soc_poweroff
+STR 0xaa9c35 snd_soc_resume
+STR 0xaa9c44 snd_soc_suspend
+STR 0xaa9c54 snd_soc_get_pcm_runtime
+STR 0xaa9c6c snd_soc_get_dai_substream
+STR 0xaa9c86 snd_soc_debugfs_root
+STR 0xaa9c9b snd_soc_dapm_free
+STR 0xaa9cad snd_soc_dapm_ignore_suspend
+STR 0xaa9cc9 snd_soc_dapm_get_pin_status
+STR 0xaa9ce5 snd_soc_dapm_nc_pin
+STR 0xaa9cf9 snd_soc_dapm_disable_pin
+STR 0xaa9d12 snd_soc_dapm_force_enable_pin
+STR 0xaa9d30 snd_soc_dapm_enable_pin
+STR 0xaa9d48 snd_soc_dapm_new_controls
+STR 0xaa9d62 snd_soc_dapm_put_pin_switch
+STR 0xaa9d7e snd_soc_dapm_get_pin_switch
+STR 0xaa9d9a snd_soc_dapm_info_pin_switch
+STR 0xaa9db7 snd_soc_dapm_put_value_enum_double
+STR 0xaa9dda snd_soc_dapm_get_value_enum_double
+STR 0xaa9dfd snd_soc_dapm_put_enum_virt
+STR 0xaa9e18 snd_soc_dapm_get_enum_virt
+STR 0xaa9e33 snd_soc_dapm_put_enum_double
+STR 0xaa9e50 snd_soc_dapm_get_enum_double
+STR 0xaa9e6d snd_soc_dapm_put_volsw
+STR 0xaa9e84 snd_soc_dapm_get_volsw
+STR 0xaa9e9b snd_soc_dapm_new_widgets
+STR 0xaa9eb4 snd_soc_dapm_weak_routes
+STR 0xaa9ecd snd_soc_dapm_del_routes
+STR 0xaa9ee5 snd_soc_dapm_add_routes
+STR 0xaa9efd snd_soc_dapm_sync
+STR 0xaa9f0f snd_soc_dapm_mixer_update_power
+STR 0xaa9f2f snd_soc_dapm_mux_update_power
+STR 0xaa9fa5 snd_soc_jack_notifier_unregister
+STR 0xaa9fc6 snd_soc_jack_notifier_register
+STR 0xaa9fe5 snd_soc_jack_add_pins
+STR 0xaa9ffb snd_soc_jack_get_type
+STR 0xaaa011 snd_soc_jack_add_zones
+STR 0xaaa028 snd_soc_jack_report
+STR 0xaaa03c snd_soc_jack_new
+STR 0xaaa04d snd_soc_default_writable_register
+STR 0xaaa06f snd_soc_default_readable_register
+STR 0xaaa091 snd_soc_default_volatile_register
+STR 0xaaa0b3 snd_soc_cache_sync
+STR 0xaaa0c6 snd_soc_cache_write
+STR 0xaaa0da snd_soc_cache_read
+STR 0xaaa0ed snd_soc_params_to_bclk
+STR 0xaaa104 snd_soc_calc_bclk
+STR 0xaaa116 snd_soc_params_to_frame_size
+STR 0xaaa133 snd_soc_calc_frame_size
+STR 0xaaa14b snd_soc_platform_trigger
+STR 0xaaa164 snd_soc_dpcm_can_be_params
+STR 0xaaa17f snd_soc_dpcm_can_be_free_stop
+STR 0xaaa19d snd_soc_dpcm_be_set_state
+STR 0xaaa1b7 snd_soc_dpcm_be_get_state
+STR 0xaaa1d1 snd_soc_dpcm_get_substream
+STR 0xaaa1ec snd_soc_dpcm_be_can_update
+STR 0xaaa207 snd_soc_dpcm_fe_can_update
+STR 0xaaa236 snd_soc_codec_set_cache_io
+STR 0xaaa251 cxd3778gf_register_electrostatic_damage_repairer
+STR 0xaaa282 cxd3778gf_register_dnc_module
+STR 0xafb03c icx_lm3630
+STR 0xafb100 CODEC_CXD3778GF
+STR 0xafb150 CODEC_CXD3778GF_EXT
+STR 0xafb1a0 synaptics-icx
+STR 0xafb1c8 himax-hx8526-icx
+STR 0xafb1f0 Si4708icx
+KERNEL stock_kernel_xz_3f14.bin size=12403280 sha256=7b047a6a93da1ed3ec7e2c7b93b242c21b8b35c2a61946e59eb5084482630014
+STR 0x7af450 icx_audio_i2c_devs_init
+STR 0x7af468 cxd3778gf_ext_hwinit
+STR 0x7af480 icx_bl_init
+STR 0x7af48c icx_radio_init
+STR 0x7af49c icx_power_init
+STR 0x7af4ac icx_cradle_init
+STR 0x7af818 mt_eint_snap_status_icx
+STR 0x7af83c eint.debug_eint_icx
+STR 0x7b428c icx_set_emmc_mode
+STR 0x7b4d40 icx_nfc_i2c_devs_init
+STR 0x7c4e08 "bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu", REC->bdi, REC->write_bw, REC->avg_write_bw, REC->dirty_rate, REC->dirty_ratelimit, REC->task_ratelimit, REC->balanced_dirty_ratelimit
+STR 0x7e5005 ataTaza[aea;ajaaaVa)b'b+b+dMd[d]dtdvdrdsd}dudfd
+STR 0x7e5039 d^d\dKdSd`dPd
+STR 0x7fce58 icx_lm3630_enable
+STR 0x7fce6c icx_lm3630
+STR 0x7fe220 icx_cradle_init
+STR 0x7fe230 icx_cradle_ioctl
+STR 0x7fe26c icx_cradle_probe
+STR 0x80f7dc mt_dac_set
+STR 0x80f7e8 mt_dac_probe
+STR 0x80f7f8 mt_dac_remove
+STR 0x80f808 mt_dac_shutdown
+STR 0x80f818 mt_dac_init
+STR 0x81426c pmic_chr_type_det_icx.dpdm_probe_wait_ms
+STR 0x814298 pmic_chr_type_det_icx.debug
+STR 0x81ea98 synaptics-icx
+STR 0x81edcc himax-hx8526-icx
+STR 0x821804 icx_get_bid
+STR 0x821810 icx_pm_helper_susped
+STR 0x821828 icx_pm_helper_resume_lock_ms_store
+STR 0x82184c icx_pm_helper_resume_lock_cancel_store
+STR 0x821874 icx_pm_helper_force_power_off_store
+STR 0x821898 icx_pm_helper_probe
+STR 0x8218b8 icx_pm_helper_resume
+STR 0x8218d0 icx_pm_helper_init
+STR 0x8218e4 icx_pm_helper_exit
+STR 0x8218f8 icx_pm_helper_raise_resume_uevent
+STR 0x82191c icx_pm_helper_shutdown_remove
+STR 0x82193c icx_pm_helper_shutdown
+STR 0x821954 icx_pm_helper_remove
+STR 0x82196c icx_pm_helper
+STR 0x82197c icx_pm_helper.icx_bid3
+STR 0x821994 icx_pm_helper.icx_bid2
+STR 0x8219ac icx_pm_helper.icx_ship
+STR 0x8219c4 icx_pm_helper.icx_modelid
+STR 0x8219e0 icx_pm_helper.icx_sysinfo
+STR 0x8219fc icx_pm_helper.icx_boot_option
+STR 0x821a1c icx_pm_helper.icx_boot_reason
+STR 0x821a3c icx_pm_helper.debug
+STR 0x828d4c dsd_deal_data
+STR 0x82bdac snd_usb_mixer_interrupt_v2
+STR 0x82bf18 fill_playback_urb_dsd_dop
+STR 0x82c0c8 snd_get_dsd_type
+STR 0x82c0dc snd_set_dsd_audio_fmt
+STR 0x82c13c snd_force_create_dsd_node
+STR 0x82c418 snd_soc_unregister_component
+STR 0x82c438 snd_soc_register_dai
+STR 0x82c450 snd_soc_register_component
+STR 0x82c46c snd_soc_unregister_codec
+STR 0x82c488 snd_soc_unregister_dai
+STR 0x82c4a0 snd_soc_register_dais
+STR 0x82c4b8 snd_soc_register_codec
+STR 0x82c4d0 snd_soc_remove_platform
+STR 0x82c4e8 snd_soc_register_platform
+STR 0x82c504 snd_soc_add_platform
+STR 0x82c51c snd_soc_unregister_card
+STR 0x82c55c snd_soc_write
+STR 0x82c56c snd_soc_read
+STR 0x82c57c snd_soc_platform_write
+STR 0x82c594 snd_soc_platform_read
+STR 0x82c5c0 snd_soc_resume
+STR 0x82c5d0 snd_soc_suspend
+STR 0x82c5e0 snd_soc_get_pcm_runtime
+STR 0x82c5f8 snd_soc_get_dai_substream
+STR 0x82c670 snd_soc_core.pmdown_time
+STR 0x82c6f0 "jack=%s %x", __get_str(name), (int)REC->val
+STR 0x82c720 "jack=%s %x/%x", __get_str(name), (int)REC->val, (int)REC->mask
+STR 0x82cba8 snd_soc_dapm_widget_in_card_paths
+STR 0x82cbcc snd_soc_dapm_auto_nc_codec_pins
+STR 0x82cbec snd_soc_dapm_force_enable_pin
+STR 0x82cc0c snd_soc_dapm_link_dai_widgets
+STR 0x82cc2c snd_soc_dapm_new_dai_widgets
+STR 0x82cc4c snd_soc_dapm_new_pcm
+STR 0x82cc7c snd_soc_dapm_suspend_check
+STR 0x82ccb4 snd_soc_cache_sync
+STR 0x82ccc8 snd_soc_cache_exit
+STR 0x82ccdc snd_soc_flat_cache_sync
+STR 0x82ccf4 snd_soc_cache_init
+STR 0x82d07c cxd3778gf_init
+STR 0x82d08c cxd3778gf_get_headphone_detect_mode_control
+STR 0x82d0b8 cxd3778gf_put_icx_dsd_remastering_mute_control
+STR 0x82d0e8 cxd3778gf_put_playback_latency_control
+STR 0x82d110 cxd3778gf_get_playback_latency_control
+STR 0x82d138 cxd3778gf_put_debug_test_control
+STR 0x82d15c cxd3778gf_get_debug_test_control
+STR 0x82d180 cxd3778gf_put_clock_recovery_control
+STR 0x82d1a8 cxd3778gf_get_clock_recovery_control
+STR 0x82d1d0 cxd3778gf_put_headphone_detect_mode_control
+STR 0x82d1fc cxd3778gf_put_deep_early_suspend_control
+STR 0x82d228 cxd3778gf_get_deep_early_suspend_control
+STR 0x82d254 cxd3778gf_put_standby_control
+STR 0x82d274 cxd3778gf_get_standby_control
+STR 0x82d294 cxd3778gf_put_jack_mode_control
+STR 0x82d2b4 cxd3778gf_get_jack_mode_control
+STR 0x82d2d4 cxd3778gf_put_headphone_type_control
+STR 0x82d2fc cxd3778gf_get_headphone_type_control
+STR 0x82d324 cxd3778gf_put_headphone_smaster_se_gain_mode_control
+STR 0x82d35c cxd3778gf_get_headphone_smaster_se_gain_mode_control
+STR 0x82d394 cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+STR 0x82d3cc cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+STR 0x82d404 cxd3778gf_put_headphone_amp_control
+STR 0x82d428 cxd3778gf_get_headphone_amp_control
+STR 0x82d44c cxd3778gf_put_input_device_control
+STR 0x82d470 cxd3778gf_get_input_device_control
+STR 0x82d494 cxd3778gf_put_output_device_control
+STR 0x82d4b8 cxd3778gf_get_output_device_control
+STR 0x82d4dc cxd3778gf_get_icx_dsd_remastering_mute_control
+STR 0x82d50c cxd3778gf_put_std_fader_mute_control
+STR 0x82d534 cxd3778gf_get_std_fader_mute_control
+STR 0x82d55c cxd3778gf_put_icx_fader_mute_control
+STR 0x82d584 cxd3778gf_get_icx_fader_mute_control
+STR 0x82d5ac cxd3778gf_put_dsd_timed_mute_control
+STR 0x82d5d4 cxd3778gf_get_dsd_timed_mute_control
+STR 0x82d5fc cxd3778gf_put_icx_timed_mute_control
+STR 0x82d624 cxd3778gf_get_icx_timed_mute_control
+STR 0x82d64c cxd3778gf_put_std_timed_mute_control
+STR 0x82d674 cxd3778gf_get_std_timed_mute_control
+STR 0x82d69c cxd3778gf_put_timed_mute_control
+STR 0x82d6c0 cxd3778gf_get_timed_mute_control
+STR 0x82d6e4 cxd3778gf_put_analog_stream_mute_control
+STR 0x82d710 cxd3778gf_get_analog_stream_mute_control
+STR 0x82d73c cxd3778gf_put_analog_playback_mute_control
+STR 0x82d768 cxd3778gf_get_analog_playback_mute_control
+STR 0x82d794 cxd3778gf_put_capture_mute_control
+STR 0x82d7b8 cxd3778gf_get_capture_mute_control
+STR 0x82d7dc cxd3778gf_put_playback_mute_control
+STR 0x82d800 cxd3778gf_get_playback_mute_control
+STR 0x82d824 cxd3778gf_put_master_gain_control
+STR 0x82d848 cxd3778gf_get_master_gain_control
+STR 0x82d86c cxd3778gf_put_r_balance_volume_control
+STR 0x82d894 cxd3778gf_get_r_balance_volume_control
+STR 0x82d8bc cxd3778gf_put_l_balance_volume_control
+STR 0x82d8e4 cxd3778gf_get_l_balance_volume_control
+STR 0x82d90c cxd3778gf_put_master_volume_control
+STR 0x82d930 cxd3778gf_get_master_volume_control
+STR 0x82d954 cxd3778gf_put_sound_effect_control
+STR 0x82d978 cxd3778gf_get_sound_effect_control
+STR 0x82d99c cxd3778gf_put_nc_ignore_jack_state_control
+STR 0x82d9c8 cxd3778gf_get_nc_ignore_jack_state_control
+STR 0x82d9f4 cxd3778gf_put_user_ambient_gain_control
+STR 0x82da1c cxd3778gf_get_user_ambient_gain_control
+STR 0x82da44 cxd3778gf_put_base_noise_cancel_gain_save_control
+STR 0x82da78 cxd3778gf_put_base_noise_cancel_gain_right_control
+STR 0x82daac cxd3778gf_put_base_noise_cancel_gain_left_control
+STR 0x82dae0 cxd3778gf_get_base_noise_cancel_gain_right_control
+STR 0x82db14 cxd3778gf_get_base_noise_cancel_gain_left_control
+STR 0x82db48 cxd3778gf_put_user_noise_cancel_gain_control
+STR 0x82db78 cxd3778gf_get_user_noise_cancel_gain_control
+STR 0x82dba8 cxd3778gf_get_noise_cancel_status_control
+STR 0x82dbd4 cxd3778gf_put_noise_cancel_mode_control
+STR 0x82dbfc cxd3778gf_get_noise_cancel_mode_control
+STR 0x82dc24 cxd3778gf_codec_probe
+STR 0x82e3bc cxd3778gf_i2c_probe
+STR 0x82e3f0 cxd3778gf_icx_dai_set_fmt
+STR 0x82e40c cxd3778gf_std_dai_set_fmt
+STR 0x82e580 CODEC_CXD3778GF
+STR 0x82e5b0 snd_soc_cxd3778gf.timed_mute_ms
+STR 0x82e5dc cxd3778gf_timer_initialize
+STR 0x82e60c dsdif_pass_change
+STR 0x82e630 do_dsd_mute_termination_work
+STR 0x82e678 cxd3778gf_register_dnc_module
+STR 0x82e6ac cxd3778gf_write_multiple_recovery
+STR 0x82e6d0 get_jack_status_se
+STR 0x82e6e4 cxd3778gf_core_initialize
+STR 0x82e710 cxd3778gf_startup
+STR 0x82e724 cxd3778gf_shutdown
+STR 0x82e738 cxd3778gf_set_icx_pcm_setting
+STR 0x82e758 cxd3778gf_set_icx_dsd_setting
+STR 0x82e778 cxd3778gf_set_icx_playback_dai_rate
+STR 0x82e79c cxd3778gf_set_std_playback_dai_rate
+STR 0x82e7c0 cxd3778gf_set_icx_playback_dai_format
+STR 0x82e7e8 cxd3778gf_set_std_playback_dai_format
+STR 0x82e810 cxd3778gf_set_std_playback_dai_free
+STR 0x82e834 cxd3778gf_put_noise_cancel_mode
+STR 0x82e854 cxd3778gf_get_noise_cancel_mode
+STR 0x82e874 cxd3778gf_get_noise_cancel_status
+STR 0x82e898 cxd3778gf_put_user_noise_cancel_gain
+STR 0x82e8c0 cxd3778gf_get_user_noise_cancel_gain
+STR 0x82e8e8 cxd3778gf_put_base_noise_cancel_gain
+STR 0x82e910 cxd3778gf_get_base_noise_cancel_gain
+STR 0x82e938 cxd3778gf_exit_base_noise_cancel_gain_adjustment
+STR 0x82e96c cxd3778gf_put_user_ambient_gain
+STR 0x82e98c cxd3778gf_put_sound_effect
+STR 0x82e9a8 cxd3778gf_get_sound_effect
+STR 0x82e9c4 cxd3778gf_put_master_volume
+STR 0x82e9e0 cxd3778gf_get_master_volume
+STR 0x82e9fc cxd3778gf_put_l_balance_volume
+STR 0x82ea1c cxd3778gf_put_r_balance_volume
+STR 0x82ea3c cxd3778gf_get_l_balance_volume
+STR 0x82ea5c cxd3778gf_get_r_balance_volume
+STR 0x82ea7c cxd3778gf_put_master_gain
+STR 0x82ea98 cxd3778gf_get_master_gain
+STR 0x82eab4 cxd3778gf_put_playback_mute
+STR 0x82ead0 cxd3778gf_get_playback_mute
+STR 0x82eaec cxd3778gf_put_capture_mute
+STR 0x82eb08 cxd3778gf_get_capture_mute
+STR 0x82eb24 cxd3778gf_put_analog_playback_mute
+STR 0x82eb48 cxd3778gf_get_analog_playback_mute
+STR 0x82eb6c cxd3778gf_put_analog_stream_mute
+STR 0x82eb90 cxd3778gf_get_analog_stream_mute
+STR 0x82ebb4 cxd3778gf_put_icx_fader_mute
+STR 0x82ebd4 cxd3778gf_get_icx_fader_mute
+STR 0x82ebf4 cxd3778gf_put_std_fader_mute
+STR 0x82ec14 cxd3778gf_get_std_fader_mute
+STR 0x82ec44 set_timed_mute_for_first_playback_dsdnative
+STR 0x82ec70 cxd3778gf_put_dsd_remastering_mute
+STR 0x82ec94 cxd3778gf_get_dsd_remastering_mute
+STR 0x82ecb8 cxd3778gf_put_input_device
+STR 0x82ecd4 cxd3778gf_get_input_device
+STR 0x82ecf0 cxd3778gf_put_output_device
+STR 0x82ed0c cxd3778gf_get_output_device
+STR 0x82ed28 cxd3778gf_put_headphone_amp
+STR 0x82ed44 cxd3778gf_get_headphone_amp
+STR 0x82ed60 cxd3778gf_put_headphone_smaster_se_gain_mode
+STR 0x82ed90 cxd3778gf_get_headphone_smaster_se_gain_mode
+STR 0x82edc0 cxd3778gf_put_headphone_smaster_btl_gain_mode
+STR 0x82edf0 cxd3778gf_get_headphone_smaster_btl_gain_mode
+STR 0x82ee20 cxd3778gf_put_headphone_type
+STR 0x82ee40 cxd3778gf_get_headphone_type
+STR 0x82ee60 cxd3778gf_put_jack_mode
+STR 0x82ee78 cxd3778gf_get_jack_mode
+STR 0x82ee90 cxd3778gf_get_jack_status_se
+STR 0x82eeb0 cxd3778gf_get_jack_status_btl
+STR 0x82eed0 cxd3778gf_check_jack_status_se
+STR 0x82ef08 cxd3778gf_check_jack_status_btl
+STR 0x82ef28 cxd3778gf_put_headphone_detect_mode
+STR 0x82ef4c cxd3778gf_get_headphone_detect_mode
+STR 0x82ef70 cxd3778gf_put_clock_recovery
+STR 0x82ef90 cxd3778gf_put_playback_latency
+STR 0x82efb0 cxd3778gf_get_playback_latency
+STR 0x82efd0 cxd3778gf_dnc_set_user_ambient_gain
+STR 0x82eff4 cxd3778gf_dnc_mute_canvol
+STR 0x82f010 cxd3778gf_dnc_set_canvol
+STR 0x82f02c snd_soc_cxd3778gf.fade_amount
+STR 0x82f058 snd_soc_cxd3778gf.monvol_wait_ms
+STR 0x82f07c cxd3778gf_switch_initialize
+STR 0x82f0bc cxd3778gf_table_initialize
+STR 0x82f0d8 cxd3778gf_register_write_core
+STR 0x82f0f8 cxd3778gf_register_read_core
+STR 0x82f118 cxd3778gf_ext_register_initialize
+STR 0x82f13c cxd3778gf_register_use_ext_bus
+STR 0x82f15c cxd3778gf_ext_register_finalize
+STR 0x82f17c cxd3778gf_register_write_multiple
+STR 0x82f1a0 cxd3778gf_register_read_multiple
+STR 0x82f1c4 cxd3778gf_register_modify
+STR 0x82f1e0 cxd3778gf_register_write
+STR 0x82f1fc cxd3778gf_register_read
+STR 0x82f214 cxd3778gf_ext_force_shutdown
+STR 0x82f234 cxd3778gf_ext_device_check
+STR 0x82f250 cxd3778gf_ext_change_preamp_gain
+STR 0x82f274 cxd3778gf_ext_init
+STR 0x82f288 cxd3778gf_ext_i2c_resume
+STR 0x82f2a4 cxd3778gf_ext_i2c_suspend
+STR 0x82f2c0 cxd3778gf_ext_enable_i2c_bus
+STR 0x82f2e0 cxd3778gf_ext_i2c_poweroff
+STR 0x82f2fc cxd3778gf_ext_i2c_remove
+STR 0x82f318 cxd3778gf_ext_i2c_probe
+STR 0x82f330 cxd3778gf_ext_reset
+STR 0x82f35c cxd3778gf_ext_start_fmonitor
+STR 0x82f37c cxd3778gf_ext_stop_fmonitor
+STR 0x82f398 cxd3778gf_ext_set_gain_index
+STR 0x82f3b8 cxd3778gf_ext_restore_preamp
+STR 0x82f434 CODEC_CXD3778GF_EXT
+STR 0x82f468 pcm_master_icx_rate_hw_params
+STR 0x82f488 lp_slave_icx_rate_hw_params
+STR 0x82f4a4 dsd_icx_hw_params
+STR 0x82f4b8 pcm_slave_icx_rate_hw_params
+STR 0x8302dc mt8590_dsdenc_hw_params
+STR 0x8302f4 mt8590_dsdenc_shutdown
+STR 0x83030c mt8590_dsdenc_startup
+STR 0x830e94 afe_i2s_out_master_dsd_configurate
+STR 0x830eb8 afe_i2s_in_master_dsd_configurate
+STR 0x833e98 audacc_mod_init
+STR 0x833ea8 audacc_release
+STR 0x833eb8 audacc_ioctl
+STR 0x833ec8 audacc_mod_exit
+STR 0x833ed8 audacc_open
+STR 0x8d5f90 Tcxd3778g
+STR 0x8d5fa6 Tcxd3778g
+STR 0x8d5fc7 Tcxd3778g
+STR 0x8d5fde Tcxd3778g
+STR 0x8d5ffc Tcxd3778g
+STR 0x8d6010 Tcxd3778g
+STR 0x8d602e Tcxd3778g
+STR 0x8d6209 Tcxd3778g
+STR 0x8d6286 Tcxd3778gf
+STR 0x8d629c Tcxd3778gf
+STR 0x8d62b0 Tcxd3778gf
+STR 0x8d62c0 Tcxd3778g
+STR 0x8d62ce Tcxd3778g
+STR 0x8d62e2 Tcxd3778g
+STR 0x8d62f2 Tcxd3778g
+STR 0x8d6303 Tcxd3778g
+STR 0x8d6314 Tcxd3778g
+STR 0x8d632c Tcxd3778g
+STR 0x8d6344 Tcxd3778gf%
+STR 0x8d6352 Tcxd3778gf
+STR 0x8d6364 Tcxd3778gf
+STR 0x8d637a Tcxd3778gf
+STR 0x8d638f Tcxd3778gf
+STR 0x8d63a2 Tcxd3778g
+STR 0x8d63b5 Tcxd3778gf
+STR 0x8d63c8 Tcxd3778gf
+STR 0x8d63dc Tcxd3778gf
+STR 0x8d63ed Tcxd3778gf
+STR 0x8d6404 Tcxd3778gf
+STR 0x8d641c Tcxd3778gf
+STR 0x8d6435 Tcxd3778gf
+STR 0x8d644c Tcxd3778gf
+STR 0x8d6466 Tcxd3778gf
+STR 0x8d6481 Tcxd3778gf
+STR 0x8d649a Tcxd3778gf
+STR 0x8d64b4 Tcxd3778gf
+STR 0x8d64cc Tcxd3778gf
+STR 0x8d64e5 Tcxd3778g
+STR 0x8d64fb Tcxd3778g
+STR 0x8d6511 Tcxd3778g
+STR 0x8d6528 Tcxd3778g
+STR 0x8d6541 Tcxd3778g
+STR 0x8d655a Tcxd3778g
+STR 0x8d6574 Tcxd3778g
+STR 0x8d658d "Tcxd3778g
+STR 0x8d65b1 Tcxd3778g
+STR 0x8d65c7 Tcxd3778g
+STR 0x8d65dd Tcxd3778g
+STR 0x8d65f5 Tcxd3778g
+STR 0x8d660d Tcxd3778g
+STR 0x8d6621 Tcxd3778g
+STR 0x8d6635 Tcxd3778g
+STR 0x8d6649 Tcxd3778g
+STR 0x8d665d Tcxd3778g
+STR 0x8d6674 Tcxd3778g
+STR 0x8d668b Tcxd3778g
+STR 0x8d66a2 Tcxd3778g
+STR 0x8d66b9 Tcxd3778g
+STR 0x8d66cb Tcxd3778g
+STR 0x8d66dd Tcxd3778g
+STR 0x8d66f1 Tcxd3778g
+STR 0x8d6705 Tcxd3778g
+STR 0x8d671a Tcxd3778g
+STR 0x8d672f Tcxd3778g
+STR 0x8d6746 Tcxd3778g
+STR 0x8d675d Tcxd3778g
+STR 0x8d6773 Tcxd3778g
+STR 0x8d6789 Tcxd3778g
+STR 0x8d679d Tcxd3778g
+STR 0x8d67b1 Tcxd3778g
+STR 0x8d67c6 Tcxd3778g
+STR 0x8d67db Tcxd3778g
+STR 0x8d67eb Tcxd3778g
+STR 0x8d67fe Tcxd3778g
+STR 0x8d6810 Tcxd3778g
+STR 0x8d682a Tcxd3778g
+STR 0x8d683a Tcxd3778g
+STR 0x8d684d Tcxd3778g
+STR 0x8d685f Tcxd3778g
+STR 0x8d6884 dsdna
+STR 0x8d689c Tcxd3778g
+STR 0x8d68b3 Tcxd3778g
+STR 0x8d68ca Tcxd3778g
+STR 0x8d68da Tcxd3778g
+STR 0x8d68ea Tcxd3778g
+STR 0x8d68fb Tcxd3778g
+STR 0x8d690c Tcxd3778g
+STR 0x8d6920 Tcxd3778g
+STR 0x8d6934 Tcxd3778g
+STR 0x8d6952 Tcxd3778g
+STR 0x8d6970 Tcxd3778g
+STR 0x8d698f Tcxd3778g
+STR 0x8d69ae Tcxd3778g
+STR 0x8d69c3 Tcxd3778g
+STR 0x8d69d8 Tcxd3778g
+STR 0x8d69e9 Tcxd3778g
+STR 0x8d69fa Tcxd3778g
+STR 0x8d6a0e Tcxd3778g
+STR 0x8d6a24 Tcxd3778gf
+STR 0x8d6a48 Tcxd3778gf
+STR 0x8d6a61 Tcxd3778g
+STR 0x8d6a76 Tcxd3778g
+STR 0x8d6a8c Tcxd3778g
+STR 0x8d6aa3 Tcxd3778g
+STR 0x8d6abb Tcxd3778g
+STR 0x8d6ad3 Tcxd3778g
+STR 0x8d6ae7 Tcxd3778g
+STR 0x8d6afb Tcxd3778g
+STR 0x8d6b12 Tcxd3778g
+STR 0x8d6b29 Tcxd3778g
+STR 0x8d6b3b Tcxd3778g
+STR 0x8d6b5f Tcxd3778g
+STR 0x8d6b71 Tcxd3778g
+STR 0x8d6b86 Tcxd3778g
+STR 0x8d6b9b Tcxd3778g
+STR 0x8d6bad Tcxd3778g
+STR 0x8d6bbf Tcxd3778g
+STR 0x8d6bd2 Tcxd3778g
+STR 0x8d6be2 Tcxd3778g
+STR 0x8d6bf6 Tcxd3778g
+STR 0x8d6c0a Tcxd3778g
+STR 0x8d6c1f Tcxd3778g
+STR 0x8d6c34 Tcxd3778g
+STR 0x8d6c52 Tcxd3778g
+STR 0x8d6c6b Tcxd3778g
+STR 0x8d6c80 Tcxd3778g
+STR 0x8d6d03 Tcxd3778g
+STR 0x8d6d1b Tcxd3778g
+STR 0x8d6d31 Tcxd3778gf
+STR 0x8d6d45 Tcxd3778gf
+STR 0x8d6d5d Tcxd3778gf
+STR 0x8d6d6f Tcxd3778gf
+STR 0x8d6d83 Tcxd3778gf
+STR 0x8d6d95 Tcxd3778gf
+STR 0x8d6da5 Tcxd3778gf
+STR 0x8d6dba Tcxd3778gf
+STR 0x8d6dd1 Tcxd3778gf
+STR 0x8d6de7 Tcxd3778gf
+STR 0x8d6dfa Tcxd3778gf
+STR 0x8d6e0d Tcxd3778gf
+STR 0x8d6e1f Tcxd3778gf
+STR 0x8d6e33 Tcxd3778gf
+STR 0x8d6e48 Tcxd3778gf
+STR 0x8d6e5b Tcxd3778gf
+STR 0x8d6e6e Tcxd3778gf
+STR 0x8d6e7f Tcxd3778gf
+STR 0x8d6e92 Tcxd3778gf
+STR 0x8d6ea4 Tcxd3778gf
+STR 0x8d6ebb Tcxd3778gf
+STR 0x8d6ed2 Tcxd3778gf
+STR 0x8d6ee7 Tcxd3778gf
+STR 0x8d6f01 Tcxd3778gf
+STR 0x8d6f1b Tcxd3778gf
+STR 0x8d6f40 Tcxd3778g
+STR 0x8d6f55 Tcxd3778g
+STR 0x8d6f86 Tcxd3778g
+STR 0x8d6f99 Tcxd3778g
+STR 0x8d6fae Tcxd3778g
+STR 0x8d6fc0 Tcxd3778g
+STR 0x8d6fd1 Tcxd3778g
+STR 0x8d6fe4 Tcxd3778g
+STR 0x8d6ff7 Tcxd3778g
+STR 0x8d700a Tcxd3778g
+STR 0x8d701a Tcxd3778g
+STR 0x8d7028 Tcxd3778g
+STR 0x8d7036 Tcxd3778gf
+STR 0x8d704a Tcxd3778g
+STR 0x8d705d Tcxd3778gf
+STR 0x8d7074 Tcxd3778gf
+STR 0x8d708b Tcxd3778gf
+STR 0x8d70a2 Tcxd3778gf
+STR 0x8d70b8 Tcxd3778gf
+STR 0x8d70ce Tcxd3778g
+STR 0x8d70e0 Tcxd3778g
+STR 0x8d70ed Tcxd3778g
+STR 0x8d70fb Tcxd3778gf
+STR 0x8d7110 Tcxd3778gf
+STR 0x8d7126 Tcxd3778gf
+STR 0x8d713e Tcxd3778g
+STR 0x8d7154 Tcxd3778g
+STR 0x8d716b Tcxd3778g
+STR 0x8d7180 Tcxd3778g
+STR 0x8d7196 Tcxd3778g
+STR 0x8d71ab Tcxd3778gf
+STR 0x8d71bd Tcxd3778gf
+STR 0x8d71d0 Tcxd3778gf
+STR 0x8d71e5 Tcxd3778gf
+STR 0x8d71fa Tcxd3778g
+STR 0x8d7210 Tcxd3778g
+STR 0x8d7226 Tcxd3778g
+STR 0x8d7286 Tcxd3778g
+STR 0x8d72d4 Tcxd3778g
+STR 0x8d72f1 Tcxd3778g
+STR 0x8d7306 Tcxd3778g
+STR 0x8d731c Tcxd3778g
+STR 0x8d7332 Tcxd3778g
+STR 0x901b17 cxd3778g
+STR 0x901b29 cxd3778g
+STR 0x921759 cxd3778g
+STR 0x921776 cxd3778g
+STR 0x933a08 dcxd3778g
+STR 0x933a2a dcxd3778g
+STR 0x94172e Dcxd3778g
+STR 0x94173e dcxd3778g
+STR 0x941750 dcxd3778gf
+STR 0x941763 dcxd3778g
+STR 0x94197a dcxd3778g
+STR 0x94198a dcxd3778gf
+STR 0x94199b dcxd3778g
+STR 0x9419ab dcxd3778g
+STR 0x9419b9 dcxd3778gf
+STR 0x9419cb dcxd3778g
+STR 0x9419ea Dcxd3778g
+STR 0x941a3a Dcxd3778g
+STR 0x941a8b Dcxd3778g
+STR 0x941a9f Dcxd3778g
+STR 0x941ab4 Dcxd3778g
+STR 0x941ad4 dcxd3778g
+STR 0x941ae8 dcxd3778g
+STR 0x9565b9 Bcxd3778g
+STR 0x956644 Bcxd3778g
+STR 0x956659 Bcxd3778g
+STR 0x959698   Table: %08x  DAC: %08x
+STR 0x95d0f0 [%s]: dac_device, retval=%d 
+STR 0x95d110 ****[dac_driver] Unable to device register(%d)
+STR 0x95d580 mt-dac
+STR 0x95d5e8 icx-machine
+STR 0x95d6d4 icx_key
+STR 0x95d6dc icx_carddet
+STR 0x95de08 %s() call icx i2c_register_board_info() fail:%d
+STR 0x95df14 icx_pm_helper
+STR 0x95df24 icx_cradle
+STR 0x9654dc MT_CG_AUDIO_DSD_ENC
+STR 0x965d54 MT_MUX_8BDAC
+STR 0x978b84 Unbalanced IRQ %d wake disable
+STR 0x978c8d 4Unbalanced enable for IRQ %d
+STR 0x97c194 Unbalanced parens
+STR 0x981fe4 bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu
+STR 0x9823f8 balanced_dirty_ratelimit
+STR 0x98e5dc JBD: commit phase 1
+STR 0x98e5f4 JBD: commit phase 2
+STR 0x98e648 JBD: commit phase 3
+STR 0x98e6a8 JBD: commit phase 4
+STR 0x98e6c0 JBD: commit phase 5
+STR 0x98e6d8 JBD: commit phase 6
+STR 0x98e6f0 JBD: commit phase 7
+STR 0x98e708 JBD: commit phase 8
+STR 0x995910 dac_override
+STR 0x995920 dac_read_search
+STR 0x99cc01 3icx_lm3630_i2c_write error ret = %d 
+STR 0x99cc6d 3icx_lm3630_i2c_read error ret = %d 
+STR 0x99cce4 icx_lm3630
+STR 0x99e64d 6%s()[%d] ICX_CRADLE_GET_STATE
+STR 0x99e699 6[icx_cradle] TXD LO
+STR 0x99e6b1 6[icx_cradle] TXD HI
+STR 0x99e6c9 4%s: ICX_CRADLE_DISABLE is unsupported.
+STR 0x99e6f5 4%s: ICX_CRADLE_ENABLE is unsupported.
+STR 0x99e739 6stopping icx_cradle driver.
+STR 0x9b0554 DRIVER=ICX_DRIVER_NOT_MATCH
+STR 0x9bba54 hx8379c_vdo_cmd_icx1288
+STR 0x9d4cdc ******** MT DAC driver probe!! ********
+STR 0x9d4d09 3****[mt_dac_driver] Unable to register driver (%d)
+STR 0x9d4d40 ****[mt_dac_driver] Initialization : DONE 
+STR 0x9d4d6c ******** MT DAC driver shutdown!! ********
+STR 0x9d4d98 ******** MT DAC driver remove!! ********
+STR 0x9d4dc5 3WARNING! MTK 8bit DAC is disabled. But Call %s function.
+STR 0x9d4e00 mt_dac_hal
+STR 0x9d4e0c ../../../../../../kernel/drivers/misc/mediatek/dac/mt8590/mt_dac_hal.c
+STR 0x9f3490 ISINK_PHASE_DLY
+STR 0xa0b7c1 5[MUSB]%s %d: [MUSB] let PHY resample VBUS, 0x6d=%x, 0x6c=%x
+STR 0xa0b800 [MUSB]%s %d: [MUSB] let PHY resample VBUS, 0x6d=%x, 0x6c=%x
+STR 0xa10da8 Sony Corporation
+STR 0xa10dbc Sony Audio Type-B
+STR 0xa10e88 PHASE ERROR: data_size(%d) < data_size_from_cmnd(%d)
+STR 0xa10ec0 PHASE ERROR: conflict data dir(%d,%d),data_size_from_cmnd(%d)
+STR 0xa11b9c *************** DSD ALT = %d
+STR 0xa120b4 sending phase-error status
+STR 0xa12460 SONY    
+STR 0xa13400 [UAC] fill no sound DSD data  @Line %d!
+STR 0xa1380c FORMAT=DSD
+STR 0xa14364 synaptics-icx
+STR 0xa14738 himax-hx8526-icx
+STR 0xa179e4 Sony BTF-Pxn01Z
+STR 0xa17a44 Sony BTF-PG472Z PAL/SECAM
+STR 0xa17a60 Sony BTF-PK467Z NTSC-M-JP
+STR 0xa17a7c Sony BTF-PB463Z NTSC-M
+STR 0xa26a30 md/bitmap: map page allocation failed, hijacking
+STR 0xa2e7cc Phase
+STR 0xa2f128 unbalanced collection at end of report description
+STR 0xa2f15c unbalanced delimiter at end of report description
+STR 0xa301b8 hid_sony
+STR 0xa301c4 Fixing up Sony RF Receiver report descriptor
+STR 0xa301f4 Fixing up Sony Sixaxis report descriptor
+STR 0xa30220 Sony Sixaxis clone detected. Using original report descriptor (size: %d clone; %d new)
+STR 0xa30278 can't alloc sony descriptor
+STR 0xa32930 mixer
+STR 0xa32ff4 Mixers
+STR 0xa3300c ../../../../../../kernel/sound/core/jack.c
+STR 0xa338fc DSD_U8
+STR 0xa33904 DSD_U16_LE
+STR 0xa33910 DSD_U32_LE
+STR 0xa3391c DSD_U16_BE
+STR 0xa33928 DSD_U32_BE
+STR 0xa33a10 [USB]%s:%d dsd_deal_data error:%d
+STR 0xa34c5c PHASE 26
+STR 0xa35529 5[USB]format:%d DSD_U8:%d dsd_dop_type:0x%x dsd_type:0x%x dop_type:0x%x is dop:%d alt_idx:%d
+STR 0xa35824 USB Mixer: usb_id=0x%08x, ctrlif=%i, ctlerr=%i
+STR 0xa35ba0 Headphone
+STR 0xa35bcd 3invalid MIXER UNIT descriptor %d
+STR 0xa35bf0 Mixer Source %d
+STR 0xa35ca5 6usbmixer: master volume quirk for PCM2702 chip
+STR 0xa35cd9 6usbmixer: volume control quirk for Tenx TP6911 Audio Headset
+STR 0xa35dd8 USB Mixer
+STR 0xa35de4 usbmixer
+STR 0xa35df8 headphone
+STR 0xa35fdc Phase Inverter Control
+STR 0xa36304 Headphone Playback
+STR 0xa36318 Headphone Source
+STR 0xa3637c %s jacks
+STR 0xa36520 &mixer->rc_waitq
+STR 0xa365c0 Headphone Playback Switch
+STR 0xa365dc Headphone A Mix Playback Volume
+STR 0xa365fc Headphone B Mix Playback Volume
+STR 0xa36a30 [USB]%s:%d dev:0x%x iface:%d dsd_dop_type:0x%x
+STR 0xa36e44 [USB]KNOT DSD_B bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0xa36e80 [USB]%s:%d DSD TYPE B:88200
+STR 0xa36ea0 [USB]%s:%d DSD TYPE B:176400
+STR 0xa36ec0 [USB]%s:%d DSD TYPE B:352800
+STR 0xa36f5c [USB]KNOT DSD_A bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0xa37008 [USB]%s:%d dsd type:0x%x count:%d rate_min:%d rate_max:%d
+STR 0xa37210 [USB]%s:%d DETECT DSD_TYPE_B
+STR 0xa37254 [USB]%s:%d add dsd fp fail
+STR 0xa37620 jack=%s %x/%x
+STR 0xa37630 jack=%s %x
+STR 0xa383f8 ASoC: machine %s should use snd_soc_register_card()
+STR 0xa384a0 snd_soc_core
+STR 0xa384c8 snd_soc_cache_sync
+STR 0xa384dc snd_soc_jack_notify
+STR 0xa384f0 snd_soc_jack_report
+STR 0xa38504 snd_soc_jack_irq
+STR 0xa38518 snd_soc_dapm_connected
+STR 0xa38530 snd_soc_dapm_input_path
+STR 0xa38548 snd_soc_dapm_output_path
+STR 0xa38564 snd_soc_dapm_walk_done
+STR 0xa3857c snd_soc_dapm_widget_event_done
+STR 0xa3859c snd_soc_dapm_widget_event_start
+STR 0xa385bc snd_soc_dapm_widget_power
+STR 0xa385d8 snd_soc_dapm_done
+STR 0xa385ec snd_soc_dapm_start
+STR 0xa38600 snd_soc_bias_level_done
+STR 0xa38618 snd_soc_bias_level_start
+STR 0xa38634 snd_soc_preg_read
+STR 0xa38648 snd_soc_preg_write
+STR 0xa3865c snd_soc_reg_read
+STR 0xa38670 snd_soc_reg_write
+STR 0xa38fbc &jack->mutex
+STR 0xa38fcc &(&jack->notifier)->rwsem
+STR 0xa39ed8 CXD3778GF
+STR 0xa39ee5 6CXD3778GF: starting driver...
+STR 0xa39f09 6CXD3778GF: volume step : 120
+STR 0xa39f45 3snd_soc_register_codec(): code %d error occurred.
+STR 0xa3a038 DSD064
+STR 0xa3a040 DSD128
+STR 0xa3a048 DSD256
+STR 0xa3a050 snd_soc_cxd3778gf
+STR 0xa3a064 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf.c
+STR 0xa3a150 nc ignore jack state
+STR 0xa3a218 icx timed mute
+STR 0xa3a228 dsd timed mute
+STR 0xa3a260 dsd remastering mute
+STR 0xa3a29c headphone amp
+STR 0xa3a2ac headphone smaster gain mode
+STR 0xa3a2c8 headphone smaster se gain mode
+STR 0xa3a2e8 headphone smaster btl gain mode
+STR 0xa3a308 noise cancel headphone type
+STR 0xa3a324 jack mode
+STR 0xa3a330 jack status se
+STR 0xa3a340 jack status btl
+STR 0xa3a364 headphone detect mode
+STR 0xa3a3fc smaster-se
+STR 0xa3a408 smaster-btl
+STR 0xa3a484 DAI_CXD3778GF_STD
+STR 0xa3a4a4 DAI_CXD3778GF_ICX
+STR 0xa3a4b8 DAI_CXD3778GF_DAC
+STR 0xa3a4cc CODEC_CXD3778GF
+STR 0xa3a628 DSD_ENABLE
+STR 0xa3a788 NS_DAC
+STR 0xa3a8c8 DAC_RSV
+STR 0xa3aeac SMS_DSD_CTRL0
+STR 0xa3aebc SMS_DSD_CTRL1
+STR 0xa3af18 OCDDET_DBTL
+STR 0xa3af54 cxd3778gf_thread
+STR 0xa3afb5 3%s(): Cannot use DSD native by SE because of cxd3778gf's hardware limitation
+STR 0xa3b045 6CXD3778GF: hp(5pin) detect.
+STR 0xa3b065 6CXD3778GF: hp(3pin) detect.
+STR 0xa3b085 6CXD3778GF: hp(4pin) detect.
+STR 0xa3b0a5 6CXD3778GF: antenna detect.
+STR 0xa3b0c5 6CXD3778GF: no hp.
+STR 0xa3b1d8 dsd_mute_high_pri
+STR 0xa3b1ed 3%s(): Unable to create dsd mute workqueues
+STR 0xa3b21d 6CXD3778GF: device ID = 0x%02X
+STR 0xa3b241 6CXD3778GF: revision = 0x%02X
+STR 0xa3b3cc %s: DSD064,mute=%d[ms]
+STR 0xa3b3e4 %s: DSD128,mute=%d[ms]
+STR 0xa3b3fc %s: DSD256,mute=%d[ms]
+STR 0xa3b431 6CXD3778GF: btl detect.
+STR 0xa3b44d 6CXD3778GF: no btl.
+STR 0xa3b4d8 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_control.c
+STR 0xa3b520 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_dnc.c
+STR 0xa3b565 3switch_dev_register(headphone): code %d error occurred.
+STR 0xa3b608 cxd3778gf_ucom
+STR 0xa3b618 cxd3778gf_antenna
+STR 0xa3b62c cxd3778gf_h2w
+STR 0xa3b73c icx_audio_cxd3778gf_data
+STR 0xa3b7b0 ovt_dsd
+STR 0xa3b8f4 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_register.c
+STR 0xa3b941 3cxd3778gf_setup_platform() bid2=%d error
+STR 0xa3bb9d 3GPIO_AU_BTL_5V_EN mode: code %d error occured.
+STR 0xa3bbd1 3GPIO_AU_BTL_5V_EN dir: code %d error occured.
+STR 0xa3bc05 3GPIO_AU_BTL_7V_EN mode: code %d error occured.
+STR 0xa3bc39 3GPIO_AU_BTL_7V_EN dir: code %d error occured.
+STR 0xa3c0b9 3GPIO_HP_BTL_MUTE_ON, mode: code %d error occured.
+STR 0xa3c0f1 3GPIO_HP_BTL_MUTE_ON, dir: code %d error occured.
+STR 0xa3c125 3GPIO_HP_BTL_MUTE_OFF mode: code %d error occured.
+STR 0xa3c15d 3GPIO_HP_BTL_MUTE_OFF dir: code %d error occured.
+STR 0xa3c7e4 %s: ucon <-> cxd3778gf i2c connection error
+STR 0xa3ca58 cxd3778gf_ext_thread
+STR 0xa3cb68 ../../../../../../kernel/sound/soc/codecs/cxd3778gf/cxd3778gf_ext.c
+STR 0xa3cbac CODEC_CXD3778GF_EXT
+STR 0xa3cbcd 3icx_machine_init(): code %d error occurred.
+STR 0xa3cbfc CODEC_CXD3778GF.0-004e
+STR 0xa3cc14 CODEC_CXD3778GF.2-004e
+STR 0xa3cc3c icx_machine
+STR 0xa3cc48 ../../../../../../kernel/sound/soc/mediatek/mt8590/icx-machine-links.c
+STR 0xa3cc90 sony-soc-card
+STR 0xa3cca0 cxd3778gf-hires-out
+STR 0xa3ccc0 cxd3778gf-standard
+STR 0xa3cce0 CXD3778GF_dsdenc
+STR 0xa3ccf4 dsdenc
+STR 0xa3ccfc mt8590-dsdenc
+STR 0xa3cd0c CXD3778GF_ICX_DSD
+STR 0xa3cd20 cxd3778gf-dsd-out
+STR 0xa3cd34 CXD3778GF_ICX_lowpower
+STR 0xa3cd4c cxd3778gf-icx-lowpower
+STR 0xa3cd64 CXD3778GF_ICX_lowpower_test
+STR 0xa3cd80 cxd3778gf-icx-lowpower_test
+STR 0xa3d0ed 3%s() amixer set error clk_value(1[16.384];2[22.579];3[24.576]),extdir_clkinfo.clk_value[%d]
+STR 0xa3d820 %s() fs=0x%x,it will modify AFE_DAC_CON1(0x1204)
+STR 0xa3d8e4 %s() fs=%d, hd_audio=%d, dsd_width=%d, channel=%s
+STR 0xa3d980 %s() : dsd_mode = 0x%x,fmt = 0x%x,ch_num = 0x%x,dsd_width = 0x%x
+STR 0xa3dfc0 MT_STREAM_DSDR
+STR 0xa3e0ac MT_STREAM_DSDW
+STR 0xa3e3e0 %s():CLK_DIV = %d,Mclk_Div = %d,Lrck_Div= %d,DSDBCK = %d
+STR 0xa3e41c %s() sample_rate_idx = %d,mclk_fs = %d,switch_clk = %d,eBitWidth = %d,DSDBCK = %d
+STR 0xa3e66d 4%s() warning: div_mclk_to_bck is 0 in dsd mode
+STR 0xa3e860 %s() cpu_dai id %d, dsdenc_mode %d
+STR 0xa3e884 %s() warning: can't open MT8590_DAI_DSDENC_ID because it has been occupied
+STR 0xa3e8d0 %s() warning: can't open MT8590_DAI_DSDENC_ID because i2s1 has been occupied
+STR 0xa3eae9 4%s() warning: can't output multi channel in dsd mode
+STR 0xa3ed28 ../../../../../../kernel/sound/soc/mediatek/mt8590/mt8590-dsdenc.c
+STR 0xa3f004 mt8590-dsdenc-record
+STR 0xa3f78d 3%s() error: i2s-out id %d doesn't support DSD
+STR 0xa3f7c1 3%s() error: i2s-in id %d doesn't support DSD
+STR 0xa3ff98 AFE_MEM_DSDR
+STR 0xa40038 AFE_MEM_DSDW
+STR 0xa400c1 3%s() call snd_soc_register_codec() return = %d
+STR 0xa40228 %s() call snd_soc_register_codec() return %d
+STR 0xa41065 3%s() error: misc_register audacc failed %d
+STR 0xa41094 &audacc_blockacc
+STR 0xa410a9 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, acc is not running
+STR 0xa410ed 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, bad acc value: 0x%08lx
+STR 0xa41135 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, block write acc is running, can't set new target acc
+STR 0xa41199 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, no more asys irq
+STR 0xa411d9 3%s() error: unknown audacc cmd 0x%08x
+STR 0xa41205 3%s() error: misc_deregister audacc failed %d
+STR 0xa41235 3%s() error: audacc is running
+STR 0xa41259 3%s() error: kzalloc audacc_private failed
+STR 0xa41288 mt8590_audacc
+STR 0xa41298 ../../../../../../kernel/sound/soc/mediatek/mt8590/mt8590-audacc.c
+STR 0xa412dc audacc
+STR 0xa41388 AFE_DAC_CON0
+STR 0xa41398 AFE_DAC_CON1
+STR 0xa413a8 AFE_DAC_CON2
+STR 0xa413b8 AFE_DAC_CON3
+STR 0xa413c8 AFE_DAC_CON4
+STR 0xa413d8 AFE_DAC_CON5
+STR 0xa416d8 AFE_DSDR_BASE
+STR 0xa416e8 AFE_DSDR_CUR
+STR 0xa416f8 AFE_DSDR_END
+STR 0xa41760 AFE_DSDW_BASE
+STR 0xa41770 AFE_DSDW_CUR
+STR 0xa41780 AFE_DSDW_END
+STR 0xa41f34 DSD1_FADER_CON0
+STR 0xa41f44 DSD2_FADER_CON0
+STR 0xa41fa8 DSD_ENC_CON0
+STR 0xa41fb8 DSD_ENC_CON1
+STR 0xa41fc8 DSD_ENC_CON2
+STR 0xa5012c DelayedACKs
+STR 0xa50138 DelayedACKLocked
+STR 0xa5014c DelayedACKLost
+STR 0xa5b318 snd_soc_cache_sync
+STR 0xa5b32c snd_soc_jack_notify
+STR 0xa5b340 snd_soc_jack_report
+STR 0xa5b354 snd_soc_jack_irq
+STR 0xa5b368 snd_soc_dapm_connected
+STR 0xa5b380 snd_soc_dapm_input_path
+STR 0xa5b398 snd_soc_dapm_output_path
+STR 0xa5b3b4 snd_soc_dapm_walk_done
+STR 0xa5b3cc snd_soc_dapm_widget_event_done
+STR 0xa5b3ec snd_soc_dapm_widget_event_start
+STR 0xa5b40c snd_soc_dapm_widget_power
+STR 0xa5b428 snd_soc_dapm_done
+STR 0xa5b43c snd_soc_dapm_start
+STR 0xa5b450 snd_soc_bias_level_done
+STR 0xa5b468 snd_soc_bias_level_start
+STR 0xa5b484 snd_soc_preg_read
+STR 0xa5b498 snd_soc_preg_write
+STR 0xa5b4ac snd_soc_reg_read
+STR 0xa5b4c0 snd_soc_reg_write
+STR 0xa71ddd icx_pm_helper_spm_stat
+STR 0xa7200f icx_key_spm_stat
+STR 0xa726cd register_icx_nvp_func
+STR 0xa7efde icx_cradle_get_accessary_status
+STR 0xa7effe icx_cradle_register_event_notifier
+STR 0xa8584d icx_pm_helper_bid3
+STR 0xa85860 icx_pm_helper_bid2
+STR 0xa85873 icx_pm_helper_ship
+STR 0xa85886 icx_pm_helper_modelid
+STR 0xa8589c icx_pm_helper_sysinfo
+STR 0xa858b2 icx_pm_helper_boot_option
+STR 0xa858cc icx_pm_helper_boot_reason
+STR 0xa86f2e unregister_sound_mixer
+STR 0xa86f85 register_sound_mixer
+STR 0xa873e6 snd_jack_report
+STR 0xa873f6 snd_jack_set_key
+STR 0xa87407 snd_jack_set_parent
+STR 0xa8741b snd_jack_new
+STR 0xa87767 snd_pcm_hw_rule_noresample
+STR 0xa87dca snd_soc_of_parse_daifmt
+STR 0xa87de2 snd_soc_of_parse_audio_routing
+STR 0xa87e01 snd_soc_of_parse_card_name
+STR 0xa87e1c snd_soc_unregister_component
+STR 0xa87e39 snd_soc_register_component
+STR 0xa87e54 snd_soc_unregister_codec
+STR 0xa87e6d snd_soc_register_codec
+STR 0xa87e84 snd_soc_unregister_platform
+STR 0xa87ea0 snd_soc_lookup_platform
+STR 0xa87eb8 snd_soc_remove_platform
+STR 0xa87ed0 snd_soc_register_platform
+STR 0xa87eea snd_soc_add_platform
+STR 0xa87eff snd_soc_unregister_card
+STR 0xa87f17 snd_soc_register_card
+STR 0xa87f2d snd_soc_dai_digital_mute
+STR 0xa87f46 snd_soc_dai_set_tristate
+STR 0xa87f5f snd_soc_dai_set_channel_map
+STR 0xa87f7b snd_soc_dai_set_tdm_slot
+STR 0xa87f94 snd_soc_dai_set_fmt
+STR 0xa87fa8 snd_soc_codec_set_pll
+STR 0xa87fbe snd_soc_dai_set_pll
+STR 0xa87fd2 snd_soc_dai_set_clkdiv
+STR 0xa87fe9 snd_soc_codec_set_sysclk
+STR 0xa88002 snd_soc_dai_set_sysclk
+STR 0xa88019 snd_soc_put_strobe
+STR 0xa8802c snd_soc_get_strobe
+STR 0xa8803f snd_soc_put_xr_sx
+STR 0xa88051 snd_soc_get_xr_sx
+STR 0xa88063 snd_soc_info_xr_sx
+STR 0xa88076 snd_soc_bytes_put
+STR 0xa88088 snd_soc_bytes_get
+STR 0xa8809a snd_soc_bytes_info
+STR 0xa880ad snd_soc_limit_volume
+STR 0xa880c2 snd_soc_get_volsw_range
+STR 0xa880da snd_soc_put_volsw_range
+STR 0xa880f2 snd_soc_info_volsw_range
+STR 0xa8810b snd_soc_put_volsw_s8
+STR 0xa88120 snd_soc_get_volsw_s8
+STR 0xa88135 snd_soc_info_volsw_s8
+STR 0xa8814b snd_soc_put_volsw_sx
+STR 0xa88160 snd_soc_get_volsw_sx
+STR 0xa88175 snd_soc_put_volsw
+STR 0xa88187 snd_soc_get_volsw
+STR 0xa88199 snd_soc_info_volsw
+STR 0xa881ac snd_soc_info_volsw_ext
+STR 0xa881c3 snd_soc_info_enum_ext
+STR 0xa881d9 snd_soc_put_value_enum_double
+STR 0xa881f7 snd_soc_get_value_enum_double
+STR 0xa88215 snd_soc_put_enum_double
+STR 0xa8822d snd_soc_get_enum_double
+STR 0xa88245 snd_soc_info_enum_double
+STR 0xa8825e snd_soc_add_dai_controls
+STR 0xa88277 snd_soc_add_card_controls
+STR 0xa88291 snd_soc_add_platform_controls
+STR 0xa882af snd_soc_add_codec_controls
+STR 0xa882ca snd_soc_cnew
+STR 0xa882d7 snd_soc_set_runtime_hwparams
+STR 0xa882f4 snd_soc_test_bits
+STR 0xa88306 snd_soc_update_bits_locked
+STR 0xa88321 snd_soc_update_bits
+STR 0xa88335 snd_soc_bulk_write_raw
+STR 0xa8834c snd_soc_write
+STR 0xa8835a snd_soc_read
+STR 0xa88367 snd_soc_free_ac97_codec
+STR 0xa8837f snd_soc_new_ac97_codec
+STR 0xa88396 snd_soc_platform_write
+STR 0xa883ad snd_soc_platform_read
+STR 0xa883c3 snd_soc_codec_writable_register
+STR 0xa883e3 snd_soc_codec_readable_register
+STR 0xa88403 snd_soc_codec_volatile_register
+STR 0xa88423 snd_soc_pm_ops
+STR 0xa88432 snd_soc_poweroff
+STR 0xa88443 snd_soc_resume
+STR 0xa88452 snd_soc_suspend
+STR 0xa88462 snd_soc_get_pcm_runtime
+STR 0xa8847a snd_soc_get_dai_substream
+STR 0xa88494 snd_soc_debugfs_root
+STR 0xa884a9 snd_soc_dapm_free
+STR 0xa884bb snd_soc_dapm_ignore_suspend
+STR 0xa884d7 snd_soc_dapm_get_pin_status
+STR 0xa884f3 snd_soc_dapm_nc_pin
+STR 0xa88507 snd_soc_dapm_disable_pin
+STR 0xa88520 snd_soc_dapm_force_enable_pin
+STR 0xa8853e snd_soc_dapm_enable_pin
+STR 0xa88556 snd_soc_dapm_new_controls
+STR 0xa88570 snd_soc_dapm_put_pin_switch
+STR 0xa8858c snd_soc_dapm_get_pin_switch
+STR 0xa885a8 snd_soc_dapm_info_pin_switch
+STR 0xa885c5 snd_soc_dapm_put_value_enum_double
+STR 0xa885e8 snd_soc_dapm_get_value_enum_double
+STR 0xa8860b snd_soc_dapm_put_enum_virt
+STR 0xa88626 snd_soc_dapm_get_enum_virt
+STR 0xa88641 snd_soc_dapm_put_enum_double
+STR 0xa8865e snd_soc_dapm_get_enum_double
+STR 0xa8867b snd_soc_dapm_put_volsw
+STR 0xa88692 snd_soc_dapm_get_volsw
+STR 0xa886a9 snd_soc_dapm_new_widgets
+STR 0xa886c2 snd_soc_dapm_weak_routes
+STR 0xa886db snd_soc_dapm_del_routes
+STR 0xa886f3 snd_soc_dapm_add_routes
+STR 0xa8870b snd_soc_dapm_sync
+STR 0xa8871d snd_soc_dapm_mixer_update_power
+STR 0xa8873d snd_soc_dapm_mux_update_power
+STR 0xa887b3 snd_soc_jack_notifier_unregister
+STR 0xa887d4 snd_soc_jack_notifier_register
+STR 0xa887f3 snd_soc_jack_add_pins
+STR 0xa88809 snd_soc_jack_get_type
+STR 0xa8881f snd_soc_jack_add_zones
+STR 0xa88836 snd_soc_jack_report
+STR 0xa8884a snd_soc_jack_new
+STR 0xa8885b snd_soc_default_writable_register
+STR 0xa8887d snd_soc_default_readable_register
+STR 0xa8889f snd_soc_default_volatile_register
+STR 0xa888c1 snd_soc_cache_sync
+STR 0xa888d4 snd_soc_cache_write
+STR 0xa888e8 snd_soc_cache_read
+STR 0xa888fb snd_soc_params_to_bclk
+STR 0xa88912 snd_soc_calc_bclk
+STR 0xa88924 snd_soc_params_to_frame_size
+STR 0xa88941 snd_soc_calc_frame_size
+STR 0xa88959 snd_soc_platform_trigger
+STR 0xa88972 snd_soc_dpcm_can_be_params
+STR 0xa8898d snd_soc_dpcm_can_be_free_stop
+STR 0xa889ab snd_soc_dpcm_be_set_state
+STR 0xa889c5 snd_soc_dpcm_be_get_state
+STR 0xa889df snd_soc_dpcm_get_substream
+STR 0xa889fa snd_soc_dpcm_be_can_update
+STR 0xa88a15 snd_soc_dpcm_fe_can_update
+STR 0xa88a44 snd_soc_codec_set_cache_io
+STR 0xa88a5f cxd3778gf_register_electrostatic_damage_repairer
+STR 0xa88a90 cxd3778gf_register_dnc_module
+STR 0xad8fa4 CODEC_CXD3778GF
+STR 0xad8ff4 CODEC_CXD3778GF_EXT
+STR 0xad901c icx_lm3630
+STR 0xad904c Si4708icx
+STR 0xad9158 synaptics-icx
+STR 0xad9180 himax-hx8526-icx
+KERNEL wm1_kernel_xz_3f14.bin size=12046528 sha256=bc7adc360fc6885449c9475a009dc7c81f2d61c79547c5398f7c5a148a61ec43
+STR 0x795190 icx_power_init
+STR 0x7951a0 cxd3778gf_ext_hwinit
+STR 0x7951b8 icx_audio_i2c_devs_init
+STR 0x7951d0 icx_cradle_init
+STR 0x7951e0 icx_bl_init
+STR 0x7951ec icx_radio_init
+STR 0x795558 mt_eint_snap_status_icx
+STR 0x79557c eint.debug_eint_icx
+STR 0x79aa94 icx_nfc_i2c_devs_init
+STR 0x7aa9c8 "bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu", REC->bdi, REC->write_bw, REC->avg_write_bw, REC->dirty_rate, REC->dirty_ratelimit, REC->task_ratelimit, REC->balanced_dirty_ratelimit
+STR 0x7ca905 ataTaza[aea;ajaaaVa)b'b+b+dMd[d]dtdvdrdsd}dudfd
+STR 0x7ca939 d^d\dKdSd`dPd
+STR 0x7e2410 icx_lm3630_enable
+STR 0x7e2424 icx_lm3630
+STR 0x7e376c icx_cradle_init
+STR 0x7e377c icx_cradle_ioctl
+STR 0x7e37b8 icx_cradle_probe
+STR 0x7f58f8 mt_dac_set
+STR 0x7fa0b8 pmic_chr_type_det_icx.dpdm_probe_wait_ms
+STR 0x7fa0e4 pmic_chr_type_det_icx.debug
+STR 0x803b54 synaptics-icx
+STR 0x803e88 himax-hx8526-icx
+STR 0x8065ac icx_get_bid
+STR 0x8065b8 icx_pm_helper_susped
+STR 0x8065d0 icx_pm_helper_resume_lock_ms_store
+STR 0x8065f4 icx_pm_helper_resume_lock_cancel_store
+STR 0x80661c icx_pm_helper_force_power_off_store
+STR 0x806640 icx_pm_helper_probe
+STR 0x806660 icx_pm_helper_resume
+STR 0x806678 icx_pm_helper_init
+STR 0x80668c icx_pm_helper_exit
+STR 0x8066a0 icx_pm_helper_raise_resume_uevent
+STR 0x8066c4 icx_pm_helper_shutdown_remove
+STR 0x8066e4 icx_pm_helper_shutdown
+STR 0x8066fc icx_pm_helper_remove
+STR 0x806714 icx_pm_helper
+STR 0x806724 icx_pm_helper.icx_bid3
+STR 0x80673c icx_pm_helper.icx_bid2
+STR 0x806754 icx_pm_helper.icx_ship
+STR 0x80676c icx_pm_helper.icx_modelid
+STR 0x806788 icx_pm_helper.icx_sysinfo
+STR 0x8067a4 icx_pm_helper.icx_boot_option
+STR 0x8067c4 icx_pm_helper.icx_boot_reason
+STR 0x8067e4 icx_pm_helper.debug
+STR 0x80d6ec dsd_deal_data
+STR 0x810664 snd_usb_mixer_interrupt_v2
+STR 0x8107d0 fill_playback_urb_dsd_dop
+STR 0x810980 snd_get_dsd_type
+STR 0x810994 snd_set_dsd_audio_fmt
+STR 0x8109f4 snd_force_create_dsd_node
+STR 0x810d2c snd_soc_core.pmdown_time
+STR 0x810dac "jack=%s %x", __get_str(name), (int)REC->val
+STR 0x810ddc "jack=%s %x/%x", __get_str(name), (int)REC->val, (int)REC->mask
+STR 0x81138c cxd3778gf_init
+STR 0x81139c cxd3778gf_get_headphone_detect_mode_control
+STR 0x8113c8 cxd3778gf_put_icx_dsd_remastering_mute_control
+STR 0x8113f8 cxd3778gf_put_playback_latency_control
+STR 0x811420 cxd3778gf_get_playback_latency_control
+STR 0x811448 cxd3778gf_put_debug_test_control
+STR 0x81146c cxd3778gf_get_debug_test_control
+STR 0x811490 cxd3778gf_put_clock_recovery_control
+STR 0x8114b8 cxd3778gf_get_clock_recovery_control
+STR 0x8114e0 cxd3778gf_put_headphone_detect_mode_control
+STR 0x81150c cxd3778gf_put_deep_early_suspend_control
+STR 0x811538 cxd3778gf_get_deep_early_suspend_control
+STR 0x811564 cxd3778gf_put_standby_control
+STR 0x811584 cxd3778gf_get_standby_control
+STR 0x8115a4 cxd3778gf_put_jack_mode_control
+STR 0x8115c4 cxd3778gf_get_jack_mode_control
+STR 0x8115e4 cxd3778gf_put_headphone_type_control
+STR 0x81160c cxd3778gf_get_headphone_type_control
+STR 0x811634 cxd3778gf_put_headphone_smaster_se_gain_mode_control
+STR 0x81166c cxd3778gf_get_headphone_smaster_se_gain_mode_control
+STR 0x8116a4 cxd3778gf_put_headphone_smaster_btl_gain_mode_control
+STR 0x8116dc cxd3778gf_get_headphone_smaster_btl_gain_mode_control
+STR 0x811714 cxd3778gf_put_headphone_amp_control
+STR 0x811738 cxd3778gf_get_headphone_amp_control
+STR 0x81175c cxd3778gf_put_input_device_control
+STR 0x811780 cxd3778gf_get_input_device_control
+STR 0x8117a4 cxd3778gf_put_output_device_control
+STR 0x8117c8 cxd3778gf_get_output_device_control
+STR 0x8117ec cxd3778gf_get_icx_dsd_remastering_mute_control
+STR 0x81181c cxd3778gf_put_std_fader_mute_control
+STR 0x811844 cxd3778gf_get_std_fader_mute_control
+STR 0x81186c cxd3778gf_put_icx_fader_mute_control
+STR 0x811894 cxd3778gf_get_icx_fader_mute_control
+STR 0x8118bc cxd3778gf_put_dsd_timed_mute_control
+STR 0x8118e4 cxd3778gf_get_dsd_timed_mute_control
+STR 0x81190c cxd3778gf_put_icx_timed_mute_control
+STR 0x811934 cxd3778gf_get_icx_timed_mute_control
+STR 0x81195c cxd3778gf_put_std_timed_mute_control
+STR 0x811984 cxd3778gf_get_std_timed_mute_control
+STR 0x8119ac cxd3778gf_put_timed_mute_control
+STR 0x8119d0 cxd3778gf_get_timed_mute_control
+STR 0x8119f4 cxd3778gf_put_analog_stream_mute_control
+STR 0x811a20 cxd3778gf_get_analog_stream_mute_control
+STR 0x811a4c cxd3778gf_put_analog_playback_mute_control
+STR 0x811a78 cxd3778gf_get_analog_playback_mute_control
+STR 0x811aa4 cxd3778gf_put_capture_mute_control
+STR 0x811ac8 cxd3778gf_get_capture_mute_control
+STR 0x811aec cxd3778gf_put_playback_mute_control
+STR 0x811b10 cxd3778gf_get_playback_mute_control
+STR 0x811b34 cxd3778gf_put_master_gain_control
+STR 0x811b58 cxd3778gf_get_master_gain_control
+STR 0x811b7c cxd3778gf_put_r_balance_volume_control
+STR 0x811ba4 cxd3778gf_get_r_balance_volume_control
+STR 0x811bcc cxd3778gf_put_l_balance_volume_control
+STR 0x811bf4 cxd3778gf_get_l_balance_volume_control
+STR 0x811c1c cxd3778gf_put_master_volume_control
+STR 0x811c40 cxd3778gf_get_master_volume_control
+STR 0x811c64 cxd3778gf_put_sound_effect_control
+STR 0x811c88 cxd3778gf_get_sound_effect_control
+STR 0x811cac cxd3778gf_put_base_noise_cancel_gain_save_control
+STR 0x811ce0 cxd3778gf_put_base_noise_cancel_gain_right_control
+STR 0x811d14 cxd3778gf_put_base_noise_cancel_gain_left_control
+STR 0x811d48 cxd3778gf_get_base_noise_cancel_gain_right_control
+STR 0x811d7c cxd3778gf_get_base_noise_cancel_gain_left_control
+STR 0x811db0 cxd3778gf_put_user_noise_cancel_gain_control
+STR 0x811de0 cxd3778gf_get_user_noise_cancel_gain_control
+STR 0x811e10 cxd3778gf_get_noise_cancel_status_control
+STR 0x811e3c cxd3778gf_put_noise_cancel_mode_control
+STR 0x811e64 cxd3778gf_get_noise_cancel_mode_control
+STR 0x811e8c cxd3778gf_codec_probe
+STR 0x812624 cxd3778gf_i2c_probe
+STR 0x812658 cxd3778gf_icx_dai_set_fmt
+STR 0x812674 cxd3778gf_std_dai_set_fmt
+STR 0x8127e8 CODEC_CXD3778GF
+STR 0x812818 snd_soc_cxd3778gf.timed_mute_ms
+STR 0x812844 cxd3778gf_timer_initialize
+STR 0x812874 dsdif_pass_change
+STR 0x812898 do_dsd_mute_termination_work
+STR 0x8128e0 cxd3778gf_register_dnc_module
+STR 0x812900 cxd3778gf_write_multiple_recovery
+STR 0x812924 get_jack_status_se
+STR 0x812938 cxd3778gf_core_initialize
+STR 0x812964 cxd3778gf_startup
+STR 0x812978 cxd3778gf_shutdown
+STR 0x81298c cxd3778gf_set_icx_pcm_setting
+STR 0x8129ac cxd3778gf_set_icx_dsd_setting
+STR 0x8129cc cxd3778gf_set_icx_playback_dai_rate
+STR 0x8129f0 cxd3778gf_set_std_playback_dai_rate
+STR 0x812a14 cxd3778gf_set_icx_playback_dai_format
+STR 0x812a3c cxd3778gf_set_std_playback_dai_format
+STR 0x812a64 cxd3778gf_set_std_playback_dai_free
+STR 0x812a88 cxd3778gf_put_noise_cancel_mode
+STR 0x812aa8 cxd3778gf_get_noise_cancel_mode
+STR 0x812ac8 cxd3778gf_get_noise_cancel_status
+STR 0x812aec cxd3778gf_put_user_noise_cancel_gain
+STR 0x812b14 cxd3778gf_get_user_noise_cancel_gain
+STR 0x812b3c cxd3778gf_put_base_noise_cancel_gain
+STR 0x812b64 cxd3778gf_get_base_noise_cancel_gain
+STR 0x812b8c cxd3778gf_exit_base_noise_cancel_gain_adjustment
+STR 0x812bc0 cxd3778gf_put_user_ambient_gain
+STR 0x812be0 cxd3778gf_put_sound_effect
+STR 0x812bfc cxd3778gf_get_sound_effect
+STR 0x812c18 cxd3778gf_put_master_volume
+STR 0x812c34 cxd3778gf_get_master_volume
+STR 0x812c50 cxd3778gf_put_l_balance_volume
+STR 0x812c70 cxd3778gf_put_r_balance_volume
+STR 0x812c90 cxd3778gf_get_l_balance_volume
+STR 0x812cb0 cxd3778gf_get_r_balance_volume
+STR 0x812cd0 cxd3778gf_put_master_gain
+STR 0x812cec cxd3778gf_get_master_gain
+STR 0x812d08 cxd3778gf_put_playback_mute
+STR 0x812d24 cxd3778gf_get_playback_mute
+STR 0x812d40 cxd3778gf_put_capture_mute
+STR 0x812d5c cxd3778gf_get_capture_mute
+STR 0x812d78 cxd3778gf_put_analog_playback_mute
+STR 0x812d9c cxd3778gf_get_analog_playback_mute
+STR 0x812dc0 cxd3778gf_put_analog_stream_mute
+STR 0x812de4 cxd3778gf_get_analog_stream_mute
+STR 0x812e08 cxd3778gf_put_icx_fader_mute
+STR 0x812e28 cxd3778gf_get_icx_fader_mute
+STR 0x812e48 cxd3778gf_put_std_fader_mute
+STR 0x812e68 cxd3778gf_get_std_fader_mute
+STR 0x812e98 cxd3778gf_put_dsd_remastering_mute
+STR 0x812ebc cxd3778gf_get_dsd_remastering_mute
+STR 0x812ee0 cxd3778gf_put_input_device
+STR 0x812efc cxd3778gf_get_input_device
+STR 0x812f18 cxd3778gf_put_output_device
+STR 0x812f34 cxd3778gf_get_output_device
+STR 0x812f50 cxd3778gf_put_headphone_amp
+STR 0x812f6c cxd3778gf_get_headphone_amp
+STR 0x812f88 cxd3778gf_put_headphone_smaster_se_gain_mode
+STR 0x812fb8 cxd3778gf_get_headphone_smaster_se_gain_mode
+STR 0x812fe8 cxd3778gf_put_headphone_smaster_btl_gain_mode
+STR 0x813018 cxd3778gf_get_headphone_smaster_btl_gain_mode
+STR 0x813048 cxd3778gf_put_headphone_type
+STR 0x813068 cxd3778gf_get_headphone_type
+STR 0x813088 cxd3778gf_put_jack_mode
+STR 0x8130a0 cxd3778gf_get_jack_mode
+STR 0x8130b8 cxd3778gf_get_jack_status_se
+STR 0x8130d8 cxd3778gf_get_jack_status_btl
+STR 0x8130f8 cxd3778gf_check_jack_status_se
+STR 0x813130 cxd3778gf_check_jack_status_btl
+STR 0x813150 cxd3778gf_put_headphone_detect_mode
+STR 0x813174 cxd3778gf_get_headphone_detect_mode
+STR 0x813198 cxd3778gf_put_clock_recovery
+STR 0x8131b8 snd_soc_cxd3778gf.fade_amount
+STR 0x8131e4 snd_soc_cxd3778gf.monvol_wait_ms
+STR 0x813208 cxd3778gf_switch_initialize
+STR 0x813248 cxd3778gf_table_initialize
+STR 0x813264 cxd3778gf_register_write_core
+STR 0x813284 cxd3778gf_register_read_core
+STR 0x8132a4 cxd3778gf_register_use_ext_bus
+STR 0x8132c4 cxd3778gf_register_write_multiple
+STR 0x8132e8 cxd3778gf_register_read_multiple
+STR 0x81330c cxd3778gf_register_modify
+STR 0x813328 cxd3778gf_register_write
+STR 0x813344 cxd3778gf_register_read
+STR 0x81335c cxd3778gf_ext_force_shutdown
+STR 0x81337c cxd3778gf_ext_device_check
+STR 0x813398 cxd3778gf_ext_change_preamp_gain
+STR 0x8133bc cxd3778gf_ext_init
+STR 0x8133d0 cxd3778gf_ext_enable_i2c_bus
+STR 0x8133f0 cxd3778gf_ext_i2c_poweroff
+STR 0x81340c cxd3778gf_ext_i2c_remove
+STR 0x813428 cxd3778gf_ext_i2c_probe
+STR 0x813440 cxd3778gf_ext_reset
+STR 0x81346c cxd3778gf_ext_start_fmonitor
+STR 0x81348c cxd3778gf_ext_stop_fmonitor
+STR 0x8134a8 cxd3778gf_ext_set_gain_index
+STR 0x8134c8 cxd3778gf_ext_restore_preamp
+STR 0x813544 CODEC_CXD3778GF_EXT
+STR 0x81402c mt8590_dsdenc_startup
+STR 0x814370 afe_i2s_out_master_dsd_configurate
+STR 0x814394 afe_i2s_in_master_dsd_configurate
+STR 0x817738 audacc_mod_init
+STR 0x817748 audacc_ioctl
+STR 0x817758 audacc_mod_exit
+STR 0x817768 audacc_open
+STR 0x8b463d Tcxd3778g
+STR 0x8b4652 Tcxd3778g
+STR 0x8b4673 Tcxd3778g
+STR 0x8b4689 Tcxd3778g
+STR 0x8b46a7 Tcxd3778g
+STR 0x8b46ba Tcxd3778g
+STR 0x8b46d9 Tcxd3778g
+STR 0x8b48bf Tcxd3778g
+STR 0x8b4933 Tcxd3778gf
+STR 0x8b4948 Tcxd3778gf
+STR 0x8b495c Tcxd3778gf
+STR 0x8b496c Tcxd3778g
+STR 0x8b497a Tcxd3778g
+STR 0x8b498e Tcxd3778g
+STR 0x8b499e Tcxd3778g
+STR 0x8b49b0 Tcxd3778g
+STR 0x8b49c2 Tcxd3778g
+STR 0x8b49da Tcxd3778g
+STR 0x8b49f2 Tcxd3778gf,
+STR 0x8b4a00 Tcxd3778gf
+STR 0x8b4a12 Tcxd3778gf
+STR 0x8b4a28 Tcxd3778gf
+STR 0x8b4a3d Tcxd3778gf
+STR 0x8b4a50 Tcxd3778g
+STR 0x8b4a63 Tcxd3778gf
+STR 0x8b4a76 Tcxd3778gf
+STR 0x8b4a8a Tcxd3778gf
+STR 0x8b4a9b Tcxd3778gf
+STR 0x8b4ab2 Tcxd3778gf
+STR 0x8b4aca Tcxd3778gf
+STR 0x8b4ae3 Tcxd3778gf
+STR 0x8b4afa Tcxd3778gf
+STR 0x8b4b14 Tcxd3778gf
+STR 0x8b4b2f Tcxd3778gf
+STR 0x8b4b48 Tcxd3778gf
+STR 0x8b4b62 Tcxd3778gf
+STR 0x8b4b7a Tcxd3778gf
+STR 0x8b4b93 Tcxd3778g
+STR 0x8b4ba9 Tcxd3778g
+STR 0x8b4bbf Tcxd3778g
+STR 0x8b4bd5 Tcxd3778g
+STR 0x8b4bee Tcxd3778g
+STR 0x8b4c07 Tcxd3778g
+STR 0x8b4c21 Tcxd3778g
+STR 0x8b4c3a "Tcxd3778g
+STR 0x8b4c5e Tcxd3778g
+STR 0x8b4c74 Tcxd3778g
+STR 0x8b4c8a Tcxd3778g
+STR 0x8b4ca2 Tcxd3778g
+STR 0x8b4cba Tcxd3778g
+STR 0x8b4cce Tcxd3778g
+STR 0x8b4ce2 Tcxd3778g
+STR 0x8b4cf6 Tcxd3778g
+STR 0x8b4d0a Tcxd3778g
+STR 0x8b4d21 Tcxd3778g
+STR 0x8b4d38 Tcxd3778g
+STR 0x8b4d4f Tcxd3778g
+STR 0x8b4d66 Tcxd3778g
+STR 0x8b4d78 Tcxd3778g
+STR 0x8b4d8a Tcxd3778g
+STR 0x8b4d9e Tcxd3778g
+STR 0x8b4db2 Tcxd3778g
+STR 0x8b4dc7 Tcxd3778g
+STR 0x8b4ddc Tcxd3778g
+STR 0x8b4df3 Tcxd3778g
+STR 0x8b4e0a Tcxd3778g
+STR 0x8b4e20 Tcxd3778g
+STR 0x8b4e36 Tcxd3778g
+STR 0x8b4e4a Tcxd3778g
+STR 0x8b4e5e Tcxd3778g
+STR 0x8b4e73 Tcxd3778g
+STR 0x8b4e88 Tcxd3778g
+STR 0x8b4e98 Tcxd3778g
+STR 0x8b4eab Tcxd3778g
+STR 0x8b4ebd Tcxd3778g
+STR 0x8b4ed7 Tcxd3778g
+STR 0x8b4ee7 Tcxd3778g
+STR 0x8b4efa Tcxd3778g
+STR 0x8b4f0c Tcxd3778g
+STR 0x8b4f32 dsdna
+STR 0x8b4f4b Tcxd3778g
+STR 0x8b4f62 Tcxd3778g
+STR 0x8b4f79 Tcxd3778g
+STR 0x8b4f89 Tcxd3778g
+STR 0x8b4f99 Tcxd3778g
+STR 0x8b4faa Tcxd3778g
+STR 0x8b4fbb Tcxd3778g
+STR 0x8b4fd0 Tcxd3778g
+STR 0x8b4fe5 Tcxd3778g
+STR 0x8b5003 Tcxd3778g
+STR 0x8b5021 Tcxd3778g
+STR 0x8b5040 Tcxd3778g
+STR 0x8b505f Tcxd3778g
+STR 0x8b5075 Tcxd3778g
+STR 0x8b508b Tcxd3778g
+STR 0x8b509c Tcxd3778g
+STR 0x8b50ad Tcxd3778g
+STR 0x8b50c1 Tcxd3778g
+STR 0x8b50d7 Tcxd3778gf
+STR 0x8b50fb Tcxd3778gf
+STR 0x8b5114 Tcxd3778g
+STR 0x8b5129 Tcxd3778g
+STR 0x8b513f Tcxd3778g
+STR 0x8b5156 Tcxd3778g
+STR 0x8b516f Tcxd3778g
+STR 0x8b5188 Tcxd3778g
+STR 0x8b519c Tcxd3778g
+STR 0x8b51b0 Tcxd3778g
+STR 0x8b51c7 Tcxd3778g
+STR 0x8b51de Tcxd3778g
+STR 0x8b51f0 Tcxd3778g
+STR 0x8b5214 Tcxd3778g
+STR 0x8b5226 Tcxd3778g
+STR 0x8b523a Tcxd3778g
+STR 0x8b524f Tcxd3778g
+STR 0x8b5261 Tcxd3778g
+STR 0x8b5273 Tcxd3778g
+STR 0x8b5286 Tcxd3778g
+STR 0x8b5296 Tcxd3778g
+STR 0x8b52aa Tcxd3778g
+STR 0x8b52be Tcxd3778g
+STR 0x8b52d3 Tcxd3778g
+STR 0x8b52e8 Tcxd3778g
+STR 0x8b5306 Tcxd3778g
+STR 0x8b531f Tcxd3778g
+STR 0x8b5335 Tcxd3778g
+STR 0x8b53b7 Tcxd3778g
+STR 0x8b53ce Tcxd3778g
+STR 0x8b53e4 Tcxd3778gf
+STR 0x8b53f8 Tcxd3778gf
+STR 0x8b5410 Tcxd3778gf
+STR 0x8b5422 Tcxd3778gf
+STR 0x8b5436 Tcxd3778gf
+STR 0x8b5448 Tcxd3778gf
+STR 0x8b5458 Tcxd3778gf
+STR 0x8b546d Tcxd3778gf
+STR 0x8b5484 Tcxd3778gf
+STR 0x8b549a Tcxd3778gf
+STR 0x8b54ad Tcxd3778gf
+STR 0x8b54c0 Tcxd3778gf
+STR 0x8b54d2 Tcxd3778gf
+STR 0x8b54e6 Tcxd3778gf
+STR 0x8b54fb Tcxd3778gf
+STR 0x8b550e Tcxd3778gf
+STR 0x8b5521 Tcxd3778gf
+STR 0x8b5532 Tcxd3778gf
+STR 0x8b5545 Tcxd3778gf
+STR 0x8b5557 Tcxd3778gf
+STR 0x8b556e Tcxd3778gf
+STR 0x8b5584 Tcxd3778gf
+STR 0x8b5599 Tcxd3778gf
+STR 0x8b55b4 Tcxd3778gf
+STR 0x8b55ce Tcxd3778gf
+STR 0x8b55f4 Tcxd3778g
+STR 0x8b5608 Tcxd3778g
+STR 0x8b563a Tcxd3778g
+STR 0x8b564c Tcxd3778g
+STR 0x8b5660 Tcxd3778g
+STR 0x8b5672 Tcxd3778g
+STR 0x8b5683 Tcxd3778g
+STR 0x8b5696 Tcxd3778g
+STR 0x8b56aa Tcxd3778g
+STR 0x8b56bd Tcxd3778g
+STR 0x8b56cd Tcxd3778g
+STR 0x8b56db Tcxd3778g
+STR 0x8b56e9 Tcxd3778gf
+STR 0x8b56fd Tcxd3778g
+STR 0x8b5710 Tcxd3778gf
+STR 0x8b5727 Tcxd3778gf
+STR 0x8b573e Tcxd3778gf
+STR 0x8b5755 Tcxd3778gf
+STR 0x8b576b Tcxd3778gf
+STR 0x8b5782 Tcxd3778g
+STR 0x8b5795 Tcxd3778g
+STR 0x8b57a2 Tcxd3778g
+STR 0x8b57b0 Tcxd3778gf
+STR 0x8b57c5 Tcxd3778gf
+STR 0x8b57db Tcxd3778gf
+STR 0x8b57f3 Tcxd3778g
+STR 0x8b5809 Tcxd3778g
+STR 0x8b5820 Tcxd3778g
+STR 0x8b5835 Tcxd3778g
+STR 0x8b584b Tcxd3778g
+STR 0x8b5860 Tcxd3778gf
+STR 0x8b5872 Tcxd3778gf
+STR 0x8b5885 Tcxd3778gf
+STR 0x8b589a Tcxd3778gf
+STR 0x8b58af Tcxd3778g
+STR 0x8b58c5 Tcxd3778g
+STR 0x8b58db Tcxd3778g
+STR 0x8b593a Tcxd3778g
+STR 0x8b5988 Tcxd3778g
+STR 0x8b59a5 Tcxd3778g
+STR 0x8b59bb Tcxd3778g
+STR 0x8b59d1 Tcxd3778g
+STR 0x8b59e7 Tcxd3778g
+STR 0x8de824 cxd3778g
+STR 0x8de836 cxd3778g
+STR 0x8fe0f1 cxd3778g
+STR 0x8fe10f cxd3778g
+STR 0x90d806 cxd3778g
+STR 0x90d816 cxd3778g
+STR 0x91009d dcxd3778g
+STR 0x9100ad dcxd3778g
+STR 0x91db6b Dcxd3778g
+STR 0x91db7c dcxd3778g
+STR 0x91db8e dcxd3778gf
+STR 0x91dba1 dcxd3778g
+STR 0x91ddbb dcxd3778g
+STR 0x91ddcb dcxd3778gf
+STR 0x91dddc dcxd3778g
+STR 0x91ddec dcxd3778g
+STR 0x91ddfa dcxd3778gf
+STR 0x91de0c dcxd3778g
+STR 0x91de2b Dcxd3778g
+STR 0x91de7b Dcxd3778g
+STR 0x91decc Dcxd3778g
+STR 0x91dee0 Dcxd3778g
+STR 0x91def5 Dcxd3778g
+STR 0x91df15 dcxd3778g
+STR 0x91df29 dcxd3778g
+STR 0x92df93 Bcxd3778g
+STR 0x92e01b Bcxd3778g
+STR 0x92e030 Bcxd3778g
+STR 0x930bc0   Table: %08x  DAC: %08x
+STR 0x934224 [%s]: dac_device, retval=%d 
+STR 0x934244 ****[dac_driver] Unable to device register(%d)
+STR 0x9346b4 mt-dac
+STR 0x93471c icx-machine
+STR 0x934808 icx_key
+STR 0x934810 icx_carddet
+STR 0x934f38 icx_pm_helper
+STR 0x934f60 %s() call icx i2c_register_board_info() fail:%d
+STR 0x934fcc icx_cradle
+STR 0x93c5b8 MT_CG_AUDIO_DSD_ENC
+STR 0x93ce30 MT_MUX_8BDAC
+STR 0x94f948 Unbalanced IRQ %d wake disable
+STR 0x94fa51 4Unbalanced enable for IRQ %d
+STR 0x952f24 Unbalanced parens
+STR 0x958d74 bdi %s: write_bw=%lu awrite_bw=%lu dirty_rate=%lu dirty_ratelimit=%lu task_ratelimit=%lu balanced_dirty_ratelimit=%lu
+STR 0x959188 balanced_dirty_ratelimit
+STR 0x964cc0 JBD: commit phase 1
+STR 0x964cd8 JBD: commit phase 2
+STR 0x964d2c JBD: commit phase 3
+STR 0x964d8c JBD: commit phase 4
+STR 0x964da4 JBD: commit phase 5
+STR 0x964dbc JBD: commit phase 6
+STR 0x964dd4 JBD: commit phase 7
+STR 0x964dec JBD: commit phase 8
+STR 0x968e14 dac_override
+STR 0x968e24 dac_read_search
+STR 0x96f181 3icx_lm3630_i2c_write error ret = %d 
+STR 0x96f1ed 3icx_lm3630_i2c_read error ret = %d 
+STR 0x96f264 icx_lm3630
+STR 0x970b09 6%s()[%d] ICX_CRADLE_GET_STATE
+STR 0x970b55 6[icx_cradle] TXD LO
+STR 0x970b6d 6[icx_cradle] TXD HI
+STR 0x970b85 4%s: ICX_CRADLE_DISABLE is unsupported.
+STR 0x970bb1 4%s: ICX_CRADLE_ENABLE is unsupported.
+STR 0x970bf5 6stopping icx_cradle driver.
+STR 0x985f78 DRIVER=ICX_DRIVER_NOT_MATCH
+STR 0x9905e4 hx8379c_vdo_cmd_icx1288
+STR 0x9a5da1 3****[mt_dac_driver] Unable to register driver (%d)
+STR 0x9a5dd9 3WARNING! MTK 8bit DAC is disabled. But Call %s function.
+STR 0x9c3490 ISINK_PHASE_DLY
+STR 0x9d799d 5[MUSB]%s %d: [MUSB] let PHY resample VBUS, 0x6d=%x, 0x6c=%x
+STR 0x9dabdc Sony Corporation
+STR 0x9dabf0 Sony Audio Type-B
+STR 0x9db280 PHASE ERROR: data_size(%d) < data_size_from_cmnd(%d)
+STR 0x9db2b8 PHASE ERROR: conflict data dir(%d,%d),data_size_from_cmnd(%d)
+STR 0x9db314 sending phase-error status
+STR 0x9db4b0 SONY    
+STR 0x9dbf0c FORMAT=DSD
+STR 0x9dc8c4 synaptics-icx
+STR 0x9dcc98 himax-hx8526-icx
+STR 0x9dfa3c Sony BTF-Pxn01Z
+STR 0x9dfa9c Sony BTF-PG472Z PAL/SECAM
+STR 0x9dfab8 Sony BTF-PK467Z NTSC-M-JP
+STR 0x9dfad4 Sony BTF-PB463Z NTSC-M
+STR 0x9f50c4 Phase
+STR 0x9f5a20 unbalanced collection at end of report description
+STR 0x9f5a54 unbalanced delimiter at end of report description
+STR 0x9f6a58 hid_sony
+STR 0x9f6a64 Fixing up Sony RF Receiver report descriptor
+STR 0x9f6a94 Fixing up Sony Sixaxis report descriptor
+STR 0x9f6ac0 Sony Sixaxis clone detected. Using original report descriptor (size: %d clone; %d new)
+STR 0x9f6b18 can't alloc sony descriptor
+STR 0x9f90e8 mixer
+STR 0x9f97b4 Mixers
+STR 0x9f97cc ../../../../../../kernel/sound/core/jack.c
+STR 0x9fa0b0 DSD_U8
+STR 0x9fa0b8 DSD_U16_LE
+STR 0x9fa0c4 DSD_U32_LE
+STR 0x9fa0d0 DSD_U16_BE
+STR 0x9fa0dc DSD_U32_BE
+STR 0x9fa1c4 [USB]%s:%d dsd_deal_data error:%d
+STR 0x9fae2c PHASE 26
+STR 0x9fb6f9 5[USB]format:%d DSD_U8:%d dsd_dop_type:0x%x dsd_type:0x%x dop_type:0x%x is dop:%d alt_idx:%d
+STR 0x9fb9f4 USB Mixer: usb_id=0x%08x, ctrlif=%i, ctlerr=%i
+STR 0x9fbd70 Headphone
+STR 0x9fbd9d 3invalid MIXER UNIT descriptor %d
+STR 0x9fbdc0 Mixer Source %d
+STR 0x9fbe75 6usbmixer: master volume quirk for PCM2702 chip
+STR 0x9fbea9 6usbmixer: volume control quirk for Tenx TP6911 Audio Headset
+STR 0x9fbfa8 USB Mixer
+STR 0x9fbfb4 usbmixer
+STR 0x9fbfc8 headphone
+STR 0x9fc1ac Phase Inverter Control
+STR 0x9fc4d4 Headphone Playback
+STR 0x9fc4e8 Headphone Source
+STR 0x9fc54c %s jacks
+STR 0x9fc6f0 &mixer->rc_waitq
+STR 0x9fc790 Headphone Playback Switch
+STR 0x9fc7ac Headphone A Mix Playback Volume
+STR 0x9fc7cc Headphone B Mix Playback Volume
+STR 0x9fcc00 [USB]%s:%d dev:0x%x iface:%d dsd_dop_type:0x%x
+STR 0x9fd014 [USB]KNOT DSD_B bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0x9fd050 [USB]%s:%d DSD TYPE B:88200
+STR 0x9fd070 [USB]%s:%d DSD TYPE B:176400
+STR 0x9fd090 [USB]%s:%d DSD TYPE B:352800
+STR 0x9fd12c [USB]KNOT DSD_A bit inter:%d alt:%d num:%d min:%d max:%d
+STR 0x9fd1d8 [USB]%s:%d dsd type:0x%x count:%d rate_min:%d rate_max:%d
+STR 0x9fd3e0 [USB]%s:%d DETECT DSD_TYPE_B
+STR 0x9fd424 [USB]%s:%d add dsd fp fail
+STR 0x9fd7f0 jack=%s %x/%x
+STR 0x9fd800 jack=%s %x
+STR 0x9fe2dc ASoC: machine %s should use snd_soc_register_card()
+STR 0x9fe32c snd_soc_cache_sync
+STR 0x9fe340 snd_soc_jack_notify
+STR 0x9fe354 snd_soc_jack_report
+STR 0x9fe368 snd_soc_jack_irq
+STR 0x9fe37c snd_soc_dapm_connected
+STR 0x9fe394 snd_soc_dapm_input_path
+STR 0x9fe3ac snd_soc_dapm_output_path
+STR 0x9fe3c8 snd_soc_dapm_walk_done
+STR 0x9fe3e0 snd_soc_dapm_widget_event_done
+STR 0x9fe400 snd_soc_dapm_widget_event_start
+STR 0x9fe420 snd_soc_dapm_widget_power
+STR 0x9fe43c snd_soc_dapm_done
+STR 0x9fe450 snd_soc_dapm_start
+STR 0x9fe464 snd_soc_bias_level_done
+STR 0x9fe47c snd_soc_bias_level_start
+STR 0x9fe498 snd_soc_preg_read
+STR 0x9fe4ac snd_soc_preg_write
+STR 0x9fe4c0 snd_soc_reg_read
+STR 0x9fe4d4 snd_soc_reg_write
+STR 0x9fed0c &jack->mutex
+STR 0x9fed1c &(&jack->notifier)->rwsem
+STR 0x9ff614 CXD3778GF
+STR 0x9ff621 6CXD3778GF: starting driver...
+STR 0x9ff645 6CXD3778GF: volume step : 120
+STR 0x9ff681 3snd_soc_register_codec(): code %d error occurred.
+STR 0x9ff774 DSD064
+STR 0x9ff77c DSD128
+STR 0x9ff784 DSD256
+STR 0x9ff838 nc ignore jack state
+STR 0x9ff900 icx timed mute
+STR 0x9ff910 dsd timed mute
+STR 0x9ff948 dsd remastering mute
+STR 0x9ff984 headphone amp
+STR 0x9ff994 headphone smaster gain mode
+STR 0x9ff9b0 headphone smaster se gain mode
+STR 0x9ff9d0 headphone smaster btl gain mode
+STR 0x9ff9f0 noise cancel headphone type
+STR 0x9ffa0c jack mode
+STR 0x9ffa18 jack status se
+STR 0x9ffa28 jack status btl
+STR 0x9ffa4c headphone detect mode
+STR 0x9ffae4 smaster-se
+STR 0x9ffaf0 smaster-btl
+STR 0x9ffb6c DAI_CXD3778GF_STD
+STR 0x9ffb8c DAI_CXD3778GF_ICX
+STR 0x9ffba0 DAI_CXD3778GF_DAC
+STR 0x9ffbb4 CODEC_CXD3778GF
+STR 0x9ffbc4 cxd3778gf
+STR 0x9ffd1c DSD_ENABLE
+STR 0x9ffe7c NS_DAC
+STR 0x9fffbc DAC_RSV
+STR 0xa005a0 SMS_DSD_CTRL0
+STR 0xa005b0 SMS_DSD_CTRL1
+STR 0xa0060c OCDDET_DBTL
+STR 0xa00648 cxd3778gf_thread
+STR 0xa006a9 3%s(): Cannot use DSD native by SE because of cxd3778gf's hardware limitation
+STR 0xa00739 6CXD3778GF: hp(5pin) detect.
+STR 0xa00759 6CXD3778GF: hp(3pin) detect.
+STR 0xa00779 6CXD3778GF: hp(4pin) detect.
+STR 0xa00799 6CXD3778GF: antenna detect.
+STR 0xa007b9 6CXD3778GF: no hp.
+STR 0xa0087c dsd_mute_high_pri
+STR 0xa00891 3%s(): Unable to create dsd mute workqueues
+STR 0xa008c1 6CXD3778GF: device ID = 0x%02X
+STR 0xa008e5 6CXD3778GF: revision = 0x%02X
+STR 0xa00a71 6CXD3778GF: btl detect.
+STR 0xa00a8d 6CXD3778GF: no btl.
+STR 0xa00af5 3switch_dev_register(headphone): code %d error occurred.
+STR 0xa00b98 cxd3778gf_ucom
+STR 0xa00ba8 cxd3778gf_antenna
+STR 0xa00bbc cxd3778gf_h2w
+STR 0xa00ccc icx_audio_cxd3778gf_data
+STR 0xa00d40 ovt_dsd
+STR 0xa00e41 3cxd3778gf_setup_platform() bid2=%d error
+STR 0xa0109d 3GPIO_AU_BTL_5V_EN mode: code %d error occured.
+STR 0xa010d1 3GPIO_AU_BTL_5V_EN dir: code %d error occured.
+STR 0xa01105 3GPIO_AU_BTL_7V_EN mode: code %d error occured.
+STR 0xa01139 3GPIO_AU_BTL_7V_EN dir: code %d error occured.
+STR 0xa015b9 3GPIO_HP_BTL_MUTE_ON, mode: code %d error occured.
+STR 0xa015f1 3GPIO_HP_BTL_MUTE_ON, dir: code %d error occured.
+STR 0xa01625 3GPIO_HP_BTL_MUTE_OFF mode: code %d error occured.
+STR 0xa0165d 3GPIO_HP_BTL_MUTE_OFF dir: code %d error occured.
+STR 0xa01c78 %s: ucon <-> cxd3778gf i2c connection error
+STR 0xa01f00 cxd3778gf_ext_thread
+STR 0xa01fcc CODEC_CXD3778GF_EXT
+STR 0xa01fed 3icx_machine_init(): code %d error occurred.
+STR 0xa0201c CODEC_CXD3778GF.0-004e
+STR 0xa02034 CODEC_CXD3778GF.2-004e
+STR 0xa0204c sony-soc-card
+STR 0xa02070 cxd3778gf-hires-out
+STR 0xa02090 cxd3778gf-standard
+STR 0xa020b0 CXD3778GF_dsdenc
+STR 0xa020c4 dsdenc
+STR 0xa020cc mt8590-dsdenc
+STR 0xa020dc CXD3778GF_ICX_DSD
+STR 0xa020f0 cxd3778gf-dsd-out
+STR 0xa02104 CXD3778GF_ICX_lowpower
+STR 0xa0211c cxd3778gf-icx-lowpower
+STR 0xa02134 CXD3778GF_ICX_lowpower_test
+STR 0xa02150 cxd3778gf-icx-lowpower_test
+STR 0xa022ed 3%s() amixer set error clk_value(1[16.384];2[22.579];3[24.576]),extdir_clkinfo.clk_value[%d]
+STR 0xa02a70 MT_STREAM_DSDR
+STR 0xa02b5c MT_STREAM_DSDW
+STR 0xa02dc5 4%s() warning: div_mclk_to_bck is 0 in dsd mode
+STR 0xa03045 4%s() warning: can't output multi channel in dsd mode
+STR 0xa031a0 %s() warning: can't open MT8590_DAI_DSDENC_ID because it has been occupied
+STR 0xa031ec %s() warning: can't open MT8590_DAI_DSDENC_ID because i2s1 has been occupied
+STR 0xa0347c mt8590-dsdenc-record
+STR 0xa039ad 3%s() error: i2s-out id %d doesn't support DSD
+STR 0xa039e1 3%s() error: i2s-in id %d doesn't support DSD
+STR 0xa03f55 3%s() call snd_soc_register_codec() return = %d
+STR 0xa049f1 3%s() error: misc_register audacc failed %d
+STR 0xa04a20 &audacc_blockacc
+STR 0xa04a35 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, acc is not running
+STR 0xa04a79 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, bad acc value: 0x%08lx
+STR 0xa04ac1 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, block write acc is running, can't set new target acc
+STR 0xa04b25 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, no more asys irq
+STR 0xa04b65 3%s() error: AUDACC_CMD_SET_BLOCK_ACC_WRITE, acc mon is busy
+STR 0xa04ba5 3%s() error: unknown audacc cmd 0x%08x
+STR 0xa04bd1 3%s() error: misc_deregister audacc failed %d
+STR 0xa04c01 3%s() error: audacc is running
+STR 0xa04c25 3%s() error: kzalloc audacc_private failed
+STR 0xa04c54 audacc
+STR 0xa04d00 AFE_DAC_CON0
+STR 0xa04d10 AFE_DAC_CON1
+STR 0xa04d20 AFE_DAC_CON2
+STR 0xa04d30 AFE_DAC_CON3
+STR 0xa04d40 AFE_DAC_CON4
+STR 0xa04d50 AFE_DAC_CON5
+STR 0xa05050 AFE_DSDR_BASE
+STR 0xa05060 AFE_DSDR_CUR
+STR 0xa05070 AFE_DSDR_END
+STR 0xa050d8 AFE_DSDW_BASE
+STR 0xa050e8 AFE_DSDW_CUR
+STR 0xa050f8 AFE_DSDW_END
+STR 0xa058ac DSD1_FADER_CON0
+STR 0xa058bc DSD2_FADER_CON0
+STR 0xa05920 DSD_ENC_CON0
+STR 0xa05930 DSD_ENC_CON1
+STR 0xa05940 DSD_ENC_CON2
+STR 0xa10ae0 DelayedACKs
+STR 0xa10aec DelayedACKLocked
+STR 0xa10b00 DelayedACKLost
+STR 0xa18bb8 snd_soc_cache_sync
+STR 0xa18bcc snd_soc_jack_notify
+STR 0xa18be0 snd_soc_jack_report
+STR 0xa18bf4 snd_soc_jack_irq
+STR 0xa18c08 snd_soc_dapm_connected
+STR 0xa18c20 snd_soc_dapm_input_path
+STR 0xa18c38 snd_soc_dapm_output_path
+STR 0xa18c54 snd_soc_dapm_walk_done
+STR 0xa18c6c snd_soc_dapm_widget_event_done
+STR 0xa18c8c snd_soc_dapm_widget_event_start
+STR 0xa18cac snd_soc_dapm_widget_power
+STR 0xa18cc8 snd_soc_dapm_done
+STR 0xa18cdc snd_soc_dapm_start
+STR 0xa18cf0 snd_soc_bias_level_done
+STR 0xa18d08 snd_soc_bias_level_start
+STR 0xa18d24 snd_soc_preg_read
+STR 0xa18d38 snd_soc_preg_write
+STR 0xa18d4c snd_soc_reg_read
+STR 0xa18d60 snd_soc_reg_write
+STR 0xa2f459 icx_pm_helper_spm_stat
+STR 0xa2f68b icx_key_spm_stat
+STR 0xa2fd5c register_icx_nvp_func
+STR 0xa3c621 icx_cradle_get_accessary_status
+STR 0xa3c641 icx_cradle_register_event_notifier
+STR 0xa42e6e icx_pm_helper_bid3
+STR 0xa42e81 icx_pm_helper_bid2
+STR 0xa42e94 icx_pm_helper_ship
+STR 0xa42ea7 icx_pm_helper_modelid
+STR 0xa42ebd icx_pm_helper_sysinfo
+STR 0xa42ed3 icx_pm_helper_boot_option
+STR 0xa42eed icx_pm_helper_boot_reason
+STR 0xa44590 unregister_sound_mixer
+STR 0xa445e7 register_sound_mixer
+STR 0xa44a48 snd_jack_report
+STR 0xa44a58 snd_jack_set_key
+STR 0xa44a69 snd_jack_set_parent
+STR 0xa44a7d snd_jack_new
+STR 0xa44dc9 snd_pcm_hw_rule_noresample
+STR 0xa4542c snd_soc_of_parse_daifmt
+STR 0xa45444 snd_soc_of_parse_audio_routing
+STR 0xa45463 snd_soc_of_parse_card_name
+STR 0xa4547e snd_soc_unregister_component
+STR 0xa4549b snd_soc_register_component
+STR 0xa454b6 snd_soc_unregister_codec
+STR 0xa454cf snd_soc_register_codec
+STR 0xa454e6 snd_soc_unregister_platform
+STR 0xa45502 snd_soc_lookup_platform
+STR 0xa4551a snd_soc_remove_platform
+STR 0xa45532 snd_soc_register_platform
+STR 0xa4554c snd_soc_add_platform
+STR 0xa45561 snd_soc_unregister_card
+STR 0xa45579 snd_soc_register_card
+STR 0xa4558f snd_soc_dai_digital_mute
+STR 0xa455a8 snd_soc_dai_set_tristate
+STR 0xa455c1 snd_soc_dai_set_channel_map
+STR 0xa455dd snd_soc_dai_set_tdm_slot
+STR 0xa455f6 snd_soc_dai_set_fmt
+STR 0xa4560a snd_soc_codec_set_pll
+STR 0xa45620 snd_soc_dai_set_pll
+STR 0xa45634 snd_soc_dai_set_clkdiv
+STR 0xa4564b snd_soc_codec_set_sysclk
+STR 0xa45664 snd_soc_dai_set_sysclk
+STR 0xa4567b snd_soc_put_strobe
+STR 0xa4568e snd_soc_get_strobe
+STR 0xa456a1 snd_soc_put_xr_sx
+STR 0xa456b3 snd_soc_get_xr_sx
+STR 0xa456c5 snd_soc_info_xr_sx
+STR 0xa456d8 snd_soc_bytes_put
+STR 0xa456ea snd_soc_bytes_get
+STR 0xa456fc snd_soc_bytes_info
+STR 0xa4570f snd_soc_limit_volume
+STR 0xa45724 snd_soc_get_volsw_range
+STR 0xa4573c snd_soc_put_volsw_range
+STR 0xa45754 snd_soc_info_volsw_range
+STR 0xa4576d snd_soc_put_volsw_s8
+STR 0xa45782 snd_soc_get_volsw_s8
+STR 0xa45797 snd_soc_info_volsw_s8
+STR 0xa457ad snd_soc_put_volsw_sx
+STR 0xa457c2 snd_soc_get_volsw_sx
+STR 0xa457d7 snd_soc_put_volsw
+STR 0xa457e9 snd_soc_get_volsw
+STR 0xa457fb snd_soc_info_volsw
+STR 0xa4580e snd_soc_info_volsw_ext
+STR 0xa45825 snd_soc_info_enum_ext
+STR 0xa4583b snd_soc_put_value_enum_double
+STR 0xa45859 snd_soc_get_value_enum_double
+STR 0xa45877 snd_soc_put_enum_double
+STR 0xa4588f snd_soc_get_enum_double
+STR 0xa458a7 snd_soc_info_enum_double
+STR 0xa458c0 snd_soc_add_dai_controls
+STR 0xa458d9 snd_soc_add_card_controls
+STR 0xa458f3 snd_soc_add_platform_controls
+STR 0xa45911 snd_soc_add_codec_controls
+STR 0xa4592c snd_soc_cnew
+STR 0xa45939 snd_soc_set_runtime_hwparams
+STR 0xa45956 snd_soc_test_bits
+STR 0xa45968 snd_soc_update_bits_locked
+STR 0xa45983 snd_soc_update_bits
+STR 0xa45997 snd_soc_bulk_write_raw
+STR 0xa459ae snd_soc_write
+STR 0xa459bc snd_soc_read
+STR 0xa459c9 snd_soc_free_ac97_codec
+STR 0xa459e1 snd_soc_new_ac97_codec
+STR 0xa459f8 snd_soc_platform_write
+STR 0xa45a0f snd_soc_platform_read
+STR 0xa45a25 snd_soc_codec_writable_register
+STR 0xa45a45 snd_soc_codec_readable_register
+STR 0xa45a65 snd_soc_codec_volatile_register
+STR 0xa45a85 snd_soc_pm_ops
+STR 0xa45a94 snd_soc_poweroff
+STR 0xa45aa5 snd_soc_resume
+STR 0xa45ab4 snd_soc_suspend
+STR 0xa45ac4 snd_soc_get_pcm_runtime
+STR 0xa45adc snd_soc_get_dai_substream
+STR 0xa45af6 snd_soc_debugfs_root
+STR 0xa45b0b snd_soc_dapm_free
+STR 0xa45b1d snd_soc_dapm_ignore_suspend
+STR 0xa45b39 snd_soc_dapm_get_pin_status
+STR 0xa45b55 snd_soc_dapm_nc_pin
+STR 0xa45b69 snd_soc_dapm_disable_pin
+STR 0xa45b82 snd_soc_dapm_force_enable_pin
+STR 0xa45ba0 snd_soc_dapm_enable_pin
+STR 0xa45bb8 snd_soc_dapm_new_controls
+STR 0xa45bd2 snd_soc_dapm_put_pin_switch
+STR 0xa45bee snd_soc_dapm_get_pin_switch
+STR 0xa45c0a snd_soc_dapm_info_pin_switch
+STR 0xa45c27 snd_soc_dapm_put_value_enum_double
+STR 0xa45c4a snd_soc_dapm_get_value_enum_double
+STR 0xa45c6d snd_soc_dapm_put_enum_virt
+STR 0xa45c88 snd_soc_dapm_get_enum_virt
+STR 0xa45ca3 snd_soc_dapm_put_enum_double
+STR 0xa45cc0 snd_soc_dapm_get_enum_double
+STR 0xa45cdd snd_soc_dapm_put_volsw
+STR 0xa45cf4 snd_soc_dapm_get_volsw
+STR 0xa45d0b snd_soc_dapm_new_widgets
+STR 0xa45d24 snd_soc_dapm_weak_routes
+STR 0xa45d3d snd_soc_dapm_del_routes
+STR 0xa45d55 snd_soc_dapm_add_routes
+STR 0xa45d6d snd_soc_dapm_sync
+STR 0xa45d7f snd_soc_dapm_mixer_update_power
+STR 0xa45d9f snd_soc_dapm_mux_update_power
+STR 0xa45e15 snd_soc_jack_notifier_unregister
+STR 0xa45e36 snd_soc_jack_notifier_register
+STR 0xa45e55 snd_soc_jack_add_pins
+STR 0xa45e6b snd_soc_jack_get_type
+STR 0xa45e81 snd_soc_jack_add_zones
+STR 0xa45e98 snd_soc_jack_report
+STR 0xa45eac snd_soc_jack_new
+STR 0xa45ebd snd_soc_default_writable_register
+STR 0xa45edf snd_soc_default_readable_register
+STR 0xa45f01 snd_soc_default_volatile_register
+STR 0xa45f23 snd_soc_cache_sync
+STR 0xa45f36 snd_soc_cache_write
+STR 0xa45f4a snd_soc_cache_read
+STR 0xa45f5d snd_soc_params_to_bclk
+STR 0xa45f74 snd_soc_calc_bclk
+STR 0xa45f86 snd_soc_params_to_frame_size
+STR 0xa45fa3 snd_soc_calc_frame_size
+STR 0xa45fbb snd_soc_platform_trigger
+STR 0xa45fd4 snd_soc_dpcm_can_be_params
+STR 0xa45fef snd_soc_dpcm_can_be_free_stop
+STR 0xa4600d snd_soc_dpcm_be_set_state
+STR 0xa46027 snd_soc_dpcm_be_get_state
+STR 0xa46041 snd_soc_dpcm_get_substream
+STR 0xa4605c snd_soc_dpcm_be_can_update
+STR 0xa46077 snd_soc_dpcm_fe_can_update
+STR 0xa460a6 snd_soc_codec_set_cache_io
+STR 0xa460c1 cxd3778gf_register_electrostatic_damage_repairer
+STR 0xa460f2 cxd3778gf_register_dnc_module
+STR 0xa943f4 CODEC_CXD3778GF
+STR 0xa9441c CODEC_CXD3778GF_EXT
+STR 0xa94444 icx_lm3630
+STR 0xa94474 Si4708icx
+STR 0xa94558 synaptics-icx
+STR 0xa94580 himax-hx8526-icx

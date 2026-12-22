@@ -1,0 +1,34 @@
+#ifndef DSP_INTERNAL_H
+#define DSP_INTERNAL_H
+
+#include "custom_dsp.h"
+#include <math.h>
+#include <string.h>
+#include "dsp_compat.h"
+
+#define DSP_PI 3.14159265358979323846
+
+typedef struct { double b0, b1, b2, a1, a2; } dsp_biquad;
+typedef struct { double d1, d2; } dsp_biquad_state;
+typedef struct { double a, b; } dsp_bs2b_state;
+
+typedef struct {
+    dsp_biquad bands[DSP_MAX_BANDS];
+    dsp_biquad_state state[DSP_MAX_BANDS][2];
+    double gain[2];
+    dsp_bs2b_state cross[2];
+    double cross_a, cross_b;
+    int cross_enabled;
+    int limiter;
+} dsp_runtime;
+
+int dsp_biquad_design(dsp_biquad *b, const dsp_filter *filter, unsigned int rate);
+double dsp_biquad_response(const dsp_biquad *b, double frequency, unsigned int rate);
+void dsp_biquad_process(const dsp_biquad *b, dsp_biquad_state *left, dsp_biquad_state *right, double *l, double *r);
+int dsp_cross_design(double *a, double *b, const dsp_crossfeed *config, unsigned int rate);
+void dsp_cross_process(dsp_runtime *runtime, double *l, double *r);
+void dsp_tag_value(dsp_replaygain_tags *tags, const char *key, const char *value);
+int dsp_config_text(const char *path, char **text);
+int dsp_config_write(dsp_engine *engine, const dsp_config *config);
+
+#endif

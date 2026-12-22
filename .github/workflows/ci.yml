@@ -1,0 +1,124 @@
+name: CI/CD — NW-A40 Custom DSP & Firmware Tools
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  custom-dsp-build-and-test:
+    name: Custom DSP (C99 Host Tests + ARMv7-hf NEON Build & ABI Check)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ARMv7 hard-float cross-compiler and Python ELF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+          python3 -m pip install --no-cache-dir pyelftools
+
+      - name: Build and run C99 host unit tests (-Wall -Wextra -Werror -pedantic)
+        working-directory: tools/custom_dsp
+        run: |
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -I. \
+            peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c \
+            alsa_hook_shim.c tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
+          ./tests/test_custom_dsp_host
+
+      - name: Cross-compile ARMv7-hf NEON libraries and test binary
+        working-directory: tools/custom_dsp
+        run: |
+          make clean
+          make armv7-hf ARM_CC=arm-linux-gnueabihf-gcc
+
+      - name: Verify ARMv7 ELF attributes and GLIBC <= 2.15 ABI compatibility
+        working-directory: tools/custom_dsp
+        run: |
+          python3 tests/verify_arm_abi.py
+
+      - name: Package ARMv7 NEON DSP artifacts and SHA-256 checksums
+        run: |
+          mkdir -p dist/custom_dsp_armv7hf
+          cp tools/custom_dsp/libCustomDsp.so \
+             tools/custom_dsp/libCustomDspHook.so \
+             tools/custom_dsp/tests/test_custom_dsp_arm \
+             tools/custom_dsp/README.md \
+             dist/custom_dsp_armv7hf/
+          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm > SHA256SUMS.txt)
+          cat dist/custom_dsp_armv7hf/SHA256SUMS.txt
+
+      - name: Upload ARMv7 NEON DSP build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nw-a40-custom-dsp-armv7hf
+          path: dist/custom_dsp_armv7hf/
+          retention-days: 30
+
+  python-analysis-tools-ci:
+    name: Firmware Analysis & Patcher Scripts Syntax / CLI Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install analysis dependencies
+        run: python3 -m pip install --no-cache-dir pyelftools capstone
+
+      - name: Compile-check all tracked Python scripts
+        run: |
+          python3 - <<'PY'
+          import pathlib, py_compile, sys
+          root = pathlib.Path(".")
+          scripts = sorted(p for p in root.rglob("*.py") if ".git" not in p.parts)
+          print(f"Checking {len(scripts)} Python files...")
+          for p in scripts:
+              py_compile.compile(str(p), doraise=True)
+          print("All Python scripts compiled cleanly.")
+          PY
+
+      - name: CLI smoke tests for patchers and inspection tools
+        run: |
+          python3 -B tools/firmware_analysis/m1_bt_dsp/patch_m1_bt_dsp.py --help > /dev/null
+          python3 -B tools/firmware_analysis/m1_v221_ui_bt/patch_v221_bt_ui.py --help > /dev/null
+          python3 -B tools/firmware_analysis/m4_codecs/inspect_m4_codecs.py --help > /dev/null
+          python3 -B tools/firmware_analysis/usb_to_bt_tx/inspect_usb_bt_tx.py --help > /dev/null
+          echo "All CLI smoke checks passed."
+
+  release-dsp-artifacts:
+    name: Publish Open-Source Custom DSP Release (on tag v*)
+    needs: [custom-dsp-build-and-test, python-analysis-tools-ci]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download ARMv7 NEON DSP artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: nw-a40-custom-dsp-armv7hf
+          path: release_assets
+
+      - name: Create GitHub Release with open-source DSP binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          tar -czf "nw-a40-custom-dsp-${TAG}-armv7hf.tar.gz" -C release_assets .
+          gh release create "${TAG}" \
+            "nw-a40-custom-dsp-${TAG}-armv7hf.tar.gz" \
+            "release_assets/SHA256SUMS.txt" \
+            --title "NW-A40 Custom DSP & Tools ${TAG}" \
+            --generate-notes

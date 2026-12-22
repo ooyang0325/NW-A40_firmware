@@ -1,0 +1,276 @@
+{
+  "emmc_64mb_read": {
+    "baseline_ms": {
+      "values": [
+        550,
+        550,
+        550,
+        550,
+        560
+      ],
+      "mean": 552,
+      "median": 550,
+      "stdev": 4.47
+    },
+    "optimized_ms": {
+      "values": [
+        410,
+        420,
+        420,
+        420,
+        420
+      ],
+      "mean": 418,
+      "median": 420,
+      "stdev": 4.47
+    },
+    "baseline_mb_s": {
+      "values": [
+        116.36,
+        116.36,
+        116.36,
+        116.36,
+        114.29
+      ],
+      "mean": 115.95,
+      "median": 116.36,
+      "stdev": 0.93
+    },
+    "optimized_mb_s": {
+      "values": [
+        156.1,
+        152.38,
+        152.38,
+        152.38,
+        152.38
+      ],
+      "mean": 153.12,
+      "median": 152.38,
+      "stdev": 1.66
+    },
+    "throughput_gain_pct": 32.1,
+    "time_reduction_pct": 24.3
+  },
+  "microsd_32mb_read": {
+    "baseline_ms": {
+      "values": [
+        1610,
+        1470,
+        1520
+      ],
+      "mean": 1533.33,
+      "median": 1520,
+      "stdev": 70.95
+    },
+    "optimized_ms": {
+      "values": [
+        1220,
+        1190,
+        1160
+      ],
+      "mean": 1190,
+      "median": 1190,
+      "stdev": 30.0
+    },
+    "baseline_mb_s": {
+      "values": [
+        19.88,
+        21.77,
+        21.05
+      ],
+      "mean": 20.9,
+      "median": 21.05,
+      "stdev": 0.95
+    },
+    "optimized_mb_s": {
+      "values": [
+        26.23,
+        26.89,
+        27.59
+      ],
+      "mean": 26.9,
+      "median": 26.89,
+      "stdev": 0.68
+    },
+    "throughput_gain_pct": 28.7,
+    "time_reduction_pct": 22.4
+  },
+  "cold_app_load": {
+    "total_mb": 29.06,
+    "baseline_ms": {
+      "values": [
+        300,
+        300,
+        310,
+        340,
+        330
+      ],
+      "mean": 316,
+      "median": 310,
+      "stdev": 18.17
+    },
+    "optimized_ms": {
+      "values": [
+        280,
+        270,
+        250,
+        250,
+        250
+      ],
+      "mean": 260,
+      "median": 250,
+      "stdev": 14.14
+    },
+    "time_reduction_pct": 17.7
+  },
+  "cpu_burst": {
+    "baseline_ms": {
+      "values": [
+        13650,
+        13640,
+        13600
+      ],
+      "mean": 13630,
+      "median": 13640,
+      "stdev": 26.46
+    },
+    "optimized_ms": {
+      "values": [
+        13530,
+        13570,
+        13530
+      ],
+      "mean": 13543.33,
+      "median": 13530,
+      "stdev": 23.09
+    },
+    "baseline_1300mhz_pct": {
+      "values": [
+        93.4,
+        93.9,
+        94.6
+      ],
+      "mean": 93.97,
+      "median": 93.9,
+      "stdev": 0.6
+    },
+    "optimized_1300mhz_pct": {
+      "values": [
+        99.5,
+        99.7,
+        99.8
+      ],
+      "mean": 99.67,
+      "median": 99.7,
+      "stdev": 0.15
+    },
+    "time_reduction_pct": 0.6
+  },
+  "cfs_contention": {
+    "baseline_wall_ms": {
+      "values": [
+        490,
+        790,
+        1100
+      ],
+      "mean": 793.33,
+      "median": 790,
+      "stdev": 305.01
+    },
+    "optimized_wall_ms": {
+      "values": [
+        370,
+        380,
+        440
+      ],
+      "mean": 396.67,
+      "median": 380,
+      "stdev": 37.86
+    },
+    "baseline_wait_ms": {
+      "values": [
+        8.69,
+        30.3,
+        71.4
+      ],
+      "mean": 36.8,
+      "median": 30.3,
+      "stdev": 31.86
+    },
+    "optimized_wait_ms": {
+      "values": [
+        5.32,
+        15.82,
+        31.65
+      ],
+      "mean": 17.6,
+      "median": 15.82,
+      "stdev": 13.25
+    },
+    "baseline_wait_per_slice_ms": {
+      "values": [
+        0.483,
+        1.683,
+        3.4
+      ],
+      "mean": 1.86,
+      "median": 1.68,
+      "stdev": 1.47
+    },
+    "optimized_wait_per_slice_ms": {
+      "values": [
+        0.222,
+        0.833,
+        1.978
+      ],
+      "mean": 1.01,
+      "median": 0.83,
+      "stdev": 0.89
+    },
+    "wall_reduction_pct": 50.0,
+    "wait_reduction_pct": 52.2
+  },
+  "vm_dentry_pressure": {
+    "baseline_ms": {
+      "values": [
+        600,
+        580,
+        590
+      ],
+      "mean": 590,
+      "median": 590,
+      "stdev": 10.0
+    },
+    "optimized_ms": {
+      "values": [
+        570,
+        630,
+        620
+      ],
+      "mean": 606.67,
+      "median": 620,
+      "stdev": 32.15
+    },
+    "baseline_dentries": {
+      "values": [
+        0,
+        0,
+        0
+      ],
+      "mean": 0,
+      "median": 0,
+      "stdev": 0.0
+    },
+    "optimized_dentries": {
+      "values": [
+        0,
+        0,
+        0
+      ],
+      "mean": 0,
+      "median": 0,
+      "stdev": 0.0
+    },
+    "time_reduction_pct": -2.8
+  }
+}

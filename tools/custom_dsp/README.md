@@ -1,0 +1,93 @@
+# Custom DSP (Milestone 2)
+
+Dependency-free C99 stereo PCM engine. The core links only to platform C
+libraries (`libm`, `libpthread`, `librt`, `libdl`). The Linux configuration
+watcher and hotkey monitor use POSIX threads; the ALSA shim does not link ALSA.
+
+## Build
+
+```sh
+make host-test                            # Windows/MSYS2 UCRT64 GCC
+make armv7-hf                            # arm-linux-gnueabihf-gcc
+make armv7-hf ARM_CC=/path/to/arm-linux-gnueabihf-gcc
+make arm-verify                           # Python pyelftools ABI check
+```
+
+`armv7-hf` emits `libCustomDsp.so` (core) and `libCustomDspHook.so` (optional
+ALSA `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` linked against the
+core. Push the executable and `libCustomDsp.so` together to the same directory
+on the device, or retain the build's `tests/` layout. Both libraries are built
+with ARMv7-A, NEON-VFPv4 and hard-float.
+The biquad recurrence is double precision on all platforms; ARMv7 NEON handles
+stereo S16/S32 frame loads where supported, and has an identical portable
+fallback. The ARM compiler is not bundled with the host test.
+The ARM ABI is pinned to GLIBC_2.4 (compatible with NW-A40 glibc <= 2.15).
+`arm-verify` checks every `.gnu.version_r` entry in all three ARM ELF files.
+
+## API and integration
+
+Include `custom_dsp.h`; create an engine with `dsp_create(sample_rate)`.
+Call `dsp_config_init`, edit `dsp_config`, then `dsp_set_config`. The initial
+engine is bypassed until a config is applied. `dsp_process` accepts interleaved
+stereo `DSP_S16_LE`, `DSP_S24_3LE`, `DSP_S32_LE`, or `DSP_FLOAT_LE`, with
+explicit little-endian packing. It supports in-place processing. Floating
+input/output is normalized to `[-1, 1]`; integer formats are signed, full-scale.
+The engine never allocates or locks in `dsp_process`; it reads immutable
+published configuration snapshots and keeps filter state in preallocated slots.
+Control-side config operations are serialized; use one audio-thread owner for
+each engine and serialize `dsp_set_sample_rate`/`dsp_reset` with processing.
+Destroy an engine only after its watcher and audio thread have stopped.
+
+`dsp_set_bypass` crossfades for 50 ms. `dsp_set_direct_source` and
+`dsp_set_native_dsd` are immediate, bit-perfect wired-path overrides;
+Bluetooth PCM uses a separate engine in the shim and remains DSP-capable.
+`dsp_set_replaygain_tags` accepts the parsed tags; no tags means fallback gain.
+`dsp_parse_tags` accepts FLAC, ID3v2, Ogg/Opus and M4A/ALAC buffers; pass
+`"flac"`, `"mp3"`, `"ogg"`, `"opus"`, `"m4a"` or `NULL` to auto-detect.
+`dsp_parse_tags_file` and `dsp_parse_config_file` accept file paths.
+
+The shim intercepts `snd_pcm_writei`; use `dsp_alsa_configure` when ALSA
+parameters are known but are not discoverable via `dlsym`. `dsp_a2dp_write`
+and `a2dp_pcm_write` are explicit in-place/independent-buffer A2DP hooks.
+`dsp_alsa_set_direct_source`, `dsp_alsa_set_native_dsd` and
+`dsp_alsa_toggle_bypass` operate on the shim's wired engine. The shim looks
+for `CUSTOM_DSP_CONFIG` or `/WALKMAN/DSP/custom_dsp.ini`. `LD_PRELOAD` should
+include `libCustomDspHook.so`; its `RUNPATH` locates the adjacent core.
+
+## Config and hotkeys
+
+`dsp_config_watch(path, engine)` polls mtime/size in a low-frequency Linux
+background thread (250 ms). Other platforms may call `dsp_config_poll`
+periodically from a control thread. Invalid files preserve the last good
+configuration. The watcher merges INI values into the current config.
+AutoEQ `.txt` parsing resets the EQ filters and reads `Preamp:` and
+`Filter N: ON PK/LSC/HSC/LP/HP Fc ... Hz Gain ... dB Q ...`.
+Example `/WALKMAN/DSP/custom_dsp.ini`:
+
+```ini
+[DSP]
+eq=on
+auto_preamp=on
+preamp=-2
+manual_preamp=0
+balance=0
+limiter=on
+crossfeed=default
+replaygain=track
+prevent_clipping=on
+fallback_gain=0
+Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1.2
+Filter 2: ON HSC Fc 8000 Hz Gain -2 dB Q 0.71
+```
+
+Crossfeed presets: `off`, `default` (700 Hz / 4.5 dB), `chu_moy`
+(700 Hz / 6 dB), `jan_meier` (650 Hz / 9.5 dB), or `custom` with `cutoff`
+and `feed`. Balance uses dB attenuation (`-12` to `12`): negative attenuates
+right, positive attenuates left. ReplayGain modes are `off`, `track`, `album`.
+EQ auto-preamp scans 20 Hz–20 kHz and only applies negative headroom; manual
+preamp is additional. The limiter is always backed by hard PCM clipping guards.
+
+`dsp_hotkey_start(callback, context)` on Linux monitors `/dev/input/event*`;
+simultaneous Vol+ and Vol- held 1.5 seconds invokes the callback once per hold.
+HOLD switch events suppress detection. The callback can call
+`dsp_alsa_toggle_bypass` from the shim (or `dsp_set_bypass` on its engine).
