@@ -361,10 +361,16 @@ class TestDspUiPatcher(unittest.TestCase):
                 elif slot.name.startswith("MusicPlayerDefault"):
                     self.assertIn(b"CustomDspQuickToggle.qml", qml)
                     self.assertIn(b".is_activated", qml)
+                elif slot.name == "SoundSettingHeader.qml":
+                    self.assertEqual(qml.count(b"CustomDspSettingsEntry.qml"), 1)
+                    self.assertIn(b"height: 90", qml)
+                    self.assertIn(b"width: 148; height: 54", qml)
+                    self.assertIn(b"y: (main_separator.y - height) / 2; clip: true", qml)
+                    self.assertIn(b"onLoaded: item.shortcut = true", qml)
                 else:
                     self.assertEqual(slot.name, "SoundEnhancementSetting.qml")
                     self.assertEqual(qml.count(b"CustomDspSettingsEntry.qml"), 1)
-                    self.assertIn(b"Item { width: 480; height: 85\nLoader { y: 4; width: parent.width; height: 76; clip: true", qml)
+                    self.assertIn(b"Item { width: 480; height: 84\nLoader { anchors.fill: parent", qml)
                     self.assertIn(b'anchors.bottom: parent.bottom; source: "qrc:/assets/images/separator_sub2.png"', qml)
 
     def test_device_player_combined_with_v221_bt_info(self) -> None:
@@ -389,6 +395,7 @@ class TestDspUiPatcher(unittest.TestCase):
         self.assertNotIn("V221Bt", bt_qml)
         self.assertIn("model: base.infomation", bt_qml)
         self.assertIn("item.output_device_id === 4", bt_qml)
+        self.assertIn('xhr.open("GET", "file:///tmp/v221_bt_info.json", true)', bt_qml)
         self.assertIn("Copyright 2015-2016 Sony Corporation", bt_qml)
         settings = next(slot for slot in ui_patcher.SLOTS if slot.name == "SettingTop.qml")
         self.assertIn(b'title: qsTr("230004") + viewstyle.empty_string\n'

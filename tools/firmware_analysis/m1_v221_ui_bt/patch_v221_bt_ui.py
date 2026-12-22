@@ -159,6 +159,8 @@ Rectangle {
     property var infomation
     property string connectionStatus
     property string audioStatus
+    property string liveAudio
+    property bool reading
 
     function readStatus() {
         var root = base
@@ -170,7 +172,6 @@ Rectangle {
             var item = items.pop()
             if (!status && typeof item.btStatusInfo === "string")
                 status = item.btStatusInfo
-            // These are the native playback and SensMe output bindings; 4 is Bluetooth.
             if (!audio && item.output_device_id === 4)
                 audio = item.output_info_text_bt_audio || item.bt_quality_string || ""
             for (var i = 0; i < item.children.length; ++i)
@@ -178,10 +179,31 @@ Rectangle {
         }
         connectionStatus = status
         audioStatus = audio
+        if (reading) return
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file:///tmp/v221_bt_info.json", true)
+        reading = true
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            reading = false
+            liveAudio = ""
+            if (!base.visible || (xhr.status !== 0 && xhr.status !== 200)) return
+            try {
+                var s = JSON.parse(xhr.responseText)
+                if (s.active === false) liveAudio = "Idle / Not playing"
+                else if (s.active === true && Math.abs(Date.now() - s.updated_ms) < 5000) {
+                    if (s.codec === "A2DP" && audioStatus) liveAudio = audioStatus
+                    else liveAudio = (s.codec === "A2DP" ? "Active" : s.codec) +
+                        (s.sample_rate > 0 ? " " + (s.sample_rate / 1000).toFixed(1) + " kHz" : "") +
+                        (s.channels > 0 ? " / " + s.channels + "ch" : "")
+                }
+            } catch (e) {}
+        }
+        xhr.send()
     }
 
     Timer {
-        interval: 1000
+        interval: 1500
         running: base.visible
         repeat: true
         triggeredOnStart: true
@@ -216,17 +238,10 @@ Rectangle {
                     SCmnLabel {
                         width: parent.width
                         text: parent.rowIndex === 0 ? (base.connectionStatus || "Unavailable") :
-                              (base.audioStatus || "No Bluetooth audio reported")
+                              (base.liveAudio || base.audioStatus || "Idle / Not playing")
                         wrapMode: Text.Wrap
                         color: viewstyle.textcolor.L1
                         font.pixelSize: viewstyle.textsize.L
-                    }
-                    SCmnLabel {
-                        visible: parent.rowIndex === 1 && /LDAC/i.test(base.audioStatus)
-                                 && !/990\\s*k/i.test(base.audioStatus)
-                        text: "LDAC HQ bitrate not reported"
-                        color: viewstyle.textcolor.L2
-                        font.pixelSize: viewstyle.textsize.S
                     }
                 }
             }

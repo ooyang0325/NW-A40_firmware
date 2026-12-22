@@ -27,10 +27,119 @@ static void symbol_fn(void *target, void *lib, const char *name, const char *ver
 #if defined(__linux__) || defined(DSP_TEST_BT_HOOK)
 #ifndef __linux__
 #include "tests/mock_bt.h"
+#else
+#include <stdio.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <unistd.h>
 #endif
 
 typedef int (*bt_status_fn)(uint32_t, uint32_t, uint8_t);
 typedef int (*bt_send_fn)(uint16_t, uint8_t *);
+
+#ifdef __linux__
+typedef void (*bt_notify_fn)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
+static pthread_once_t bt_report_once=PTHREAD_ONCE_INIT;
+static pthread_once_t bt_notify_once=PTHREAD_ONCE_INIT;
+static pthread_mutex_t bt_info_lock=PTHREAD_MUTEX_INITIALIZER;
+static bt_notify_fn real_bt_notify;
+static uint32_t bt_info_rate, bt_info_channels, bt_info_codec, bt_info_flag;
+static uint32_t bt_packets;
+
+#define BT_INFO_PATH "/tmp/v221_bt_info.json"
+#define BT_NOTIFY_SYMBOL "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb"
+
+static const char *bt_codec_name(uint32_t codec) {
+    switch (codec) {
+    case 1: return "SBC";
+    case 2: return "AAC";
+    case 5: return "LDAC";
+    case 6: return "aptX";
+    case 7: return "aptX HD";
+    default: return "A2DP";
+    }
+}
+
+static void publish_bt_info(int active, uint32_t rate, uint32_t channels,
+                            uint32_t codec, uint32_t flag) {
+    char tmp[]=BT_INFO_PATH ".tmp.XXXXXX";
+    struct timeval now;
+    FILE *file;
+    int ok, fd;
+    if (gettimeofday(&now,NULL)!=0) return;
+    fd=mkstemp(tmp);
+    if (fd<0) return;
+    file=fdopen(fd,"w");
+    if (file) {
+        ok=fprintf(file,"{\"active\":%s,\"sample_rate\":%u,\"channels\":%u,"
+                        "\"codec\":\"%s\",\"codec_flag\":%u,\"updated_ms\":%lld}\n",
+                   active ? "true" : "false",rate,channels,bt_codec_name(codec),flag,
+                   (long long)now.tv_sec*1000+now.tv_usec/1000)>0;
+        if (ok) ok=fchmod(fd,0644)==0;
+        if (fclose(file)!=0) ok=0;
+        if (ok && rename(tmp,BT_INFO_PATH)==0) return;
+    } else {
+        close(fd);
+    }
+    unlink(tmp);
+}
+
+static void *bt_info_loop(void *unused) {
+    uint32_t last_packets=0, rate=0, channels=0, codec=0, flag=0;
+    int quiet=2, previous=-1, ticks=2;
+    (void)unused;
+    for (;;) {
+        uint32_t packets=__sync_fetch_and_add(&bt_packets,0);
+        uint32_t r, c, k, f;
+        int active;
+        if (packets!=last_packets) quiet=0;
+        else if (quiet<2) ++quiet;
+        last_packets=packets;
+        active=quiet<2;
+        pthread_mutex_lock(&bt_info_lock);
+        r=bt_info_rate;
+        c=bt_info_channels;
+        k=bt_info_codec;
+        f=bt_info_flag;
+        pthread_mutex_unlock(&bt_info_lock);
+        if (active!=previous || r!=rate || c!=channels || k!=codec || f!=flag ||
+            (active && ticks>=2)) {
+            publish_bt_info(active,r,c,k,f);
+            previous=active;
+            rate=r;
+            channels=c;
+            codec=k;
+            flag=f;
+            ticks=0;
+        }
+        sleep(1);
+        if (ticks<2) ++ticks;
+    }
+    return NULL;
+}
+
+static void start_bt_info(void) {
+    pthread_t thread;
+    (void)pthread_create(&thread,NULL,bt_info_loop,NULL);
+}
+
+static void resolve_bt_notify(void) {
+    void *lib=dlopen("libBtCompIf.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+    symbol_fn(&real_bt_notify,lib ? lib : RTLD_NEXT,BT_NOTIFY_SYMBOL,NULL);
+}
+
+/* libBtCompIf's PLT call carries the negotiated codec, unlike SetSoundStatus's SCMS flag. */
+void bt_notify_sound_status(void *,uint32_t,uint32_t,uint32_t,uint8_t)
+    __asm__(BT_NOTIFY_SYMBOL);
+void bt_notify_sound_status(void *receiver,uint32_t codec,uint32_t rate,
+                            uint32_t channels,uint8_t scms) {
+    pthread_once(&bt_notify_once,resolve_bt_notify);
+    if (real_bt_notify) real_bt_notify(receiver,codec,rate,channels,scms);
+    pthread_mutex_lock(&bt_info_lock);
+    bt_info_codec=codec;
+    pthread_mutex_unlock(&bt_info_lock);
+}
+#endif
 
 static pthread_once_t a2dp_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t a2dp_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -91,6 +200,7 @@ static void resolve_bt(void) {
 
 int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint8_t codec_flag) {
     bt_status_fn status;
+    int result;
     status=real_bt_status;
     if (!status) {
         pthread_mutex_lock(&bt_resolve_lock);
@@ -100,7 +210,27 @@ int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint
     }
     __sync_lock_test_and_set(&a2dp_rate,sample_rate);
     __sync_lock_test_and_set(&a2dp_channels,channels);
-    return status ? status(sample_rate,channels,codec_flag) : 1;
+    result=status ? status(sample_rate,channels,codec_flag) : 1;
+#ifdef __linux__
+    if (result==0) {
+        pthread_mutex_lock(&bt_info_lock);
+        bt_info_rate=sample_rate;
+        bt_info_channels=channels;
+        bt_info_flag=codec_flag;
+        pthread_mutex_unlock(&bt_info_lock);
+        pthread_once(&bt_report_once,start_bt_info);
+    }
+#endif
+    return result;
+}
+
+static int send_bt_packet(bt_send_fn send_fn,uint16_t length,uint8_t *data) {
+    int result=send_fn(length,data);
+#ifdef __linux__
+    /* No clock, filesystem I/O, or telemetry mutex in the packet path. */
+    if (result==0 && length && data) __sync_fetch_and_add(&bt_packets,1);
+#endif
+    return result;
 }
 
 int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
@@ -127,12 +257,12 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
             if (rate==a2dp_engine_rate &&
                 dsp_process(a2dp_engine,DSP_S16_LE,data,bt_scratch,length/4)==DSP_OK)
                 data=bt_scratch;
-            result=send_fn(length,data);
+            result=send_bt_packet(send_fn,length,data);
             pthread_mutex_unlock(&a2dp_lock);
             return result;
         }
     }
-    return send_fn(length,data);
+    return send_bt_packet(send_fn,length,data);
 }
 #else
 int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }

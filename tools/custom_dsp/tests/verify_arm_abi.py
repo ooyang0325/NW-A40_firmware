@@ -45,13 +45,19 @@ def verify(relative):
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
         if relative == "libCustomDspHook.so":
+            if any(name.startswith("GLIBC_") and name != "GLIBC_2.4"
+                   for names in versions.values() for name in names):
+                raise ValueError(f"{relative}: shim requires a GLIBC version newer than 2.4")
             exported = {
                 symbol.name for symbol in symbols.iter_symbols()
                 if symbol["st_shndx"] != "SHN_UNDEF"
                 and symbol["st_info"]["bind"] == "STB_GLOBAL"
                 and symbol["st_other"]["visibility"] == "STV_DEFAULT"
             }
-            hooks = {"snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData"}
+            hooks = {
+                "snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData",
+                "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb",
+            }
             if not hooks <= exported:
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")
             if "libBtMw.so" in needed:

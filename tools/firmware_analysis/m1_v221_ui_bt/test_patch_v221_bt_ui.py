@@ -1,7 +1,9 @@
 import hashlib
 import json
 import re
+import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 import zlib
@@ -97,12 +99,56 @@ class V221Tests(unittest.TestCase):
         self.assertIn("status = item.btStatusInfo", qml)
         self.assertIn("item.output_device_id === 4", qml)
         self.assertIn("item.output_info_text_bt_audio || item.bt_quality_string", qml)
-        self.assertIn("LDAC HQ bitrate not reported", qml)
+        self.assertIn('xhr.open("GET", "file:///tmp/v221_bt_info.json", true)', qml)
+        self.assertIn("running: base.visible", qml)
+        self.assertIn('base.liveAudio || base.audioStatus || "Idle / Not playing"', qml)
         self.assertIn("Copyright 2015-2016 Sony Corporation", qml)
         self.assertEqual(out[m.INFO_ZLIB + size - 4:m.INFO_END],
                          bytes(m.INFO_END - (m.INFO_ZLIB + size - 4)))
         with self.assertRaisesRegex(ValueError, "header changed"):
             m.info_patch(out)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not available")
+    def test_live_audio_snapshot_and_native_fallback(self):
+        js = re.search(r"^    function readStatus\(\) \{.*?^    }", m.INFO_VIEW,
+                       re.M | re.S).group()
+        checks = """
+const assert = require("node:assert/strict");
+let reading = false, liveAudio = "", audioStatus = "", connectionStatus = "";
+const base = {visible: true, children: []};
+const requests = [];
+class XMLHttpRequest {
+    open(method, url, async) { assert.equal(async, true); }
+    send() { requests.push(this); }
+}
+function complete(value, status = 0) {
+    const xhr = requests.shift();
+    Object.assign(xhr, {readyState: 4, status, responseText: JSON.stringify(value)});
+    xhr.onreadystatechange();
+}
+function packet(codec, active = true, updated_ms = Date.now()) {
+    return {active, codec, updated_ms, sample_rate: 96000, channels: 2};
+}
+readStatus(); readStatus();
+assert.equal(requests.length, 1);
+complete(packet("LDAC"));
+assert.equal(liveAudio, "LDAC 96.0 kHz / 2ch");
+readStatus(); complete(packet("A2DP"));
+assert.equal(liveAudio, "Active 96.0 kHz / 2ch");
+base.children = [{output_device_id: 4, bt_quality_string: "Native codec", children: []}];
+readStatus(); complete(packet("A2DP"));
+assert.equal(liveAudio, "Native codec");
+readStatus(); complete(packet("LDAC", false));
+assert.equal(liveAudio, "Idle / Not playing");
+readStatus(); complete(packet("LDAC", true, Date.now() - 6000));
+assert.equal(liveAudio || audioStatus, "Native codec");
+readStatus(); complete(null, 404);
+assert.equal(liveAudio || audioStatus, "Native codec");
+base.visible = false;
+readStatus(); complete(packet("LDAC"));
+assert.equal(liveAudio, "");
+"""
+        subprocess.run(["node", "-"], input=js + checks, text=True, check=True)
 
     def test_corrupt_qml_and_unknown_hash(self):
         bad = bytearray(self.ui); bad[m.INFO_ZLIB] ^= 1
