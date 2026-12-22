@@ -22,9 +22,13 @@ int mock_bt_status(uint32_t rate, uint32_t channels, uint8_t codec) {
 }
 
 int mock_bt_send(uint16_t length, uint8_t *data) {
+    size_t offset=sink->append ? sink->written_length : 0;
     sink->length=length;
     sink->input=data;
     ++sink->sends;
-    if (data) memcpy(sink->written,data,length);
+    if (sink->append && (length>8192 || (length&3u)!=0 ||
+                         length>sizeof(sink->written)-offset)) return -1;
+    if (data) memcpy(sink->written+offset,data,length);
+    sink->written_length=offset+length;
     return sink->result;
 }

@@ -2,6 +2,7 @@
 #define MOCK_BT_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 struct mock_bt_state {
     uint32_t rate, channels;
@@ -9,8 +10,9 @@ struct mock_bt_state {
     uint16_t length;
     const uint8_t *input;
     uint8_t written[UINT16_MAX];
+    size_t written_length;
     unsigned int sends;
-    int result;
+    int result, append;
 };
 
 int BtMwAvSrcRequestSetSoundStatus(uint32_t rate, uint32_t channels, uint8_t codec);
