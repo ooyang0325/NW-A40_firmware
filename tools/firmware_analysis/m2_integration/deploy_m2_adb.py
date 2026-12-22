@@ -32,6 +32,10 @@ DEVICE_VERSION_REAL = f"{DEVICE_VERSION}.real"
 
 DEVICE_HAGODAEMON = "/system/vendor/sony/bin/hagodaemon"
 DEVICE_HAGODAEMON_REAL = "/system/vendor/sony/bin/hagodaemon.real"
+DEVICE_SYSOPT = "/system/vendor/sony/bin/custom_dsp_sysopt.sh"
+DEVICE_SYSOPT_DONE = "/tmp/.custom_dsp_sysopt_done"
+DEVICE_EXFAT_CONF = "/system/etc/exfatfuse.conf"
+DEVICE_EXFAT_CONF_REAL = f"{DEVICE_EXFAT_CONF}.real"
 DEVICE_PLAYER = "/system/vendor/sony/bin/HgrmMediaPlayerApp"
 DEVICE_PLAYER_REAL = f"{DEVICE_PLAYER}.real"
 DEVICE_UI_DIR = "/system/vendor/sony/custom_dsp_ui"
@@ -413,20 +417,57 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
                         original_version_hash, metadata, so_patches, qm_patches)
 
 
+def strip_exfat_single_thread(text: str) -> str:
+    lines = []
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip("\r\n")
+        eol = line[len(stripped):]
+        if stripped.lstrip().startswith("#"):
+            lines.append(line)
+            continue
+        updated = re.sub(r"(?:^|[ \t]+)-s(?=[ \t]|$)", "", stripped).strip()
+        lines.append(updated + eol)
+    return "".join(lines)
+
+
+def _prepare_exfatfuse_patch(adb: AdbClient, scratch: Path):
+    for candidate in (DEVICE_EXFAT_CONF, "/etc/exfatfuse.conf"):
+        src_hash = adb.remote_sha256(candidate)
+        if src_hash:
+            local_src = scratch / "exfatfuse.conf"
+            adb.pull(candidate, local_src)
+            if sha256_file(local_src) != src_hash:
+                raise AdbError(f"exfatfuse.conf changed during pull: {candidate}")
+            raw = local_src.read_bytes()
+            text = raw.decode("utf-8", errors="surrogateescape")
+            updated_text = strip_exfat_single_thread(text)
+            if updated_text == text:
+                return None
+            patched_bytes = updated_text.encode("utf-8", errors="surrogateescape")
+            local_patched = scratch / "exfatfuse.conf.patched"
+            local_patched.write_bytes(patched_bytes)
+            backup = f"{candidate}.real"
+            return (candidate, backup, src_hash, local_patched,
+                    hashlib.sha256(patched_bytes).hexdigest())
+    return None
+
+
 def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool,
              build_prop: Path, version: str, original_version_hash: str, metadata: str,
              so_patches: Sequence = (), qm_patches: Sequence = ()) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
+    sysopt = SCRIPT_DIR / "custom_dsp_sysopt.sh"
     ini_file = SCRIPT_DIR / "custom_dsp.ini"
     ui = {f"{DEVICE_UI_DIR}/{name}": SCRIPT_DIR / "ui" / name for name in UI_FILES}
-    _require_files([core_so, hook_so, wrapper, ini_file, *ui.values()])
+    _require_files([core_so, hook_so, wrapper, sysopt, ini_file, *ui.values()])
 
     expected = {
         DEVICE_CORE_SO: sha256_file(core_so),
         DEVICE_HOOK_SO: sha256_file(hook_so),
         DEVICE_HAGODAEMON: sha256_file(wrapper),
+        DEVICE_SYSOPT: sha256_file(sysopt),
         DEVICE_PLAYER: sha256_file(player),
         **{remote: sha256_file(local) for remote, local in ui.items()},
     }
@@ -459,13 +500,14 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             f"chmod 0755 '{DEVICE_HAGODAEMON_REAL}'; fi"
         )
 
-        print("[install] Pushing DSP libraries and hagodaemon wrapper...")
+        print("[install] Pushing DSP libraries, hagodaemon wrapper, and sysopt script...")
         adb.push(core_so, DEVICE_CORE_SO)
         adb.push(hook_so, DEVICE_HOOK_SO)
         adb.push(wrapper, DEVICE_HAGODAEMON)
+        adb.push(sysopt, DEVICE_SYSOPT)
         adb.shell(
-            f"chmod 0755 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}' && "
-            f"chown 0:0 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}'"
+            f"chmod 0755 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}' '{DEVICE_SYSOPT}' && "
+            f"chown 0:0 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}' '{DEVICE_SYSOPT}'"
         )
 
         print("[install] Checking DSP configs and resetting bootcount...")
@@ -523,6 +565,27 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
                 adb.shell(f"chown 0:0 '{staged}' && chmod {mode} '{staged}' && "
                           f"busybox mv '{staged}' '{remote}'")
                 expected[remote] = patched_hash
+
+        with TemporaryDirectory(prefix=".m2-exfat-", dir=SCRIPT_DIR) as exfat_scratch:
+            exfat_patch = _prepare_exfatfuse_patch(adb, Path(exfat_scratch))
+            if exfat_patch is not None:
+                ex_remote, ex_backup, ex_src_hash, ex_local_patched, ex_patched_hash = exfat_patch
+                print(f"[install] Enabling multi-threaded exFAT ({ex_remote})...")
+                if adb.remote_sha256(ex_backup) is None:
+                    if adb.remote_sha256(ex_remote) != ex_src_hash:
+                        raise AdbError(f"{ex_remote} changed before backup.")
+                    adb.shell(
+                        f"if [ ! -e '{ex_backup}' ]; then "
+                        f"busybox cp -p '{ex_remote}' '{ex_backup}'; fi"
+                    )
+                staged_exfat = f"{ex_remote}.custom-dsp-new"
+                staged_files.append(staged_exfat)
+                adb.push(ex_local_patched, staged_exfat)
+                if adb.remote_sha256(staged_exfat) != ex_patched_hash:
+                    raise AdbError(f"Staged file failed SHA-256 verification: {ex_remote}")
+                adb.shell(f"chown 0:0 '{staged_exfat}' && chmod 0644 '{staged_exfat}' && "
+                          f"busybox mv '{staged_exfat}' '{ex_remote}'")
+                expected[ex_remote] = ex_patched_hash
 
         print("[install] Verifying SHA-256 and permissions...")
         for remote, local_hash in expected.items():
@@ -617,10 +680,21 @@ def cmd_uninstall(adb: AdbClient) -> int:
         else:
             print("[uninstall] Warning: hagodaemon.real not found; leaving hagodaemon untouched.")
 
-        print("[uninstall] Removing installed DSP libraries and bootcount state...")
+        exfat_backup = adb.remote_sha256(DEVICE_EXFAT_CONF_REAL)
+        if exfat_backup:
+            print(f"[uninstall] Restoring {DEVICE_EXFAT_CONF_REAL} -> {DEVICE_EXFAT_CONF}...")
+            adb.shell(
+                f"busybox mv '{DEVICE_EXFAT_CONF_REAL}' '{DEVICE_EXFAT_CONF}' && "
+                f"chmod 0644 '{DEVICE_EXFAT_CONF}' && chown 0:0 '{DEVICE_EXFAT_CONF}'"
+            )
+            if adb.remote_sha256(DEVICE_EXFAT_CONF) != exfat_backup:
+                raise AdbError(f"Could not verify restored {DEVICE_EXFAT_CONF}.")
+
+        print("[uninstall] Removing installed DSP libraries, sysopt script, and bootcount state...")
         adb.shell(
-            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' "
-            f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}'",
+            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_SYSOPT}' "
+            f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}' && "
+            f"busybox rm -rf '{DEVICE_SYSOPT_DONE}'",
             check=False,
         )
         print("[uninstall] Rollback complete. Reboot device to restore stock SoundServiceFw.")
@@ -643,6 +717,9 @@ def cmd_status(adb: AdbClient) -> int:
         f"echo \"wrapper=$(head -n 1 '{DEVICE_HAGODAEMON}' 2>/dev/null)\"; "
         f"echo \"core=$([ -f '{DEVICE_CORE_SO}' ] && echo yes || echo no)\"; "
         f"echo \"hook=$([ -f '{DEVICE_HOOK_SO}' ] && echo yes || echo no)\"; "
+        f"echo \"sysopt=$([ -x '{DEVICE_SYSOPT}' ] && echo yes || echo no)\"; "
+        f"echo \"exfat_conf=$([ -f '/etc/exfatfuse.conf' ] && tr '\\n' ' ' < '/etc/exfatfuse.conf' || echo missing)\"; "
+        f"echo \"exfat_backup=$([ -e '{DEVICE_EXFAT_CONF_REAL}' ] && echo yes || echo no)\"; "
         f"echo \"kill_contents=$([ -e '{DEVICE_KILL_CONTENTS}' ] && echo yes || echo no)\"; "
         f"echo \"kill_data=$([ -e '{DEVICE_DISABLED}' ] && echo yes || echo no)\"; "
         f"echo \"bootcount=$(cat '{DEVICE_BOOTCOUNT}' 2>/dev/null || echo none)\"; "
@@ -737,6 +814,17 @@ def cmd_status(adb: AdbClient) -> int:
     print(f"  hagodaemon header      : {info.get('wrapper', 'unknown')}")
     print(f"  libCustomDsp.so        : {info.get('core', 'unknown')}")
     print(f"  libCustomDspHook.so    : {info.get('hook', 'unknown')}")
+    print(f"  custom_dsp_sysopt.sh   : {info.get('sysopt', 'unknown')}")
+    exfat_raw = info.get("exfat_conf", "")
+    if not exfat_raw or exfat_raw == "missing":
+        exfat_status = "not found"
+    elif re.search(r"(?:^|\s)-s(?:\s|$)", exfat_raw):
+        exfat_status = "single-threaded (-s present)"
+    else:
+        exfat_status = "multi-threaded (-s removed)"
+    if info.get("exfat_backup") == "yes":
+        exfat_status += " [backup present]"
+    print(f"  exfatfuse.conf         : {exfat_status}")
     print(f"  kill-switch (/contents): {info.get('kill_contents', 'unknown')}")
     print(f"  kill-switch (/data)    : {info.get('kill_data', 'unknown')}")
     print(f"  bootcount              : {info.get('bootcount', 'unknown')}")

@@ -6,12 +6,14 @@ from __future__ import annotations
 import os
 import hashlib
 import io
+import json
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tarfile
+import time
 from tempfile import TemporaryDirectory
 import unittest
 import zipfile
@@ -25,10 +27,13 @@ M2_DIR = Path(__file__).resolve().parent
 REPO_ROOT = M2_DIR.parents[2]
 CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
 WRAPPER_SH = M2_DIR / "hagodaemon_dsp_wrapper.sh"
+SYSOPT_SH = M2_DIR / "custom_dsp_sysopt.sh"
 DEFAULT_INI = M2_DIR / "custom_dsp.ini"
 DEPLOY_PY = M2_DIR / "deploy_m2_adb.py"
+BENCHMARK_PY = M2_DIR / "benchmark_v230_perf.py"
 
 sys.path.insert(0, str(M2_DIR))
+import benchmark_v230_perf  # noqa: E402
 import deploy_m2_adb  # noqa: E402
 import patch_m2_dsp_ui as ui_patcher  # noqa: E402
 import release_leak_scan  # noqa: E402
@@ -528,6 +533,7 @@ class TestDeployM2Adb(unittest.TestCase):
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
             deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
             deploy_m2_adb.DEVICE_HAGODAEMON: deploy_m2_adb.sha256_file(WRAPPER_SH),
+            deploy_m2_adb.DEVICE_SYSOPT: deploy_m2_adb.sha256_file(SYSOPT_SH),
         }
         original, patched = b"original-player", b"patched-player"
         original_hash = hashlib.sha256(original).hexdigest()
@@ -889,6 +895,283 @@ class TestReleaseLeakScan(unittest.TestCase):
                 archive.addfile(member)
             for target in (zip_path, tar_path):
                 self.assertEqual(release_leak_scan.main(["--target", str(target)]), 1)
+
+
+class TestCustomDspSysopt(unittest.TestCase):
+    def setUp(self) -> None:
+        self.sh = find_sh()
+        self.sandbox = M2_DIR / f"_sysopt_sandbox_{os.getpid()}"
+        if self.sandbox.exists():
+            shutil.rmtree(self.sandbox)
+        (self.sandbox / "tmp").mkdir(parents=True)
+        (self.sandbox / "contents").mkdir(parents=True)
+        (self.sandbox / "data" / "custom_dsp").mkdir(parents=True)
+        (self.sandbox / "proc" / "sys" / "kernel").mkdir(parents=True)
+        (self.sandbox / "sys" / "block" / "mmcblk1" / "queue").mkdir(parents=True)
+        (self.sandbox / "bin").mkdir(parents=True)
+
+        self.offloaded_irqs = ("184", "186", "187", "188", "193", "202", "212", "72", "163")
+        self.kept_irqs = ("103", "104")
+        for irq in (*self.offloaded_irqs, *self.kept_irqs):
+            p = self.sandbox / "proc" / "irq" / irq
+            p.mkdir(parents=True)
+            (p / "smp_affinity").write_text("1\n", encoding="utf-8", newline="\n")
+
+        (self.sandbox / "proc" / "sys" / "kernel" / "printk").write_text("7 4 1 7\n", encoding="utf-8", newline="\n")
+        for node, init_val in (("scheduler", "cfq"), ("read_ahead_kb", "128"),
+                               ("add_random", "1"), ("iostats", "1")):
+            (self.sandbox / "sys" / "block" / "mmcblk1" / "queue" / node).write_text(
+                f"{init_val}\n", encoding="utf-8", newline="\n"
+            )
+
+        for pid, tids in ((101, (101, 102)), (201, (201,)), (202, (202,)),
+                          (301, (301,)), (401, (401,)), (501, (501,))):
+            for tid in tids:
+                (self.sandbox / "proc" / str(pid) / "task" / str(tid)).mkdir(parents=True)
+
+        self.bb_log = self.sandbox / "busybox_calls.log"
+        bb = self.sandbox / "bin" / "busybox"
+        bb.write_text(
+            "#!/bin/sh\n"
+            "cmd=\"$1\"; shift\n"
+            "case \"$cmd\" in\n"
+            "  pidof)\n"
+            "    case \"$1\" in\n"
+            "      SoundServiceFw) echo 101 ;;\n"
+            "      BtTransmitterService) echo 201 ;;\n"
+            "      BtCommonService) echo 202 ;;\n"
+            "      mtkbt) echo 301 ;;\n"
+            "      btif_rxd) echo 401 ;;\n"
+            "      exfatfuse) echo 501 ;;\n"
+            "    esac\n"
+            "    ;;\n"
+            "  chrt|renice)\n"
+            "    printf '%s %s\\n' \"$cmd\" \"$*\" >> \"$TEST_BB_LOG\"\n"
+            "    ;;\n"
+            "esac\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        bb.chmod(0o755)
+
+    def tearDown(self) -> None:
+        if self.sandbox.exists():
+            shutil.rmtree(self.sandbox, ignore_errors=True)
+
+    def _run_sysopt(self, extra_env: dict | None = None) -> subprocess.CompletedProcess:
+        env = os.environ.copy()
+        rel_sandbox = self.sandbox.relative_to(M2_DIR).as_posix()
+        env["CUSTOM_DSP_ROOT"] = rel_sandbox
+        env["CUSTOM_DSP_SYSOPT_DELAY"] = "0"
+        env["TEST_BB_LOG"] = (self.bb_log.relative_to(M2_DIR)).as_posix()
+        env["PATH"] = f"{(self.sandbox / 'bin').resolve()}{os.pathsep}{env.get('PATH', '')}"
+        if extra_env:
+            env.update(extra_env)
+        proc = subprocess.run(
+            [self.sh, SYSOPT_SH.name],
+            cwd=str(M2_DIR),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return proc
+
+    def test_lf_line_endings_and_syntax(self) -> None:
+        raw = SYSOPT_SH.read_bytes()
+        self.assertNotIn(b"\r\n", raw, "custom_dsp_sysopt.sh must use LF line endings")
+        proc = subprocess.run([self.sh, "-n", SYSOPT_SH.as_posix()], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_applies_sysopt_once_per_boot_and_promotes_rt(self) -> None:
+        proc = self._run_sysopt()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        # Wait briefly for the detached background subshell (DELAY=0) to finish.
+        for _ in range(40):
+            if self.bb_log.is_file() and "renice -5 501" in self.bb_log.read_text(encoding="utf-8"):
+                break
+            time.sleep(0.05)
+
+        for irq in self.offloaded_irqs:
+            val = (self.sandbox / "proc" / "irq" / irq / "smp_affinity").read_text(encoding="utf-8").strip()
+            self.assertEqual(val, "2", f"IRQ {irq} not offloaded to CPU1")
+        for irq in self.kept_irqs:
+            val = (self.sandbox / "proc" / "irq" / irq / "smp_affinity").read_text(encoding="utf-8").strip()
+            self.assertEqual(val, "1", f"IRQ {irq} should remain on CPU0")
+
+        self.assertEqual(
+            (self.sandbox / "proc" / "sys" / "kernel" / "printk").read_text(encoding="utf-8").strip(),
+            "3 4 1 3",
+        )
+        qdir = self.sandbox / "sys" / "block" / "mmcblk1" / "queue"
+        self.assertEqual((qdir / "scheduler").read_text(encoding="utf-8").strip(), "deadline")
+        self.assertEqual((qdir / "read_ahead_kb").read_text(encoding="utf-8").strip(), "512")
+        self.assertEqual((qdir / "add_random").read_text(encoding="utf-8").strip(), "0")
+        self.assertEqual((qdir / "iostats").read_text(encoding="utf-8").strip(), "0")
+
+        calls = self.bb_log.read_text(encoding="utf-8").splitlines()
+        for expected in (
+            "chrt -f -p 50 101",
+            "chrt -f -p 50 102",
+            "chrt -f -p 45 201",
+            "chrt -f -p 45 202",
+            "chrt -f -p 45 301",
+            "chrt -f -p 55 401",
+            "renice -5 501",
+        ):
+            self.assertIn(expected, calls)
+
+        # Second invocation in the same boot must be a no-op via lock directory.
+        (self.sandbox / "proc" / "sys" / "kernel" / "printk").write_text("9 9 9 9\n", encoding="utf-8", newline="\n")
+        self.assertEqual(self._run_sysopt().returncode, 0)
+        self.assertEqual(
+            (self.sandbox / "proc" / "sys" / "kernel" / "printk").read_text(encoding="utf-8").strip(),
+            "9 9 9 9",
+        )
+
+    def test_kill_switches_abort_sysopt(self) -> None:
+        for kill_path in (
+            self.sandbox / "contents" / "custom_dsp_off",
+            self.sandbox / "data" / "custom_dsp" / "disabled",
+        ):
+            with self.subTest(kill_path=kill_path.name):
+                kill_path.write_text("1\n", encoding="utf-8")
+                self.assertEqual(self._run_sysopt().returncode, 0)
+                self.assertFalse((self.sandbox / "tmp" / ".custom_dsp_sysopt_done").exists())
+                self.assertEqual(
+                    (self.sandbox / "proc" / "sys" / "kernel" / "printk").read_text(encoding="utf-8").strip(),
+                    "7 4 1 7",
+                )
+                kill_path.unlink()
+
+
+class TestExfatAndSysoptDeploy(unittest.TestCase):
+    def test_strip_exfat_single_thread(self) -> None:
+        self.assertEqual(
+            deploy_m2_adb.strip_exfat_single_thread("-o rw,uid=1000 -s\n"),
+            "-o rw,uid=1000\n",
+        )
+        self.assertEqual(
+            deploy_m2_adb.strip_exfat_single_thread("-s -o allow_other\n"),
+            "-o allow_other\n",
+        )
+        self.assertEqual(
+            deploy_m2_adb.strip_exfat_single_thread("# keep -s in comment\n-o sync\n"),
+            "# keep -s in comment\n-o sync\n",
+        )
+
+    def test_install_and_rollback_sysopt_and_exfat_conf(self) -> None:
+        exfat_orig = b"-o rw,uid=1000,gid=1000,umask=0000 -s\n"
+        exfat_expected = b"-o rw,uid=1000,gid=1000,umask=0000\n"
+        files = {
+            deploy_m2_adb.DEVICE_EXFAT_CONF: exfat_orig,
+        }
+
+        def fake_runner(cmd, **kwargs):
+            joined = " ".join(cmd)
+            stdout = ""
+            if " pull " in joined:
+                Path(cmd[-1]).write_bytes(files[cmd[-2]])
+            elif " push " in joined:
+                files[cmd[-1]] = Path(cmd[-2]).read_bytes()
+            elif "then echo present; else echo missing" in joined:
+                stdout = "missing\n"
+            else:
+                for op in ("cp -p", "mv"):
+                    m = re.search(rf"busybox {op} '([^']+)' '([^']+)'", joined)
+                    if m:
+                        src, dst = m.groups()
+                        if src in files:
+                            files[dst] = files.pop(src) if op == "mv" else files[src]
+                        break
+                for remote, data in list(files.items()):
+                    if f"sha256sum '{remote}'" in joined:
+                        stdout = f"{hashlib.sha256(data).hexdigest()}  {remote}\n"
+                        break
+            return shell_reply(cmd, stdout)
+
+        adb = deploy_m2_adb.AdbClient(runner=fake_runner)
+        with TemporaryDirectory(prefix=".m2-exfat-test-", dir=M2_DIR) as scratch:
+            patch_info = deploy_m2_adb._prepare_exfatfuse_patch(adb, Path(scratch))
+            self.assertIsNotNone(patch_info)
+            ex_remote, ex_backup, ex_src_hash, ex_local, ex_patched_hash = patch_info
+            self.assertEqual(ex_remote, deploy_m2_adb.DEVICE_EXFAT_CONF)
+            self.assertEqual(ex_backup, deploy_m2_adb.DEVICE_EXFAT_CONF_REAL)
+            adb.shell(f"busybox cp -p '{ex_remote}' '{ex_backup}'")
+            staged = f"{ex_remote}.custom-dsp-new"
+            adb.push(ex_local, staged)
+            adb.shell(f"busybox mv '{staged}' '{ex_remote}'")
+            self.assertEqual(files[deploy_m2_adb.DEVICE_EXFAT_CONF], exfat_expected)
+            self.assertEqual(files[deploy_m2_adb.DEVICE_EXFAT_CONF_REAL], exfat_orig)
+            # Re-running _prepare_exfatfuse_patch is a no-op once -s is removed.
+            self.assertIsNone(deploy_m2_adb._prepare_exfatfuse_patch(adb, Path(scratch)))
+
+        # Rollback restores exfatfuse.conf.real -> exfatfuse.conf
+        self.assertEqual(deploy_m2_adb.cmd_uninstall(adb), 0)
+        self.assertEqual(files[deploy_m2_adb.DEVICE_EXFAT_CONF], exfat_orig)
+        self.assertNotIn(deploy_m2_adb.DEVICE_EXFAT_CONF_REAL, files)
+
+
+class TestBenchmarkV230Perf(unittest.TestCase):
+    def test_cli_help_and_compare(self) -> None:
+        proc = subprocess.run([sys.executable, str(BENCHMARK_PY), "--help"], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0)
+        for flag in ("--label", "--out", "--compare"):
+            self.assertIn(flag, proc.stdout)
+
+        base = {
+            "label": "baseline",
+            "processes": {
+                "SoundServiceFw": {"running": True, "policy": "SCHED_OTHER", "rtprio": 0, "nice": -15,
+                                   "nonvoluntary_ctxt_switches": 1000, "vm_rss_kb": 12000},
+            },
+            "interrupts": {"offloaded": {"cpu0": 5000, "cpu1": 0}, "audio_bt": {"cpu0": 200, "cpu1": 0}},
+            "sysfs": {"printk": "7 4 1 7", "mmcblk1_scheduler": "cfq", "mmcblk1_read_ahead_kb": "128",
+                      "mmcblk1_add_random": "1", "mmcblk1_iostats": "1", "exfatfuse_single_thread_flag": True},
+            "throughput_mb_s": {"emmc_32m": 40.0, "microsd_32m": 18.0},
+        }
+        opt = {
+            "label": "optimized",
+            "processes": {
+                "SoundServiceFw": {"running": True, "policy": "SCHED_FIFO", "rtprio": 50, "nice": -15,
+                                   "nonvoluntary_ctxt_switches": 120, "vm_rss_kb": 12000},
+            },
+            "interrupts": {"offloaded": {"cpu0": 5000, "cpu1": 4500}, "audio_bt": {"cpu0": 400, "cpu1": 0}},
+            "sysfs": {"printk": "3 4 1 3", "mmcblk1_scheduler": "deadline", "mmcblk1_read_ahead_kb": "512",
+                      "mmcblk1_add_random": "0", "mmcblk1_iostats": "0", "exfatfuse_single_thread_flag": False},
+            "throughput_mb_s": {"emmc_32m": 42.0, "microsd_32m": 24.0},
+        }
+        with TemporaryDirectory(prefix=".bench-test-", dir=M2_DIR) as scratch:
+            bp = Path(scratch) / "base.json"
+            op = Path(scratch) / "opt.json"
+            bp.write_text(json.dumps(base), encoding="utf-8")
+            op.write_text(json.dumps(opt), encoding="utf-8")
+            cmp_proc = subprocess.run(
+                [sys.executable, str(BENCHMARK_PY), "--compare", str(bp), str(op)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(cmp_proc.returncode, 0, cmp_proc.stderr)
+            self.assertIn("SCHED_FIFO/50/-15", cmp_proc.stdout)
+            self.assertIn("+6.00 MB/s (+33.3%)", cmp_proc.stdout)
+
+    def test_parsers(self) -> None:
+        # 41+ fields in /proc/<pid>/stat
+        stat = "101 (SoundServiceFw) S " + " ".join(["0"] * 15) + " -15 " + " ".join(["0"] * 20) + " 50 1"
+        parsed = benchmark_v230_perf.parse_proc_stat(stat)
+        self.assertEqual(parsed, {"policy": "SCHED_FIFO", "rtprio": 50, "nice": -15})
+
+        irq_text = (
+            "           CPU0       CPU1\n"
+            "103:        400          0       GIC  mtk-btif\n"
+            "184:       5000       4500       GIC  disp_ovl\n"
+        )
+        irqs = benchmark_v230_perf.parse_interrupts(irq_text)
+        self.assertEqual(irqs["offloaded"], {"cpu0": 5000, "cpu1": 4500})
+        self.assertEqual(irqs["audio_bt"], {"cpu0": 400, "cpu1": 0})
+        self.assertEqual(
+            benchmark_v230_perf.parse_dd_throughput("33554432 bytes (32.0MB) copied, 1.000 seconds, 32.0MB/s"),
+            32.0,
+        )
 
 
 if __name__ == "__main__":

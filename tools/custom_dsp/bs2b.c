@@ -17,14 +17,3 @@ int dsp_cross_design(double *a, double *b, const dsp_crossfeed *config, unsigned
     *b = g / (1.0+g);
     return DSP_OK;
 }
-
-void dsp_cross_process(dsp_runtime *runtime, double *l, double *r) {
-    double al, ar, l0, r0, low_l, low_r, gain;
-    if (!runtime->cross_enabled) return;
-    l0 = *l; r0 = *r; al = runtime->cross[0].a; ar = runtime->cross[1].a;
-    low_l = runtime->cross[0].a = runtime->cross_a*al+(1.0-runtime->cross_a)*l0;
-    low_r = runtime->cross[1].a = runtime->cross_a*ar+(1.0-runtime->cross_a)*r0;
-    gain = runtime->cross_b;
-    *l = l0-gain*low_l+gain*low_r;
-    *r = r0-gain*low_r+gain*low_l;
-}

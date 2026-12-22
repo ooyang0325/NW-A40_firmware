@@ -79,14 +79,12 @@ int dsp_set_direct_source(dsp_engine *engine, int direct);
 int dsp_set_native_dsd(dsp_engine *engine, int native_dsd);
 int dsp_set_replaygain_tags(dsp_engine *engine, const dsp_replaygain_tags *tags);
 int dsp_process(dsp_engine *engine, dsp_format format, const void *input, void *output, size_t frames);
-int dsp_process_interleaved(dsp_engine *engine, dsp_format format, const void *input, void *output, size_t frames);
 void dsp_reset(dsp_engine *engine);
 int dsp_alsa_configure(void *pcm, dsp_format format, unsigned int sample_rate, unsigned int channels);
 int dsp_alsa_set_direct_source(int direct);
 int dsp_alsa_set_native_dsd(int native);
 int dsp_alsa_toggle_bypass(void);
 int dsp_a2dp_write(dsp_format format, unsigned int sample_rate, const void *input, void *output, size_t frames);
-int a2dp_pcm_write(dsp_format format, unsigned int sample_rate, const void *input, void *output, size_t frames);
 
 double dsp_db_to_linear(double db);
 double dsp_linear_to_db(double linear);

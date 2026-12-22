@@ -119,7 +119,7 @@ jobs:
           mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" release-assets
           printf '%s\n' "$version" > "$stage/$M2/VERSION"
           cp "$M1/patch_v221_bt_ui.py" "$stage/$M1/"
-          cp "$M2"/{README.md,deploy_m2_adb.py,patch_m2_dsp_ui.py,release_leak_scan.py,hagodaemon_dsp_wrapper.sh,custom_dsp.ini} "$stage/$M2/"
+          cp "$M2"/{README.md,deploy_m2_adb.py,patch_m2_dsp_ui.py,release_leak_scan.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
           cp "$M2"/launchers/{install_custom_dsp,rollback_custom_dsp,status_custom_dsp,run_custom_dsp}.bat "$stage/$M2/launchers/"
           install -m 755 release-dsp/libCustomDsp.so release-dsp/libCustomDspHook.so "$stage/$DSP/"

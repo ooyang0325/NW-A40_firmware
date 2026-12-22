@@ -333,9 +333,12 @@ static int a2dp_bt(void) {
 
     CHECK(BtMwAvSrcRequestSetSoundStatus(44100,2,7)==0);
     CHECK(sink.rate==44100 && sink.channels==2 && sink.codec==7);
+    sink.append=1;
     CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
-    CHECK(sink.sends==1 && sink.length==sizeof(input) && sink.input!=input);
+    CHECK(sink.sends==8 && sink.length==sizeof(input)%8192);
+    CHECK(sink.written_length==sizeof(input));
     CHECK(memcmp(sink.written,input,sizeof(input))!=0);
+    sink.append=0;
     CHECK(BtMwAvSrcRequestSetSoundStatus(48000,1,6)==0);
     CHECK(BtMwAvSrcRequestSendData(8192,input)==0);
     CHECK(sink.input==input && memcmp(sink.written,input,8192)==0);
@@ -352,12 +355,18 @@ static int a2dp_bt(void) {
     CHECK(dsp_set_config(reference,&c)==DSP_OK);
     CHECK(dsp_process(reference,DSP_S16_LE,input,expected,sizeof(input)/4)==DSP_OK);
     dsp_destroy(reference);
-    sink.result=1;
-    CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==1);
-    CHECK(sink.input!=input && sink.length==sizeof(input));
-    i=sizeof(input)-128;
-    CHECK(memcmp(sink.written+i,expected+i,128)==0);
-    CHECK(memcmp(sink.written+i,input+i,128)!=0);
+    sink.append=1;
+    sink.written_length=0;
+    CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
+    CHECK(sink.written_length==sizeof(input));
+    /* A rate change can crossfade; compare complete chunks after it settles. */
+    i=3*8192;
+    CHECK(memcmp(sink.written+i,expected+i,sizeof(input)-i)==0);
+    sink.sends=0;
+    sink.written_length=0;
+    sink.result=-7;
+    CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==-7);
+    CHECK(sink.sends==1 && sink.length==8192);
 
 #ifdef __linux__
     f=fopen("custom_dsp_bt_test.next","wb"); CHECK(f);
@@ -366,6 +375,7 @@ static int a2dp_bt(void) {
     CHECK(rename("custom_dsp_bt_test.next",path)==0);
     sink.result=0;
     for (i=0;i<40;++i) {
+        sink.written_length=0;
         CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
         if (memcmp(sink.written,input,sizeof(input))==0) break;
         usleep(25000);

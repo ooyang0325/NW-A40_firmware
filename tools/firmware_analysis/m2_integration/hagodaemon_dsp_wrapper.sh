@@ -106,4 +106,9 @@ else
 fi
 export CUSTOM_DSP_CONFIG="$DSP_CFG"
 
+SYSOPT_BIN="${HAGO_ROOT}/system/vendor/sony/bin/custom_dsp_sysopt.sh"
+if [ "$dsp_service" = sound ] && [ -x "$SYSOPT_BIN" ]; then
+    "$SYSOPT_BIN" </dev/null >/dev/null 2>&1 &
+fi
+
 exec "$REAL_BIN" "$@"

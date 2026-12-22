@@ -1,10 +1,7 @@
 #include "dsp_internal.h"
 #include <stdlib.h>
-#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#if DSP_HAVE_NEON
 #include <arm_neon.h>
-#define DSP_HAVE_NEON 1
-#else
-#define DSP_HAVE_NEON 0
 #endif
 
 #define DSP_SLOTS 4
@@ -80,8 +77,10 @@ static void runtime_init(dsp_engine *e, struct dsp_slot *s, const dsp_config *c)
             if (!c->eq.filters[i].enabled || filter_is_identity(&c->eq.filters[i])) continue;
             if (dsp_biquad_design(&b,&c->eq.filters[i],e->rate)==DSP_OK) {
                 r->bands[r->active_count++]=b;
+#if DSP_HAVE_NEON
                 if (c->eq.filters[i].frequency<300.0) r->bands_d[r->double_count++]=b;
                 else r->bands_f[r->float_count++]=b;
+#endif
             }
         }
     }
@@ -207,8 +206,10 @@ void dsp_reset(dsp_engine *e) {
     lock(e);
     for (i=0;i<DSP_SLOTS;++i) {
         memset(e->slots[i].runtime.state,0,sizeof(e->slots[i].runtime.state));
+#if DSP_HAVE_NEON
         memset(e->slots[i].runtime.state_d,0,sizeof(e->slots[i].runtime.state_d));
         memset(e->slots[i].runtime.state_f,0,sizeof(e->slots[i].runtime.state_f));
+#endif
         memset(e->slots[i].runtime.cross,0,sizeof(e->slots[i].runtime.cross));
         e->slots[i].runtime.limiter_env=0.0;
     }
@@ -535,5 +536,3 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
     }
     return DSP_OK;
 }
-
-int dsp_process_interleaved(dsp_engine *e, dsp_format format, const void *input, void *output, size_t frames) { return dsp_process(e,format,input,output,frames); }

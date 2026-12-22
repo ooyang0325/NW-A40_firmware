@@ -29,18 +29,21 @@ static void symbol_fn(void *target, void *lib, const char *name, const char *ver
 #include "tests/mock_bt.h"
 #else
 #include <stdio.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <unistd.h>
 #endif
 
 typedef int (*bt_status_fn)(uint32_t, uint32_t, uint8_t);
 typedef int (*bt_send_fn)(uint16_t, uint8_t *);
+static pthread_mutex_t bt_resolve_lock=PTHREAD_MUTEX_INITIALIZER;
 
 #ifdef __linux__
 typedef void (*bt_notify_fn)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
 static pthread_once_t bt_report_once=PTHREAD_ONCE_INIT;
-static pthread_once_t bt_notify_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t bt_info_lock=PTHREAD_MUTEX_INITIALIZER;
 static bt_notify_fn real_bt_notify;
 static uint32_t bt_info_rate, bt_info_channels, bt_info_codec, bt_info_flag;
@@ -85,9 +88,19 @@ static void publish_bt_info(int active, uint32_t rate, uint32_t channels,
 }
 
 static void *bt_info_loop(void *unused) {
+    struct sched_param p={0};
     uint32_t last_packets=0, rate=0, channels=0, codec=0, flag=0;
     int quiet=2, previous=-1, ticks=2;
     (void)unused;
+#ifdef SCHED_IDLE
+    if (pthread_setschedparam(pthread_self(),SCHED_IDLE,&p)!=0)
+#endif
+    {
+        (void)pthread_setschedparam(pthread_self(),SCHED_OTHER,&p);
+#ifdef SYS_gettid
+        (void)setpriority(PRIO_PROCESS,(int)syscall(SYS_gettid),15);
+#endif
+    }
     for (;;) {
         uint32_t packets=__sync_fetch_and_add(&bt_packets,0);
         uint32_t r, c, k, f;
@@ -120,12 +133,15 @@ static void *bt_info_loop(void *unused) {
 
 static void start_bt_info(void) {
     pthread_t thread;
-    (void)pthread_create(&thread,NULL,bt_info_loop,NULL);
+    if (pthread_create(&thread,NULL,bt_info_loop,NULL)==0)
+        (void)pthread_detach(thread);
 }
 
 static void resolve_bt_notify(void) {
-    void *lib=dlopen("libBtCompIf.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
-    symbol_fn(&real_bt_notify,lib ? lib : RTLD_NEXT,BT_NOTIFY_SYMBOL,NULL);
+    static void *lib;
+    if (!lib) lib=dlopen("libBtCompIf.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+    if (lib) symbol_fn(&real_bt_notify,lib,BT_NOTIFY_SYMBOL,NULL);
+    if (!real_bt_notify) symbol_fn(&real_bt_notify,RTLD_NEXT,BT_NOTIFY_SYMBOL,NULL);
 }
 
 /* libBtCompIf's PLT call carries the negotiated codec, unlike SetSoundStatus's SCMS flag. */
@@ -133,8 +149,12 @@ void bt_notify_sound_status(void *,uint32_t,uint32_t,uint32_t,uint8_t)
     __asm__(BT_NOTIFY_SYMBOL);
 void bt_notify_sound_status(void *receiver,uint32_t codec,uint32_t rate,
                             uint32_t channels,uint8_t scms) {
-    pthread_once(&bt_notify_once,resolve_bt_notify);
-    if (real_bt_notify) real_bt_notify(receiver,codec,rate,channels,scms);
+    bt_notify_fn notify;
+    pthread_mutex_lock(&bt_resolve_lock);
+    if (!real_bt_notify) resolve_bt_notify();
+    notify=real_bt_notify;
+    pthread_mutex_unlock(&bt_resolve_lock);
+    if (notify) notify(receiver,codec,rate,channels,scms);
     pthread_mutex_lock(&bt_info_lock);
     bt_info_codec=codec;
     pthread_mutex_unlock(&bt_info_lock);
@@ -143,13 +163,11 @@ void bt_notify_sound_status(void *receiver,uint32_t codec,uint32_t rate,
 
 static pthread_once_t a2dp_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t a2dp_lock=PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t bt_resolve_lock=PTHREAD_MUTEX_INITIALIZER;
 static dsp_engine *a2dp_engine;
 static unsigned int a2dp_engine_rate=44100;
 static uint32_t a2dp_rate=44100, a2dp_channels=2;
 static bt_status_fn real_bt_status;
 static bt_send_fn real_bt_send;
-static uint8_t bt_scratch[UINT16_MAX-3];
 
 static void init_a2dp(void) {
     dsp_config_watcher *watcher;
@@ -236,7 +254,6 @@ static int send_bt_packet(bt_send_fn send_fn,uint16_t length,uint8_t *data) {
 int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
     bt_send_fn send_fn;
     uint32_t rate, channels;
-    int result;
     send_fn=real_bt_send;
     if (!send_fn) {
         pthread_mutex_lock(&bt_resolve_lock);
@@ -251,15 +268,24 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
         (rate==44100 || rate==48000 || rate==88200 || rate==96000)) {
         pthread_once(&a2dp_once,init_a2dp);
         if (a2dp_engine) {
-            pthread_mutex_lock(&a2dp_lock);
-            if (rate!=a2dp_engine_rate && dsp_set_sample_rate(a2dp_engine,rate)==DSP_OK)
-                a2dp_engine_rate=rate;
-            if (rate==a2dp_engine_rate &&
-                dsp_process(a2dp_engine,DSP_S16_LE,data,bt_scratch,length/4)==DSP_OK)
-                data=bt_scratch;
-            result=send_bt_packet(send_fn,length,data);
-            pthread_mutex_unlock(&a2dp_lock);
-            return result;
+            uint8_t chunk_buf[8192];
+            while (length) {
+                uint16_t chunk_len=length>sizeof(chunk_buf) ? sizeof(chunk_buf) : length;
+                uint8_t *out_buf=data;
+                int result;
+                pthread_mutex_lock(&a2dp_lock);
+                if (rate!=a2dp_engine_rate && dsp_set_sample_rate(a2dp_engine,rate)==DSP_OK)
+                    a2dp_engine_rate=rate;
+                if (rate==a2dp_engine_rate &&
+                    dsp_process(a2dp_engine,DSP_S16_LE,data,chunk_buf,chunk_len/4)==DSP_OK)
+                    out_buf=chunk_buf;
+                pthread_mutex_unlock(&a2dp_lock);
+                result=send_bt_packet(send_fn,chunk_len,out_buf);
+                if (result!=0) return result;
+                data+=chunk_len;
+                length-=chunk_len;
+            }
+            return 0;
         }
     }
     return send_bt_packet(send_fn,length,data);
@@ -267,10 +293,6 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
 #else
 int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }
 #endif
-
-int a2dp_pcm_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
-    return dsp_a2dp_write(pcm_format,sample_rate,input,output,frames);
-}
 
 #ifdef __linux__
 typedef long snd_pcm_sframes_t;

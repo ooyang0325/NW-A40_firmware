@@ -5,6 +5,12 @@ libraries (`libm`, `libpthread`, `librt`, `libdl`). The Linux configuration
 watcher and hotkey monitor use POSIX threads; the shim loads the ALSA and
 Bluetooth symbols at runtime.
 
+The transmitter shim publishes `/tmp/v221_bt_info.json` atomically with mode
+`0644`. Successful A2DP packet calls update only an in-memory counter; a
+service-local worker detects activity and handles all file I/O. It publishes
+on format/activity changes and every two seconds while streaming so the UI can
+discard stale activity after a service stops.
+
 ## Build
 
 ```sh
@@ -63,8 +69,9 @@ pass through untouched. `dsp_alsa_configure` can supply known parameters explici
 The Bluetooth shim intercepts `BtMwAvSrcRequestSetSoundStatus` and
 `BtMwAvSrcRequestSendData`. It processes stereo S16_LE PCM before codec
 encoding (LDAC, aptX HD, aptX, AAC or SBC) at 44.1, 48, 88.2 or 96 kHz.
+Stereo PCM is sent in chunks of at most 8192 bytes and stops on a transport error.
 Mono, malformed buffers and unsupported rates are forwarded unchanged.
-`dsp_a2dp_write` and `a2dp_pcm_write` also support explicit processing.
+`dsp_a2dp_write` also supports explicit processing.
 
 `dsp_alsa_set_direct_source`, `dsp_alsa_set_native_dsd` and
 `dsp_alsa_toggle_bypass` control the shim's wired engine. Both service engines

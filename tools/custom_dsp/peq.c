@@ -35,8 +35,10 @@ int dsp_biquad_design(dsp_biquad *b, const dsp_filter *f, unsigned int rate) {
     default: return DSP_ERROR;
     }
     b->b0 /= a0; b->b1 /= a0; b->b2 /= a0; b->a1 /= a0; b->a2 /= a0;
+#if DSP_HAVE_NEON
     b->b0f = (float)b->b0; b->b1f = (float)b->b1; b->b2f = (float)b->b2;
     b->a1f = (float)b->a1; b->a2f = (float)b->a2;
+#endif
     return DSP_OK;
 }
 
@@ -47,18 +49,6 @@ double dsp_biquad_response(const dsp_biquad *b, double frequency, unsigned int r
     double dr = 1.0+b->a1*c+b->a2*cos(2.0*w);
     double di = -b->a1*s-b->a2*sin(2.0*w);
     return sqrt((nr*nr+ni*ni)/(dr*dr+di*di));
-}
-
-void dsp_biquad_process(const dsp_biquad *b, dsp_biquad_state *left, dsp_biquad_state *right, double *l, double *r) {
-    double x, y;
-    /* ARMv7 NEON has no double arithmetic; the recurrence stays double. */
-    x = *l; y = *r;
-    *l = b->b0*x+left->d1;
-    *r = b->b0*y+right->d1;
-    left->d1 = b->b1*x-b->a1*(*l)+left->d2;
-    right->d1 = b->b1*y-b->a1*(*r)+right->d2;
-    left->d2 = b->b2*x-b->a2*(*l);
-    right->d2 = b->b2*y-b->a2*(*r);
 }
 
 double dsp_eq_peak_db(const dsp_eq *eq, unsigned int rate) {
