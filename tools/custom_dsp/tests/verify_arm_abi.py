@@ -9,6 +9,16 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
 ALLOWED = {"GLIBC_2.4", "GLIBC_2.7", "GLIBC_2.15"}
 LEGACY_OWNERS = {
+    "pthread_mutex_init": "libpthread.so.0",
+    "pthread_mutex_destroy": "libpthread.so.0",
+    "pthread_mutex_lock": "libpthread.so.0",
+    "pthread_mutex_unlock": "libpthread.so.0",
+    "pthread_create": "libpthread.so.0",
+    "pthread_detach": "libpthread.so.0",
+    "pthread_join": "libpthread.so.0",
+    "pthread_once": "libpthread.so.0",
+    "pthread_self": "libpthread.so.0",
+    "pthread_setschedparam": "libpthread.so.0",
     "dlopen": "libdl.so.2",
     "dlsym": "libdl.so.2",
     "dlvsym": "libdl.so.2",
@@ -65,8 +75,10 @@ def verify(relative):
         for index, symbol in enumerate(symbols.iter_symbols()):
             if symbol["st_shndx"] != "SHN_UNDEF":
                 continue
-            owner = "libpthread.so.0" if symbol.name.startswith("pthread_") else LEGACY_OWNERS.get(symbol.name)
+            owner = LEGACY_OWNERS.get(symbol.name)
             if owner is None:
+                if symbol.name.startswith("pthread_"):
+                    raise ValueError(f"{relative}: no expected legacy provider for {symbol.name}")
                 continue
             version_index = symbol_versions.get_symbol(index)["ndx"]
             actual = owners.get(version_index & 0x7fff) if isinstance(version_index, int) else None

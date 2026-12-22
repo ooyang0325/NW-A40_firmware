@@ -5,6 +5,7 @@ GLIBC_2.4 {
         pthread_mutex_lock;
         pthread_mutex_unlock;
         pthread_create;
+        pthread_detach;
         pthread_join;
         pthread_once;
         pthread_self;
