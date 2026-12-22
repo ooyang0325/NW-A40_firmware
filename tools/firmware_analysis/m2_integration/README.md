@@ -5,7 +5,8 @@ This directory integrates the native ARMv7-hf DSP engine with the Walkman player
 ## Architecture
 
 - **Per-service wrapper:** Only `SoundServiceFw` receives the DSP `LD_PRELOAD`. The `appmgrservice` parent starts `HgrmMediaPlayerApp` without preload and exports the local QML XHR flags for compatibility. Sony's Qt 5.3.2 library predates those flags; upstream Qt 5.3.2 implements local GET/PUT without them.
-- **Player patch:** The DSP badge loads inside the active normal/Simple Mode Now Playing pages, not their shared player shells. The main and detailed audio settings lists get an 84-pixel Custom DSP row; native effect screens get a shortcut in their shared 90-pixel header. Both open the same full-screen panel above the current page. Its 88-pixel title bar and switch imagery match the stock settings controls. The patcher fingerprints the original resources, verifies zlib integrity, and does not change ELF size or offsets. Sony binaries are pulled locally at installation; none are part of the source distribution.
+- **Player patch:** The DSP badge loads inside the active normal/Simple Mode Now Playing pages, not their shared player shells. The main and detailed audio settings lists get an 84-pixel Custom DSP row; native effect screens get a shortcut in their shared 90-pixel header. Both open the same full-screen panel above the current page. Its 88-pixel title bar and switch imagery match the stock settings controls. The v2.21 `BtInfomation.qml` enhancement is also applied in-place (gracefully falling back to stock rows if the optional `V221Bt` plugin is absent). The patcher fingerprints the original resources, verifies zlib integrity, and does not change ELF size or offsets. Sony binaries are pulled locally at installation; none are part of the source distribution.
+- **v2.21 LDAC HQ & Translations:** `--install` restores the stock LDAC quality table (`0` = HQ 990 kbps) in `libBtTransmitterService.so` and `libBtMw.so` when v2.20's forced 660 kbps bytes are present (backing up modified `.so` files to `.real`), and patches the 13 `HgrmMediaPlayerApp_*.qm` translation files (backed up under `/system/vendor/sony/translations/.m2_backup/`) to display `LDAC HQ (990kbps)` / `LDAC HQ 990` / `LDAC HQ`. `--rollback` restores all backups cleanly.
 - **Atomic boot-guard**: Before launching `SoundServiceFw`, `/data/custom_dsp/bootcount` is atomically incremented. If `SoundServiceFw` stays alive past 10 seconds, `bootcount` is reset to `0`. After 3 consecutive early crashes, `/data/custom_dsp/disabled` is created automatically and `hagodaemon.real` launches without `LD_PRELOAD`.
 
 The badge and artwork bounds below use `(x, y, width, height)` in **Now Playing content coordinates**. With the standard 28-pixel status bar, add 28 to `y` for screen coordinates. The stock transport row is at `y=618–727` when shown; the navigation bar is at `y=728–799`.
@@ -58,8 +59,10 @@ Extract the entire release archive. Install Python 3 and [ADB platform-tools](ht
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
    ```
    Confirm both `libCustomDspHook.so` and `libCustomDsp.so` show `LOADED`.
-   The same command reports the player patch, installed QML assets, and the
-   version on disk. A different running version is shown until you reboot.
+   The same command reports `BtTransmitterService` PID/maps, v2.21 LDAC HQ
+   and `.qm` translation status, the player DSP + BT Info patch, installed QML
+   assets, and the version on disk. A different running version is shown until
+   you reboot.
 
 ### Firmware version
 

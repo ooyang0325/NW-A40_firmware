@@ -5,14 +5,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef DSP_TEST_ALSA_HOOK
+#if defined(DSP_TEST_ALSA_HOOK) || (defined(DSP_TEST_BT_HOOK) && defined(__linux__))
 #include <dlfcn.h>
+#include <unistd.h>
+#endif
+
+#ifdef DSP_TEST_ALSA_HOOK
 #include <errno.h>
 #include "mock_alsa.h"
 
 long snd_pcm_writei(void *pcm, const void *buffer, unsigned long frames);
 int snd_pcm_hw_params(void *pcm, void *params);
 int snd_pcm_close(void *pcm);
+#endif
+#ifdef DSP_TEST_BT_HOOK
+#include "mock_bt.h"
 #endif
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x); return 1; } } while (0)
@@ -213,13 +220,13 @@ static int presets(void) {
 
 static int formats(void) {
     dsp_engine *e=dsp_create(RATE); dsp_config c; int i, f; unsigned char data[128], out[128];
-    for(f=DSP_S16_LE;f<=DSP_FLOAT_LE;++f) {
+    for(f=DSP_S16_LE;f<=DSP_S24_LE;++f) {
         memset(data,0,sizeof(data)); for(i=0;i<128;++i) data[i]=(unsigned char)(i*17);
         CHECK(dsp_process(e,(dsp_format)f,data,out,8)==DSP_OK);
         CHECK(memcmp(data,out,(f==DSP_S16_LE ? 32 : (f==DSP_S24_3LE ? 48 : 64)))==0);
     }
     dsp_config_init(&c); c.eq.auto_preamp=0; CHECK(dsp_set_config(e,&c)==DSP_OK);
-    for(f=DSP_S16_LE;f<=DSP_FLOAT_LE;++f) {
+    for(f=DSP_S16_LE;f<=DSP_S24_LE;++f) {
         size_t n=f==DSP_S16_LE ? 2 : (f==DSP_S24_3LE ? 3 : 4);
         memset(data,0,sizeof(data)); for(i=0;i<8;++i) { data[2*i*n]=0x42; data[(2*i+1)*n]=0x23; }
         CHECK(dsp_process(e,(dsp_format)f,data,out,8)==DSP_OK);
@@ -256,10 +263,8 @@ static int wired_alsa(void) {
     struct mock_pcm pcm={{192000,2,10},NULL,{0},1,0};
     struct mock_params params={44100,2,6};
     const unsigned char data[8]={0x12,0x34,0x56,0x20,0xab,0xcd,0xef,0xd0};
-    unsigned char bt[4];
     void *lib;
 
-    CHECK(dsp_a2dp_write(DSP_S16_LE,44100,data,bt,1)==DSP_OK);
     CHECK(snd_pcm_writei(&pcm,data,1)==-ENOSYS);
     lib=dlopen("libasound.so",RTLD_NOW|RTLD_LOCAL);
     CHECK(lib);
@@ -267,6 +272,10 @@ static int wired_alsa(void) {
 
     CHECK(snd_pcm_writei(&pcm,data,1)==1);
     CHECK(pcm.written_ptr!=data && memcmp(pcm.written,data,8)==0);
+    CHECK(snd_pcm_hw_params(&pcm,&params)==0);
+    CHECK(snd_pcm_writei(&pcm,data,1)==1);
+    CHECK(pcm.written_ptr!=data && memcmp(pcm.written,data,8)==0);
+    params.format=48;
     CHECK(snd_pcm_hw_params(&pcm,&params)==0);
     CHECK(snd_pcm_writei(&pcm,data,1)==1);
     CHECK(pcm.written_ptr==data && memcmp(pcm.written,data,8)==0);
@@ -280,6 +289,91 @@ static int wired_alsa(void) {
     pcm.write_result=0;
     CHECK(snd_pcm_writei(&pcm,data,1)==0 && pcm.written_ptr!=data);
     CHECK(dlclose(lib)==0);
+    return 0;
+}
+#endif
+
+#ifdef DSP_TEST_BT_HOOK
+static int a2dp_bt(void) {
+    static const char path[]="custom_dsp_bt_test.ini";
+    static struct mock_bt_state sink;
+    static uint8_t input[UINT16_MAX-3], expected[sizeof(input)];
+    dsp_engine *reference;
+    dsp_config c;
+    FILE *f;
+    size_t i;
+#ifdef __linux__
+    void *lib, *symbol;
+    void (*bind)(struct mock_bt_state *);
+#endif
+
+    CHECK(BtMwAvSrcRequestSendData(4,input)==1);
+    CHECK(BtMwAvSrcRequestSetSoundStatus(44100,2,7)==1);
+#ifdef __linux__
+    lib=dlopen("libBtMw.so",RTLD_NOW|RTLD_LOCAL);
+    CHECK(lib);
+    symbol=dlsym(lib,"mock_bt_bind");
+    CHECK(symbol);
+    memcpy(&bind,&symbol,sizeof(bind));
+    bind(&sink);
+    CHECK(setenv("CUSTOM_DSP_CONFIG",path,1)==0);
+#else
+    mock_bt_bind(&sink);
+    CHECK(_putenv("CUSTOM_DSP_CONFIG=custom_dsp_bt_test.ini")==0);
+#endif
+    f=fopen(path,"wb"); CHECK(f);
+    fputs("[DSP]\nmanual_preamp=-6\nauto_preamp=off\n"
+          "Filter 1: ON LP Fc 1200 Hz Gain 0 dB Q 0.7\n",f);
+    CHECK(fclose(f)==0);
+    for (i=0;i<sizeof(input)/4;++i) {
+        uint16_t s=(uint16_t)(int16_t)(16000*sin(2*DSP_PI*i/96));
+        input[4*i]=input[4*i+2]=(uint8_t)s;
+        input[4*i+1]=input[4*i+3]=(uint8_t)(s>>8);
+    }
+
+    CHECK(BtMwAvSrcRequestSetSoundStatus(44100,2,7)==0);
+    CHECK(sink.rate==44100 && sink.channels==2 && sink.codec==7);
+    CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
+    CHECK(sink.sends==1 && sink.length==sizeof(input) && sink.input!=input);
+    CHECK(memcmp(sink.written,input,sizeof(input))!=0);
+    CHECK(BtMwAvSrcRequestSetSoundStatus(48000,1,6)==0);
+    CHECK(BtMwAvSrcRequestSendData(8192,input)==0);
+    CHECK(sink.input==input && memcmp(sink.written,input,8192)==0);
+    CHECK(BtMwAvSrcRequestSetSoundStatus(32000,2,5)==0);
+    CHECK(BtMwAvSrcRequestSendData(8192,input)==0 && sink.input==input);
+    CHECK(BtMwAvSrcRequestSetSoundStatus(96000,2,4)==0);
+    CHECK(sink.rate==96000 && sink.channels==2 && sink.codec==4);
+    CHECK(BtMwAvSrcRequestSendData(8191,input)==0 && sink.input==input);
+    CHECK(BtMwAvSrcRequestSendData(4,NULL)==0 && sink.input==NULL);
+
+    reference=dsp_create(96000); CHECK(reference);
+    dsp_config_init(&c);
+    CHECK(dsp_parse_config_file(path,&c)==DSP_OK);
+    CHECK(dsp_set_config(reference,&c)==DSP_OK);
+    CHECK(dsp_process(reference,DSP_S16_LE,input,expected,sizeof(input)/4)==DSP_OK);
+    dsp_destroy(reference);
+    sink.result=1;
+    CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==1);
+    CHECK(sink.input!=input && sink.length==sizeof(input));
+    i=sizeof(input)-128;
+    CHECK(memcmp(sink.written+i,expected+i,128)==0);
+    CHECK(memcmp(sink.written+i,input+i,128)!=0);
+
+#ifdef __linux__
+    f=fopen("custom_dsp_bt_test.next","wb"); CHECK(f);
+    fputs("[DSP]\nbypass=on\n",f);
+    CHECK(fclose(f)==0);
+    CHECK(rename("custom_dsp_bt_test.next",path)==0);
+    sink.result=0;
+    for (i=0;i<40;++i) {
+        CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
+        if (memcmp(sink.written,input,sizeof(input))==0) break;
+        usleep(25000);
+    }
+    CHECK(i<40);
+    CHECK(dlclose(lib)==0);
+#endif
+    CHECK(remove(path)==0);
     return 0;
 }
 #endif
@@ -298,17 +392,62 @@ static int unity_passthrough(void) {
         memset(warmup_in,0,sizeof(warmup_in));
         CHECK(dsp_process(e,DSP_FLOAT_LE,warmup_in,warmup_out,4096)==DSP_OK);
     }
-    for (f=DSP_S16_LE;f<=DSP_FLOAT_LE;++f) {
+    for (f=DSP_S16_LE;f<=DSP_S24_LE;++f) {
         size_t bytes=16*(f==DSP_S16_LE ? 2 : (f==DSP_S24_3LE ? 3 : 4));
         for (i=0;i<(int)bytes;++i) in[i]=(unsigned char)(0xA5^(i*29));
         CHECK(dsp_process(e,(dsp_format)f,in,out,8)==DSP_OK);
         CHECK(memcmp(in,out,bytes)==0);
     }
+    CHECK(dsp_set_sample_rate(e,96000)==DSP_OK);
+    CHECK(dsp_process(e,DSP_S24_LE,in,out,8)==DSP_OK);
+    CHECK(memcmp(in,out,64)==0);
     c.eq.enabled=1; c.eq.auto_preamp=0; c.eq.preamp_db=0; c.eq.count=1; c.eq.filters[0].enabled=0;
     CHECK(dsp_set_config(e,&c)==DSP_OK);
     for (i=0;i<64;++i) in[i]=(unsigned char)(0x5A^(i*13));
     CHECK(dsp_process(e,DSP_S32_LE,in,out,8)==DSP_OK);
     CHECK(memcmp(in,out,64)==0);
+    dsp_destroy(e);
+    return 0;
+}
+
+static int s24_in_s32(void) {
+    enum { SAMPLES=8192 };
+    unsigned char in[SAMPLES*4], out[SAMPLES*4];
+    dsp_engine *e=dsp_create(RATE);
+    dsp_config c;
+    int i, positive=0, negative=0;
+    CHECK(e);
+    dsp_config_init(&c);
+    c.manual_preamp_db=20*log10(0.5);
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for (i=0;i<SAMPLES;i+=2) {
+        put32(in+4*i,UINT32_C(0x12800000));
+        put32(in+4*(i+1),UINT32_C(0xab400000));
+    }
+    CHECK(dsp_process(e,DSP_S24_LE,in,out,SAMPLES/2)==DSP_OK);
+    CHECK(memcmp(out+sizeof(out)-8,"\x00\x00\xc0\xff\x00\x00\x20\x00",8)==0);
+    CHECK(dsp_set_bypass(e,1)==DSP_OK);
+    CHECK(dsp_process(e,DSP_S24_LE,in,out,SAMPLES/2)==DSP_OK);
+    CHECK(dsp_process(e,DSP_S24_LE,in,out,SAMPLES/2)==DSP_OK);
+    CHECK(memcmp(out,in,sizeof(in))==0);
+
+    c.manual_preamp_db=0; c.limiter=0; c.eq.enabled=1; c.eq.auto_preamp=0; c.eq.count=1;
+    dsp_filter_init(&c.eq.filters[0]);
+    c.eq.filters[0].frequency=1000; c.eq.filters[0].gain_db=12;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    for (i=0;i<SAMPLES;i+=2) {
+        uint32_t v=(uint32_t)(int32_t)(6291456*sin(2*DSP_PI*(i/2)/48));
+        put32(in+4*i,v);
+        put32(in+4*(i+1),v);
+    }
+    CHECK(dsp_process(e,DSP_S24_LE,in,out,SAMPLES/2)==DSP_OK);
+    for (i=0;i<SAMPLES;++i) {
+        const unsigned char *p=out+4*i;
+        CHECK(p[3]==(p[2]&0x80 ? 0xff : 0));
+        if (memcmp(p,"\xff\xff\x7f\x00",4)==0) positive=1;
+        if (memcmp(p,"\x00\x00\x80\xff",4)==0) negative=1;
+    }
+    CHECK(positive && negative);
     dsp_destroy(e);
     return 0;
 }
@@ -371,10 +510,14 @@ int main(void) {
     if (!result) result=presets();
     if (!result) result=hold_hotkey();
     if (!result) result=unity_passthrough();
+    if (!result) result=s24_in_s32();
     if (!result) result=limiter_transparency_and_clamp();
     if (!result) result=shelf_high_q();
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();
+#endif
+#ifdef DSP_TEST_BT_HOOK
+    if (!result) result=a2dp_bt();
 #endif
     if (!result) puts("custom DSP tests: PASS");
     return result;

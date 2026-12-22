@@ -18,6 +18,11 @@ from patch_m2_dsp_ui import patch_player
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
+V221_DIR = SCRIPT_DIR.parent / "m1_v221_ui_bt"
+if str(V221_DIR) not in sys.path:
+    sys.path.insert(0, str(V221_DIR))
+import patch_v221_bt_ui as v221_bt  # noqa: E402
+
 DEFAULT_ADB = REPO_ROOT / "tools" / "platform-tools" / "adb.exe"
 CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
 VERSION_FILE = SCRIPT_DIR / "VERSION"
@@ -36,6 +41,12 @@ UI_FILES = ("CustomDspPanel.qml", "CustomDspQuickToggle.qml", "CustomDspSettings
 DEVICE_LIB_DIR = "/system/vendor/sony/lib"
 DEVICE_CORE_SO = f"{DEVICE_LIB_DIR}/libCustomDsp.so"
 DEVICE_HOOK_SO = f"{DEVICE_LIB_DIR}/libCustomDspHook.so"
+DEVICE_TX_SO = f"{DEVICE_LIB_DIR}/libBtTransmitterService.so"
+DEVICE_TX_SO_REAL = f"{DEVICE_TX_SO}.real"
+DEVICE_MW_SO = f"{DEVICE_LIB_DIR}/libBtMw.so"
+DEVICE_MW_SO_REAL = f"{DEVICE_MW_SO}.real"
+DEVICE_TRANSLATIONS_DIR = "/system/vendor/sony/translations"
+DEVICE_TRANSLATIONS_BACKUP = f"{DEVICE_TRANSLATIONS_DIR}/.m2_backup"
 DEVICE_STATE_DIR = "/data/custom_dsp"
 DEVICE_BOOTCOUNT = f"{DEVICE_STATE_DIR}/bootcount"
 DEVICE_DISABLED = f"{DEVICE_STATE_DIR}/disabled"
@@ -295,6 +306,12 @@ def _install_config(adb: AdbClient, template: Path, remote: str, force: bool) ->
     adb.push(template, remote)
 
 
+def patch_player_all(data: bytes) -> bytes:
+    patched = patch_player(data)
+    patched, _ = v221_bt.info_patch(patched)
+    return patched
+
+
 def _read_original_player(adb: AdbClient, scratch: Path, *, require_backup: bool = False):
     source = DEVICE_PLAYER_REAL
     expected = adb.remote_sha256(source)
@@ -308,10 +325,64 @@ def _read_original_player(adb: AdbClient, scratch: Path, *, require_backup: bool
     if sha256_file(original) != expected:
         raise AdbError(f"Player changed during pull: {source}")
     data = original.read_bytes()
-    patched = patch_player(data)
+    patched = patch_player_all(data)
     if data == patched:
         raise AdbError(f"{source} is already patched; a clean player backup is required.")
     return expected, patched
+
+
+def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
+    """Pull and prepare v2.21 LDAC HQ (.so) and 13-locale (.qm) patches."""
+    so_patches = []
+    for lib_name, remote_lib, remote_backup in (
+        (v221_bt.TX, DEVICE_TX_SO, DEVICE_TX_SO_REAL),
+        (v221_bt.MW, DEVICE_MW_SO, DEVICE_MW_SO_REAL),
+    ):
+        backup_hash = adb.remote_sha256(remote_backup)
+        source = remote_backup if backup_hash else remote_lib
+        src_hash = backup_hash or adb.remote_sha256(remote_lib)
+        if not src_hash:
+            raise AdbError(f"Missing required Bluetooth library: {remote_lib}")
+        local_src = scratch / lib_name
+        adb.pull(source, local_src)
+        if sha256_file(local_src) != src_hash:
+            raise AdbError(f"Bluetooth library changed during pull: {source}")
+        data = local_src.read_bytes()
+        v221_bt.check(data, lib_name)
+        changes = v221_bt.ldac_changes(data, lib_name)
+        if changes:
+            patched_data = v221_bt.patch(data, lib_name, changes)
+            local_patched = scratch / f"{lib_name}.patched"
+            local_patched.write_bytes(patched_data)
+            so_patches.append((
+                remote_lib, remote_backup, src_hash, local_patched,
+                hashlib.sha256(patched_data).hexdigest(), "0755",
+            ))
+
+    qm_patches = []
+    for locale in v221_bt.QM_HASHES:
+        name = f"HgrmMediaPlayerApp_{locale}.qm"
+        remote = f"{DEVICE_TRANSLATIONS_DIR}/{name}"
+        backup = f"{DEVICE_TRANSLATIONS_BACKUP}/{name}"
+        backup_hash = adb.remote_sha256(backup)
+        source = backup if backup_hash else remote
+        src_hash = backup_hash or adb.remote_sha256(remote)
+        if not src_hash:
+            continue
+        local_src = scratch / name
+        adb.pull(source, local_src)
+        if sha256_file(local_src) != src_hash:
+            raise AdbError(f"Translation file changed during pull: {source}")
+        data = local_src.read_bytes()
+        v221_bt.check(data, name)
+        patched_data, _ = v221_bt.label_patch(data, name)
+        local_patched = scratch / f"{name}.patched"
+        local_patched.write_bytes(patched_data)
+        qm_patches.append((
+            remote, backup, src_hash, local_patched,
+            hashlib.sha256(patched_data).hexdigest(), "0644",
+        ))
+    return so_patches, qm_patches
 
 
 def cmd_install(adb: AdbClient, *, force_config: bool = False,
@@ -337,12 +408,14 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
         original_hash, patched = _read_original_player(adb, directory)
         player = directory / "patched-player"
         player.write_bytes(patched)
+        so_patches, qm_patches = _prepare_v221_bt_patches(adb, directory)
         return _install(adb, player, original_hash, force_config, build_prop, version,
-                        original_version_hash, metadata)
+                        original_version_hash, metadata, so_patches, qm_patches)
 
 
 def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool,
-             build_prop: Path, version: str, original_version_hash: str, metadata: str) -> int:
+             build_prop: Path, version: str, original_version_hash: str, metadata: str,
+             so_patches: Sequence = (), qm_patches: Sequence = ()) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
@@ -358,6 +431,7 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
         **{remote: sha256_file(local) for remote, local in ui.items()},
     }
     staged_player = f"{DEVICE_PLAYER}.custom-dsp-new"
+    staged_files = [staged_player]
 
     print("[install] Remounting /system rw...")
     adb.remount_system(rw=True)
@@ -412,7 +486,7 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && busybox rm -f '{DEVICE_DISABLED}'"
         )
 
-        print("[install] Installing native DSP controls...")
+        print("[install] Installing native DSP controls and BT Info UI...")
         adb.shell(f"mkdir -p '{DEVICE_UI_DIR}' && chmod 0755 '{DEVICE_UI_DIR}'")
         for remote, local in ui.items():
             adb.push(local, remote)
@@ -424,6 +498,31 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             raise AdbError("Staged player failed SHA-256 verification; current player untouched.")
         adb.shell(f"chown 0:0 '{staged_player}' && chmod 0755 '{staged_player}' && "
                   f"busybox mv '{staged_player}' '{DEVICE_PLAYER}'")
+
+        if so_patches or qm_patches:
+            print("[install] Installing v2.21 LDAC HQ (990 kbps) & 13-locale translations...")
+            if qm_patches:
+                adb.shell(f"mkdir -p '{DEVICE_TRANSLATIONS_BACKUP}' && "
+                          f"chown 0:0 '{DEVICE_TRANSLATIONS_BACKUP}' && "
+                          f"chmod 0755 '{DEVICE_TRANSLATIONS_BACKUP}'")
+            for remote, backup, src_hash, local_patched, patched_hash, mode in (*so_patches, *qm_patches):
+                if adb.remote_sha256(backup) is None:
+                    if adb.remote_sha256(remote) != src_hash:
+                        raise AdbError(f"{remote} changed before backup.")
+                    adb.shell(
+                        f"if [ ! -e '{backup}' ]; then "
+                        f"busybox cp -p '{remote}' '{backup}'; fi"
+                    )
+                if adb.remote_sha256(backup) != src_hash:
+                    raise AdbError(f"Could not verify backup: {backup}")
+                staged = f"{remote}.custom-dsp-new"
+                staged_files.append(staged)
+                adb.push(local_patched, staged)
+                if adb.remote_sha256(staged) != patched_hash:
+                    raise AdbError(f"Staged file failed SHA-256 verification: {remote}")
+                adb.shell(f"chown 0:0 '{staged}' && chmod {mode} '{staged}' && "
+                          f"busybox mv '{staged}' '{remote}'")
+                expected[remote] = patched_hash
 
         print("[install] Verifying SHA-256 and permissions...")
         for remote, local_hash in expected.items():
@@ -439,7 +538,8 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             _replace_version(adb, DEVICE_VERSION, updated_hash, metadata, build_prop)
         verified = True
     finally:
-        adb.shell(f"busybox rm -f '{staged_player}'", check=False)
+        for staged in staged_files:
+            adb.shell(f"busybox rm -f '{staged}'", check=False)
         print("[install] Remounting /system ro...")
         try:
             adb.remount_system(rw=False)
@@ -474,6 +574,36 @@ def cmd_uninstall(adb: AdbClient) -> int:
                 raise AdbError("Could not verify restored player.")
         adb.shell(f"busybox rm -rf '{DEVICE_UI_DIR}' && busybox rm -f '{DEVICE_PRESETS}'",
                   check=False)
+
+        for remote_lib, remote_backup in ((DEVICE_TX_SO, DEVICE_TX_SO_REAL), (DEVICE_MW_SO, DEVICE_MW_SO_REAL)):
+            lib_backup = adb.remote_sha256(remote_backup)
+            if lib_backup:
+                print(f"[uninstall] Restoring {remote_backup} -> {remote_lib}...")
+                adb.shell(
+                    f"busybox mv '{remote_backup}' '{remote_lib}' && "
+                    f"chmod 0755 '{remote_lib}' && chown 0:0 '{remote_lib}'"
+                )
+                if adb.remote_sha256(remote_lib) != lib_backup:
+                    raise AdbError(f"Could not verify restored {remote_lib}.")
+
+        has_qm_backup = adb.shell(
+            f"if [ -d '{DEVICE_TRANSLATIONS_BACKUP}' ]; then echo yes; fi", check=False
+        )
+        if has_qm_backup == "yes":
+            print("[uninstall] Restoring original translation (.qm) files...")
+            for locale in v221_bt.QM_HASHES:
+                name = f"HgrmMediaPlayerApp_{locale}.qm"
+                backup = f"{DEVICE_TRANSLATIONS_BACKUP}/{name}"
+                remote = f"{DEVICE_TRANSLATIONS_DIR}/{name}"
+                qm_backup = adb.remote_sha256(backup)
+                if qm_backup:
+                    adb.shell(
+                        f"busybox mv '{backup}' '{remote}' && "
+                        f"chmod 0644 '{remote}' && chown 0:0 '{remote}'"
+                    )
+                    if adb.remote_sha256(remote) != qm_backup:
+                        raise AdbError(f"Could not verify restored {remote}.")
+            adb.shell(f"busybox rmdir '{DEVICE_TRANSLATIONS_BACKUP}' 2>/dev/null || true", check=False)
 
         has_backup = adb.shell(
             f"if [ -e '{DEVICE_HAGODAEMON_REAL}' ]; then echo yes; fi", check=False
@@ -522,33 +652,78 @@ def cmd_status(adb: AdbClient) -> int:
         "for p in /proc/[0-9]*; do if [ \"$(cat $p/comm 2>/dev/null)\" = SoundServiceFw ]; then echo ${p#/proc/}; break; fi; done); "
         "echo \"pid=$pid\"; "
         "if [ -n \"$pid\" ] && [ -r \"/proc/$pid/maps\" ]; then "
-        "grep -E 'libCustomDsp(Hook)?\\.so' \"/proc/$pid/maps\" 2>/dev/null || true; "
+        "grep -E 'libCustomDsp(Hook)?\\.so' \"/proc/$pid/maps\" 2>/dev/null | sed 's/^/SS_MAP=/' || true; "
+        "fi; "
+        "bt_pid=$(busybox pidof BtTransmitterService 2>/dev/null || "
+        "for p in /proc/[0-9]*; do if [ \"$(cat $p/comm 2>/dev/null)\" = BtTransmitterSe ]; then echo ${p#/proc/}; break; fi; done); "
+        "echo \"bt_pid=$bt_pid\"; "
+        "if [ -n \"$bt_pid\" ] && [ -r \"/proc/$bt_pid/maps\" ]; then "
+        "grep -E 'libCustomDsp(Hook)?\\.so' \"/proc/$bt_pid/maps\" 2>/dev/null | sed 's/^/BT_MAP=/' || true; "
         "fi"
     )
     out = adb.shell(probe, check=False)
     info = {}
-    map_lines = []
+    ss_map_lines = []
+    bt_map_lines = []
     for line in out.splitlines():
-        if "=" in line and not line.startswith("/"):
+        if line.startswith("SS_MAP="):
+            ss_map_lines.append(line[len("SS_MAP="):])
+        elif line.startswith("BT_MAP="):
+            bt_map_lines.append(line[len("BT_MAP="):])
+        elif "=" in line and not line.startswith("/"):
             k, v = line.split("=", 1)
             info[k.strip()] = v.strip()
-        elif "libCustomDsp" in line:
-            map_lines.append(line)
 
-    maps_status = parse_soundservice_maps("\n".join(map_lines))
+    maps_status = parse_soundservice_maps("\n".join(ss_map_lines))
+    bt_maps_status = parse_soundservice_maps("\n".join(bt_map_lines))
     ui_files = sum(adb.remote_sha256(f"{DEVICE_UI_DIR}/{name}") ==
                    sha256_file(SCRIPT_DIR / "ui" / name) for name in UI_FILES)
     player_backup = adb.remote_sha256(DEVICE_PLAYER_REAL)
     player_hash = adb.remote_sha256(DEVICE_PLAYER)
     player_status = "not installed" if player_hash else "not found"
-    if player_backup and player_hash != player_backup:
+    bt_info_status = "unknown"
+    if player_backup and player_hash == player_backup:
+        player_status = "stock"
+        bt_info_status = "stock"
+    elif player_backup and player_hash != player_backup:
         try:
             with TemporaryDirectory(prefix=".m2-player-", dir=SCRIPT_DIR) as scratch:
-                _, patched = _read_original_player(adb, Path(scratch), require_backup=True)
-            player_status = ("patched" if hashlib.sha256(patched).hexdigest() == player_hash
-                             else "modified (not verified as Custom DSP)")
+                orig_path = Path(scratch) / "original-player"
+                adb.pull(DEVICE_PLAYER_REAL, orig_path)
+                if sha256_file(orig_path) == player_backup:
+                    orig_data = orig_path.read_bytes()
+                    dsp_only = patch_player(orig_data)
+                    combined, _ = v221_bt.info_patch(dsp_only)
+                    if hashlib.sha256(combined).hexdigest() == player_hash:
+                        player_status = "patched (DSP + BT Info)"
+                        bt_info_status = "patched"
+                    elif hashlib.sha256(dsp_only).hexdigest() == player_hash:
+                        player_status = "patched (DSP only)"
+                        bt_info_status = "stock"
+                    else:
+                        player_status = "modified (not verified as Custom DSP)"
         except (AdbError, OSError, ValueError):
             player_status = "unknown (could not verify)"
+
+    tx_hash = adb.remote_sha256(DEVICE_TX_SO)
+    mw_hash = adb.remote_sha256(DEVICE_MW_SO)
+    if tx_hash == v221_bt.TX_BASE and mw_hash == v221_bt.MW_BASE:
+        ldac_status = "active (HQ 990 kbps)"
+    elif tx_hash == v221_bt.V220_TX or mw_hash == v221_bt.V220_MW:
+        ldac_status = "not patched (v2.20 forced 660 kbps)"
+    elif tx_hash is None and mw_hash is None:
+        ldac_status = "unavailable"
+    else:
+        ldac_status = "unknown"
+
+    qm_patched = 0
+    qm_total = len(v221_bt.QM_HASHES)
+    for locale, stock_hash in v221_bt.QM_HASHES.items():
+        name = f"HgrmMediaPlayerApp_{locale}.qm"
+        remote_qm = adb.remote_sha256(f"{DEVICE_TRANSLATIONS_DIR}/{name}")
+        backup_qm = adb.remote_sha256(f"{DEVICE_TRANSLATIONS_BACKUP}/{name}")
+        if remote_qm and backup_qm == stock_hash and remote_qm != stock_hash:
+            qm_patched += 1
     print("=== NW-A40 Milestone 2 Custom DSP Status ===")
     try:
         props = adb.shell(f"busybox grep -E '^ro\\.sony\\.(version|swid)=' '{DEVICE_VERSION}'")
@@ -570,10 +745,16 @@ def cmd_status(adb: AdbClient) -> int:
     print(f"  player UI patch        : {player_status}")
     print(f"  player backup          : {'present' if player_backup else 'not found'}")
     print(f"  DSP QML assets         : {ui_files}/{len(UI_FILES)} verified")
+    print(f"  v2.21 LDAC HQ          : {ldac_status}")
+    print(f"  v2.21 LDAC HQ labels   : {qm_patched}/{qm_total} patched")
+    print(f"  v2.21 BT Info UI       : {bt_info_status}")
     pid = info.get("pid", "")
     print(f"  SoundServiceFw PID     : {pid or 'not running'}")
     print(f"  maps: libCustomDspHook : {'LOADED' if maps_status['hook_loaded'] else 'not loaded'}")
     print(f"  maps: libCustomDsp     : {'LOADED' if maps_status['core_loaded'] else 'not loaded'}")
+    bt_pid = info.get("bt_pid", "")
+    print(f"  BtTransmitterService PID: {bt_pid or 'not running'}")
+    print(f"  bt: libCustomDspHook   : {'LOADED' if bt_maps_status['hook_loaded'] else 'not loaded'}")
     return 0
 
 

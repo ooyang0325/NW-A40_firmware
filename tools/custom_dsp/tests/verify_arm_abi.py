@@ -44,6 +44,18 @@ def verify(relative):
         if symbols is None or symbol_versions is None or dynamic is None:
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
+        if relative == "libCustomDspHook.so":
+            exported = {
+                symbol.name for symbol in symbols.iter_symbols()
+                if symbol["st_shndx"] != "SHN_UNDEF"
+                and symbol["st_info"]["bind"] == "STB_GLOBAL"
+                and symbol["st_other"]["visibility"] == "STV_DEFAULT"
+            }
+            hooks = {"snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData"}
+            if not hooks <= exported:
+                raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")
+            if "libBtMw.so" in needed:
+                raise ValueError(f"{relative}: libBtMw.so must be resolved at runtime")
         for index, symbol in enumerate(symbols.iter_symbols()):
             if symbol["st_shndx"] != "SHN_UNDEF":
                 continue

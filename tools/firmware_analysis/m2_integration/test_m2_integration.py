@@ -169,7 +169,7 @@ class TestWrapperScript(unittest.TestCase):
     def test_non_sound_service_not_wrapped(self) -> None:
         for argv in (
             ["appmgrservice", "sub_sm"],
-            ["BtCommonService", "BtTransmitterService", "sub_sm"],
+            ["BtCommonService", "sub_sm"],
             ["HgrmMediaPlayerApp"],
         ):
             res = self._run_wrapper(argv)
@@ -177,6 +177,13 @@ class TestWrapperScript(unittest.TestCase):
             self.assertEqual(res["CUSTOM_DSP_CONFIG"], "")
             self.assertEqual(res["ARGS"], " ".join(argv))
             self.assertFalse((self.sandbox / "data" / "custom_dsp" / "bootcount").exists())
+
+    def test_bt_transmitter_service_injects_preload(self) -> None:
+        data_ini = self.sandbox / "data" / "custom_dsp" / "custom_dsp.ini"
+        data_ini.write_text("[DSP]\nbypass=off\n", encoding="utf-8")
+        res = self._run_wrapper(["BtCommonService", "BtTransmitterService", "sub_sm"])
+        self.assertTrue(res["LD_PRELOAD"].endswith("/system/vendor/sony/lib/libCustomDspHook.so"))
+        self.assertTrue(res["CUSTOM_DSP_CONFIG"].endswith("/data/custom_dsp/custom_dsp.ini"))
 
     def test_only_media_player_launch_path_exports_xhr_flags(self) -> None:
         for args in (["appmgrservice", "sub_sm"], ["HgrmMediaPlayerApp"]):
@@ -357,6 +364,30 @@ class TestDspUiPatcher(unittest.TestCase):
                 else:
                     self.assertIn(b"CustomDspSettingsEntry.qml", qml)
 
+    def test_device_player_combined_with_v221_bt_info(self) -> None:
+        original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
+                    "vendor" / "sony" / "bin" / "HgrmMediaPlayerApp")
+        if not original.is_file():
+            self.skipTest("local A50-port player not extracted")
+        stock = original.read_bytes()
+        patched = deploy_m2_adb.patch_player_all(stock)
+        self.assertEqual(len(patched), 9_055_736)
+        for slot in ui_patcher.SLOTS:
+            qml = ui_patcher.decode_slot(patched, slot)
+            if slot.patched is not None:
+                self.assertIn(b"CustomDsp", qml)
+        v221 = deploy_m2_adb.v221_bt
+        comp_len, raw_len = struct.unpack_from(">II", patched, v221.INFO_HEADER)
+        dec = zlib.decompressobj()
+        bt_qml = dec.decompress(patched[v221.INFO_ZLIB:v221.INFO_ZLIB + comp_len - 4]).decode("utf-8")
+        self.assertTrue(dec.eof)
+        self.assertFalse(dec.unused_data)
+        self.assertEqual(len(bt_qml.encode("utf-8")), raw_len)
+        self.assertIn("try { v=Qt.createQmlObject('import V221Bt 1.0; V221Bt {}',base) } catch (e) {}", bt_qml)
+        self.assertIn("model:rows", bt_qml)
+        self.assertIn("item.info = rows[index]", bt_qml)
+        self.assertIn("Copyright 2015-2016 Sony Corporation", bt_qml)
+
 
 class TestDeployM2Adb(unittest.TestCase):
     def test_cli_help(self) -> None:
@@ -513,7 +544,8 @@ class TestDeployM2Adb(unittest.TestCase):
             return shell_reply(cmd, stdout)
 
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
-        with patch.object(deploy_m2_adb, "patch_player", return_value=patched) as patcher:
+        with patch.object(deploy_m2_adb, "patch_player_all", return_value=patched) as patcher, \
+             patch.object(deploy_m2_adb, "_prepare_v221_bt_patches", return_value=([], [])):
             rc = deploy_m2_adb.cmd_install(adb, force_config=force_config, skip_preflight=True,
                                            version=actual_version)
             patcher.assert_called_once_with(original)
@@ -635,6 +667,111 @@ class TestDeployM2Adb(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as stdout:
             self.assertEqual(deploy_m2_adb.cmd_status(deploy_m2_adb.AdbClient(runner=fake_runner)), 0)
         self.assertIn("2.30 (running: 2.20; reboot to apply)", stdout.getvalue())
+
+    def test_status_reports_bt_transmitter_and_v221_fields(self) -> None:
+        v221 = deploy_m2_adb.v221_bt
+
+        def fake_runner(cmd, **kwargs):
+            script = cmd[-1]
+            if "busybox grep -E '^ro" in script:
+                return shell_reply(cmd, "ro.sony.version=2.30\nro.sony.swid=03.01.E.2.30.00")
+            if "getprop ro.sony.version" in script:
+                return shell_reply(cmd, "2.30")
+            if "bt_pid=" in script:
+                return shell_reply(
+                    cmd,
+                    "backup=yes\nwrapper=#!/system/bin/sh\ncore=yes\nhook=yes\n"
+                    "pid=123\nSS_MAP=/system/vendor/sony/lib/libCustomDspHook.so\n"
+                    "bt_pid=456\nBT_MAP=/system/vendor/sony/lib/libCustomDspHook.so\n",
+                )
+            if f"sha256sum '{deploy_m2_adb.DEVICE_TX_SO}'" in script:
+                return shell_reply(cmd, f"{v221.TX_BASE}  tx\n")
+            if f"sha256sum '{deploy_m2_adb.DEVICE_MW_SO}'" in script:
+                return shell_reply(cmd, f"{v221.MW_BASE}  mw\n")
+            return shell_reply(cmd)
+
+        with redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(deploy_m2_adb.cmd_status(deploy_m2_adb.AdbClient(runner=fake_runner)), 0)
+        text = stdout.getvalue()
+        self.assertIn("BtTransmitterService PID: 456", text)
+        self.assertIn("bt: libCustomDspHook   : LOADED", text)
+        self.assertIn("v2.21 LDAC HQ          : active (HQ 990 kbps)", text)
+        self.assertIn("v2.21 LDAC HQ labels   : 0/13 patched", text)
+        self.assertIn("v2.21 BT Info UI       :", text)
+
+    def test_v221_ldac_and_qm_install_and_rollback(self) -> None:
+        v221 = deploy_m2_adb.v221_bt
+        tx_orig, tx_patched = b"tx-v220", b"tx-hq"
+        mw_orig, mw_patched = b"mw-v220", b"mw-hq"
+        qm_orig = {loc: f"qm-{loc}".encode() for loc in v221.QM_HASHES}
+        qm_patched = {loc: f"qm-hq-{loc}".encode() for loc in v221.QM_HASHES}
+        files = {
+            deploy_m2_adb.DEVICE_TX_SO: tx_orig,
+            deploy_m2_adb.DEVICE_MW_SO: mw_orig,
+            **{f"{deploy_m2_adb.DEVICE_TRANSLATIONS_DIR}/HgrmMediaPlayerApp_{loc}.qm": qm_orig[loc]
+               for loc in v221.QM_HASHES},
+        }
+        calls: List[str] = []
+
+        def fake_runner(cmd, **kwargs):
+            joined = " ".join(cmd)
+            calls.append(joined)
+            stdout = ""
+            if " pull " in joined:
+                Path(cmd[-1]).write_bytes(files[cmd[-2]])
+            elif " push " in joined:
+                files[cmd[-1]] = Path(cmd[-2]).read_bytes()
+            elif "then echo present; else echo missing" in joined:
+                stdout = "missing\n"
+            elif "if [ -d '/system/vendor/sony/translations/.m2_backup' ]; then echo yes; fi" in joined:
+                prefix = f"{deploy_m2_adb.DEVICE_TRANSLATIONS_BACKUP}/"
+                if any(k.startswith(prefix) for k in files):
+                    stdout = "yes\n"
+            else:
+                for op in ("cp -p", "mv"):
+                    m = re.search(rf"busybox {op} '([^']+)' '([^']+)'", joined)
+                    if m:
+                        src, dst = m.groups()
+                        files[dst] = files.pop(src) if op == "mv" else files[src]
+                        break
+                for remote, data in list(files.items()):
+                    if f"sha256sum '{remote}'" in joined:
+                        stdout = f"{hashlib.sha256(data).hexdigest()}  {remote}\n"
+                        break
+            return shell_reply(cmd, stdout)
+
+        adb = deploy_m2_adb.AdbClient(runner=fake_runner)
+        with patch.object(v221, "check"), \
+             patch.object(v221, "ldac_changes", side_effect=lambda d, n: ("c",) if d in (tx_orig, mw_orig) else ()), \
+             patch.object(v221, "patch", side_effect=lambda d, n, c: tx_patched if n == v221.TX else mw_patched), \
+             patch.object(v221, "label_patch", side_effect=lambda d, n: (qm_patched[n[len("HgrmMediaPlayerApp_"):-3]], [])):
+            with TemporaryDirectory(prefix=".m2-v221-", dir=M2_DIR) as scratch:
+                so_patches, qm_patches = deploy_m2_adb._prepare_v221_bt_patches(adb, Path(scratch))
+                self.assertEqual(len(so_patches), 2)
+                self.assertEqual(len(qm_patches), 13)
+                # Simulate _install's backup + push + mv steps for so_patches & qm_patches
+                for remote, backup, src_hash, local_patched, patched_hash, mode in (*so_patches, *qm_patches):
+                    adb.shell(f"busybox cp -p '{remote}' '{backup}'")
+                    staged = f"{remote}.custom-dsp-new"
+                    adb.push(local_patched, staged)
+                    adb.shell(f"busybox mv '{staged}' '{remote}'")
+                self.assertEqual(files[deploy_m2_adb.DEVICE_TX_SO], tx_patched)
+                self.assertEqual(files[deploy_m2_adb.DEVICE_TX_SO_REAL], tx_orig)
+                self.assertEqual(files[deploy_m2_adb.DEVICE_MW_SO], mw_patched)
+                self.assertEqual(files[deploy_m2_adb.DEVICE_MW_SO_REAL], mw_orig)
+                for loc in v221.QM_HASHES:
+                    self.assertEqual(files[f"{deploy_m2_adb.DEVICE_TRANSLATIONS_DIR}/HgrmMediaPlayerApp_{loc}.qm"], qm_patched[loc])
+                    self.assertEqual(files[f"{deploy_m2_adb.DEVICE_TRANSLATIONS_BACKUP}/HgrmMediaPlayerApp_{loc}.qm"], qm_orig[loc])
+
+        # Now run cmd_uninstall and verify all v2.21 backups are restored
+        self.assertEqual(deploy_m2_adb.cmd_uninstall(adb), 0)
+        self.assertEqual(files[deploy_m2_adb.DEVICE_TX_SO], tx_orig)
+        self.assertNotIn(deploy_m2_adb.DEVICE_TX_SO_REAL, files)
+        self.assertEqual(files[deploy_m2_adb.DEVICE_MW_SO], mw_orig)
+        self.assertNotIn(deploy_m2_adb.DEVICE_MW_SO_REAL, files)
+        for loc in v221.QM_HASHES:
+            self.assertEqual(files[f"{deploy_m2_adb.DEVICE_TRANSLATIONS_DIR}/HgrmMediaPlayerApp_{loc}.qm"], qm_orig[loc])
+            self.assertNotIn(f"{deploy_m2_adb.DEVICE_TRANSLATIONS_BACKUP}/HgrmMediaPlayerApp_{loc}.qm", files)
 
 
 class TestReleaseLeakScan(unittest.TestCase):

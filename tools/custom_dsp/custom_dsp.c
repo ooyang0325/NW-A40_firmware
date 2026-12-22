@@ -201,12 +201,13 @@ void dsp_reset(dsp_engine *e) {
     unlock(e);
 }
 
-static size_t format_size(dsp_format f) { switch(f) { case DSP_S16_LE:return 2; case DSP_S24_3LE:return 3; case DSP_S32_LE:case DSP_FLOAT_LE:return 4; } return 0; }
+static size_t format_size(dsp_format f) { switch(f) { case DSP_S16_LE:return 2; case DSP_S24_3LE:return 3; case DSP_S24_LE:case DSP_S32_LE:case DSP_FLOAT_LE:return 4; } return 0; }
 
 static double read_sample(const unsigned char *p, dsp_format f) {
     switch (f) {
     case DSP_S16_LE: { int v=p[0]|((int)p[1]<<8); if (v&32768) v-=65536; return v/32768.0; }
-    case DSP_S24_3LE: { int v=p[0]|((int)p[1]<<8)|((int)p[2]<<16); if (v&8388608) v-=16777216; return v/8388608.0; }
+    case DSP_S24_LE:
+    case DSP_S24_3LE: { int32_t v=p[0]|((int32_t)p[1]<<8)|((int32_t)p[2]<<16); if (v&8388608) v-=16777216; return v/8388608.0; }
     case DSP_S32_LE: { uint32_t u=(uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24); int32_t v; memcpy(&v,&u,4); return v/2147483648.0; }
     case DSP_FLOAT_LE: { uint32_t u=(uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24); float v; memcpy(&v,&u,4); return v; }
     }
@@ -233,7 +234,12 @@ static void write_sample(unsigned char *p, dsp_format f, double x) {
     int v; uint32_t u;
     if (f==DSP_FLOAT_LE) { float v32; if (x>1.0) x=1.0; if (x < -1.0) x=-1.0; v32=(float)x; memcpy(&u,&v32,4); }
     else if (f==DSP_S16_LE) { if (x>0.999969482421875) x=0.999969482421875; if (x < -1.0) x=-1.0; v=(int)floor(x*32768.0+0.5); if (v>32767) v=32767; p[0]=(unsigned char)v; p[1]=(unsigned char)(v>>8); return; }
-    else if (f==DSP_S24_3LE) { if (x>0.9999998807907104) x=0.9999998807907104; if (x < -1.0) x=-1.0; v=(int)floor(x*8388608.0+0.5); if (v>8388607) v=8388607; p[0]=(unsigned char)v; p[1]=(unsigned char)(v>>8); p[2]=(unsigned char)(v>>16); return; }
+    else if (f==DSP_S24_LE || f==DSP_S24_3LE) {
+        if (x>8388607.0/8388608.0) x=8388607.0/8388608.0;
+        if (x < -1.0) x=-1.0;
+        u=(uint32_t)(int32_t)floor(x*8388608.0+0.5);
+        if (f==DSP_S24_3LE) { p[0]=(unsigned char)u; p[1]=(unsigned char)(u>>8); p[2]=(unsigned char)(u>>16); return; }
+    }
     else { if (x>0.9999999995343387) x=0.9999999995343387; if (x < -1.0) x=-1.0; if (x>=0.9999999995343387) v=2147483647; else v=(int)floor(x*2147483648.0+0.5); u=(uint32_t)v; }
     p[0]=(unsigned char)u; p[1]=(unsigned char)(u>>8); p[2]=(unsigned char)(u>>16); p[3]=(unsigned char)(u>>24);
 }
@@ -294,7 +300,13 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         write_int(&e->previous,previous); write_int(&e->active,pub); e->fade_pos=0; active=pub;
     }
     previous=read_int(&e->previous);
-    if (previous<0 && slot_is_passthrough(&e->slots[active])) { memmove(out,in,frames*2*size); return DSP_OK; }
+    if (slot_is_passthrough(&e->slots[active]) &&
+        (previous<0 || (e->anchor_l==0 && e->anchor_r==0 && slot_is_passthrough(&e->slots[previous])))) {
+        /* There is nothing to fade, so preserve unused PCM container bits as well. */
+        if (previous>=0) write_int(&e->previous,-1);
+        memmove(out,in,frames*2*size);
+        return DSP_OK;
+    }
     for (i=0;i<frames;++i) {
         double l, rr, a,b;
         double oldl,oldr, x=1.0;

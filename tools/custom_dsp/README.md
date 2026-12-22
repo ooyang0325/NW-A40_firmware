@@ -2,19 +2,21 @@
 
 Dependency-free C99 stereo PCM engine. The core links only to platform C
 libraries (`libm`, `libpthread`, `librt`, `libdl`). The Linux configuration
-watcher and hotkey monitor use POSIX threads; the ALSA shim does not link ALSA.
+watcher and hotkey monitor use POSIX threads; the shim loads the ALSA and
+Bluetooth symbols at runtime.
 
 ## Build
 
 ```sh
 make host-test                            # Windows/MSYS2 UCRT64 GCC
+make linux-test                           # ALSA/Bluetooth loader integration mocks
 make armv7-hf                            # arm-linux-gnueabihf-gcc
 make armv7-hf ARM_CC=/path/to/arm-linux-gnueabihf-gcc
 make arm-verify                           # Python pyelftools ABI check
 ```
 
 `armv7-hf` emits `libCustomDsp.so` (core) and `libCustomDspHook.so` (optional
-ALSA `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` linked against the
+ALSA/Bluetooth `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` linked against the
 core. Push the executable and `libCustomDsp.so` together to the same directory
 on the device, or retain the build's `tests/` layout. Both libraries are built
 with ARMv7-A, NEON-VFPv4 and hard-float.
@@ -33,8 +35,8 @@ version requirements and the provider of each such import in all three ARM ELFs.
 Include `custom_dsp.h`; create an engine with `dsp_create(sample_rate)`.
 Call `dsp_config_init`, edit `dsp_config`, then `dsp_set_config`. The initial
 engine is bypassed until a config is applied. `dsp_process` accepts interleaved
-stereo `DSP_S16_LE`, `DSP_S24_3LE`, `DSP_S32_LE`, or `DSP_FLOAT_LE`, with
-explicit little-endian packing. It supports in-place processing. Floating
+stereo `DSP_S16_LE`, `DSP_S24_3LE`, `DSP_S24_LE` (low 24 bits of a four-byte
+container), `DSP_S32_LE`, or `DSP_FLOAT_LE`. It supports in-place processing. Floating
 input/output is normalized to `[-1, 1]`; integer formats are signed, full-scale.
 The engine never allocates or locks in `dsp_process`; it reads immutable
 published configuration snapshots and keeps filter state in preallocated slots.
@@ -53,15 +55,23 @@ Bluetooth PCM uses a separate engine in the shim and remains DSP-capable.
 The shim intercepts `snd_pcm_writei` and resolves the real writer from the
 loaded ALSA library, including when the wired HAL loads it locally. It uses
 the `ALSA_0.9.0rc4` hardware-parameter getters and refreshes the cached format
-after `snd_pcm_hw_params` or `snd_pcm_close`. Unverified parameters, non-stereo
-streams and unsupported formats (including 24-bit PCM in a 32-bit container)
-pass through untouched. `dsp_alsa_configure` can supply known parameters
-explicitly. `dsp_a2dp_write`
-and `a2dp_pcm_write` are explicit in-place/independent-buffer A2DP hooks.
+after `snd_pcm_hw_params` or `snd_pcm_close`. Wired and USB DAC stereo PCM
+are processed, including USB DAC S16_LE, S24_LE and S32_LE. Native
+DSD_U32_LE, unsupported formats, non-stereo streams and unverified parameters
+pass through untouched. `dsp_alsa_configure` can supply known parameters explicitly.
+
+The Bluetooth shim intercepts `BtMwAvSrcRequestSetSoundStatus` and
+`BtMwAvSrcRequestSendData`. It processes stereo S16_LE PCM before codec
+encoding (LDAC, aptX HD, aptX, AAC or SBC) at 44.1, 48, 88.2 or 96 kHz.
+Mono, malformed buffers and unsupported rates are forwarded unchanged.
+`dsp_a2dp_write` and `a2dp_pcm_write` also support explicit processing.
+
 `dsp_alsa_set_direct_source`, `dsp_alsa_set_native_dsd` and
-`dsp_alsa_toggle_bypass` operate on the shim's wired engine. The shim looks
-for `CUSTOM_DSP_CONFIG` or `/WALKMAN/DSP/custom_dsp.ini`. `LD_PRELOAD` should
-include `libCustomDspHook.so`; its `RUNPATH` locates the adjacent core.
+`dsp_alsa_toggle_bypass` control the shim's wired engine. Both service engines
+watch `CUSTOM_DSP_CONFIG` (default `/WALKMAN/DSP/custom_dsp.ini`). The M2
+wrapper preloads `libCustomDspHook.so` in `SoundServiceFw` and
+`BtTransmitterService` only, with separate boot counters; the hook's `RUNPATH`
+locates the adjacent core.
 
 ## Config and hotkeys
 

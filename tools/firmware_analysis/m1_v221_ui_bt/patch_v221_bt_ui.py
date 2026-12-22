@@ -167,7 +167,12 @@ def info_patch(data):
     if "Copyright 2015-2016 Sony Corporation" not in qml:
         raise ValueError("Bluetooth Information QML copyright precondition failed")
     replacements = {
-        "    property var infomation": "    property var v: null\n    property var rows: (infomation||[]).concat(v ? v.rows : [])\n    Component.onCompleted: v=Qt.createQmlObject('import V221Bt 1.0; V221Bt {}',base)\n    property var infomation",
+        "    property var infomation": (
+            "    property var v: null\n"
+            "    property var rows: (infomation||[]).concat(v ? v.rows : [])\n"
+            "    Component.onCompleted: { try { v=Qt.createQmlObject('import V221Bt 1.0; V221Bt {}',base) } catch (e) {} }\n"
+            "    property var infomation"
+        ),
         "model:infomation": "model:rows",
         "item.info = infomation[index]": "item.info = rows[index]",
     }

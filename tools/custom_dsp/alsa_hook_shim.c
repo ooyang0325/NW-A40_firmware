@@ -5,11 +5,126 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__linux__) || defined(DSP_TEST_BT_HOOK)
+#include <pthread.h>
+
+static const char *config_path(void) {
+    const char *path=getenv("CUSTOM_DSP_CONFIG");
+    return path ? path : "/WALKMAN/DSP/custom_dsp.ini";
+}
+#endif
+
 #ifdef __linux__
 #include <dlfcn.h>
 #include <errno.h>
-#include <pthread.h>
 
+static void symbol_fn(void *target, void *lib, const char *name, const char *version) {
+    void *p=version ? dlvsym(lib,name,version) : dlsym(lib,name);
+    memcpy(target,&p,sizeof(p));
+}
+#endif
+
+#if defined(__linux__) || defined(DSP_TEST_BT_HOOK)
+#ifndef __linux__
+#include "tests/mock_bt.h"
+#endif
+
+typedef int (*bt_status_fn)(uint32_t, uint32_t, uint8_t);
+typedef int (*bt_send_fn)(uint16_t, uint8_t *);
+
+static pthread_once_t a2dp_once=PTHREAD_ONCE_INIT;
+static pthread_mutex_t a2dp_lock=PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t bt_lock=PTHREAD_MUTEX_INITIALIZER;
+static dsp_engine *a2dp_engine;
+static unsigned int a2dp_engine_rate=44100;
+static uint32_t a2dp_rate=44100, a2dp_channels=2;
+static bt_status_fn real_bt_status;
+static bt_send_fn real_bt_send;
+static uint8_t bt_scratch[UINT16_MAX-3];
+
+static void init_a2dp(void) {
+    dsp_config_watcher *watcher;
+    dsp_config c;
+    a2dp_engine=dsp_create(a2dp_engine_rate);
+    if (!a2dp_engine) return;
+    dsp_config_init(&c);
+    if (dsp_set_config(a2dp_engine,&c)!=DSP_OK) return;
+    watcher=dsp_config_watch(config_path(),a2dp_engine);
+    /* Load the current settings before the first packet, then watch for updates. */
+    (void)dsp_config_poll(watcher);
+}
+
+int dsp_a2dp_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
+    int result;
+    pthread_once(&a2dp_once,init_a2dp);
+    if (!a2dp_engine) return DSP_ERROR;
+    pthread_mutex_lock(&a2dp_lock);
+    if (sample_rate!=a2dp_engine_rate && dsp_set_sample_rate(a2dp_engine,sample_rate)!=DSP_OK) {
+        pthread_mutex_unlock(&a2dp_lock);
+        return DSP_ERROR;
+    }
+    a2dp_engine_rate=sample_rate;
+    result=dsp_process(a2dp_engine,pcm_format,input,output,frames);
+    pthread_mutex_unlock(&a2dp_lock);
+    return result;
+}
+
+static void resolve_bt(void) {
+#ifdef __linux__
+    static void *lib;
+    if (!lib) lib=dlopen("libBtMw.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+    if (!real_bt_status && lib)
+        symbol_fn(&real_bt_status,lib,"BtMwAvSrcRequestSetSoundStatus",NULL);
+    if (!real_bt_send && lib)
+        symbol_fn(&real_bt_send,lib,"BtMwAvSrcRequestSendData",NULL);
+    if (!real_bt_status)
+        symbol_fn(&real_bt_status,RTLD_NEXT,"BtMwAvSrcRequestSetSoundStatus",NULL);
+    if (!real_bt_send)
+        symbol_fn(&real_bt_send,RTLD_NEXT,"BtMwAvSrcRequestSendData",NULL);
+#else
+    if (mock_bt_loaded()) {
+        real_bt_status=mock_bt_status;
+        real_bt_send=mock_bt_send;
+    }
+#endif
+}
+
+int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint8_t codec_flag) {
+    bt_status_fn status;
+    pthread_mutex_lock(&bt_lock);
+    if (!real_bt_status) resolve_bt();
+    a2dp_rate=sample_rate;
+    a2dp_channels=channels;
+    status=real_bt_status;
+    pthread_mutex_unlock(&bt_lock);
+    return status ? status(sample_rate,channels,codec_flag) : 1;
+}
+
+int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
+    int result;
+    pthread_mutex_lock(&bt_lock);
+    if (!real_bt_send) resolve_bt();
+    if (!real_bt_send) {
+        pthread_mutex_unlock(&bt_lock);
+        return 1;
+    }
+    if (data && a2dp_channels==2 && length>=4 && length%4==0 &&
+        (a2dp_rate==44100 || a2dp_rate==48000 || a2dp_rate==88200 || a2dp_rate==96000) &&
+        dsp_a2dp_write(DSP_S16_LE,a2dp_rate,data,bt_scratch,length/4)==DSP_OK)
+        data=bt_scratch;
+    result=real_bt_send(length,data);
+    pthread_mutex_unlock(&bt_lock);
+    return result;
+}
+#else
+int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }
+#endif
+
+int a2dp_pcm_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
+    return dsp_a2dp_write(pcm_format,sample_rate,input,output,frames);
+}
+
+#ifdef __linux__
 typedef long snd_pcm_sframes_t;
 typedef unsigned long snd_pcm_uframes_t;
 typedef snd_pcm_sframes_t (*write_fn)(void *, const void *, snd_pcm_uframes_t);
@@ -24,9 +139,7 @@ typedef void (*hw_free_fn)(void *);
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t hook_lock = PTHREAD_MUTEX_INITIALIZER;
 static dsp_engine *engine;
-static dsp_engine *a2dp_engine;
 static dsp_config_watcher *watcher;
-static dsp_config_watcher *a2dp_watcher;
 static dsp_hotkey_monitor *hotkey;
 static write_fn real_write;
 static hw_fn real_hw_params, current;
@@ -37,15 +150,9 @@ static hw_get_rate_fn get_rate;
 static hw_get_fn get_channels;
 static hw_format_fn get_format;
 static void *configured_pcm;
-static unsigned int a2dp_rate=44100;
 static dsp_format format;
 static size_t sample_size;
 static unsigned char scratch[4096*2*4];
-
-static void symbol_fn(void *target, void *lib, const char *name, const char *version) {
-    void *p=version ? dlvsym(lib,name,version) : dlsym(lib,name);
-    memcpy(target,&p,sizeof(p));
-}
 
 /* The HAL can load ALSA into a local scope that RTLD_NEXT cannot search. */
 static void resolve_alsa(void) {
@@ -71,18 +178,13 @@ static void resolve_alsa(void) {
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
 static void init(void) {
-    const char *path, *enable_hotkey;
+    const char *enable_hotkey;
     dsp_config c;
     engine=dsp_create(44100);
-    a2dp_engine=dsp_create(a2dp_rate);
-    if (!engine || !a2dp_engine) return;
+    if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
-    if (dsp_set_config(a2dp_engine,&c)!=DSP_OK) return;
-    path=getenv("CUSTOM_DSP_CONFIG");
-    if (!path) path="/WALKMAN/DSP/custom_dsp.ini";
-    watcher=dsp_config_watch_presets(path,engine);
-    a2dp_watcher=dsp_config_watch(path,a2dp_engine);
+    watcher=dsp_config_watch_presets(config_path(),engine);
     enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");
     if (enable_hotkey && strcmp(enable_hotkey,"1")==0)
         hotkey=dsp_hotkey_start(hotkey_toggle,NULL);
@@ -104,10 +206,11 @@ static void configure(void *pcm) {
     if (channels!=2) { configured_pcm=pcm; return; }
     switch (f) {
     case 2: format=DSP_S16_LE; break;
+    case 6: format=DSP_S24_LE; break;
     case 32: format=DSP_S24_3LE; break;
     case 10: format=DSP_S32_LE; break;
     case 14: format=DSP_FLOAT_LE; break;
-    default: configured_pcm=pcm; return;
+    default: configured_pcm=pcm; return; /* Includes DSD_U32_LE (48). */
     }
     if (dsp_set_sample_rate(engine,rate)!=DSP_OK) return;
     sample_size=format==DSP_S16_LE ? 2 : (format==DSP_S24_3LE ? 3 : 4);
@@ -116,7 +219,7 @@ static void configure(void *pcm) {
 
 int dsp_alsa_configure(void *pcm, dsp_format pcm_format, unsigned int sample_rate, unsigned int pcm_channels) {
     int result;
-    if (!pcm || !pcm_channels || pcm_format<DSP_S16_LE || pcm_format>DSP_FLOAT_LE) return DSP_ERROR;
+    if (!pcm || !pcm_channels || pcm_format<DSP_S16_LE || pcm_format>DSP_S24_LE) return DSP_ERROR;
     pthread_once(&once,init);
     pthread_mutex_lock(&hook_lock);
     result=dsp_set_sample_rate(engine,sample_rate);
@@ -129,17 +232,6 @@ int dsp_alsa_configure(void *pcm, dsp_format pcm_format, unsigned int sample_rat
     return result;
 }
 
-int dsp_a2dp_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
-    int r;
-    pthread_once(&once,init);
-    if (!a2dp_engine) return DSP_ERROR;
-    pthread_mutex_lock(&hook_lock);
-    if (sample_rate!=a2dp_rate && dsp_set_sample_rate(a2dp_engine,sample_rate)!=DSP_OK) { pthread_mutex_unlock(&hook_lock); return DSP_ERROR; }
-    a2dp_rate=sample_rate;
-    r=dsp_process(a2dp_engine,pcm_format,input,output,frames);
-    pthread_mutex_unlock(&hook_lock); return r;
-}
-
 int dsp_alsa_set_direct_source(int direct) { pthread_once(&once,init); return dsp_set_direct_source(engine,direct); }
 int dsp_alsa_set_native_dsd(int native) { pthread_once(&once,init); return dsp_set_native_dsd(engine,native); }
 int dsp_alsa_toggle_bypass(void) {
@@ -148,11 +240,8 @@ int dsp_alsa_toggle_bypass(void) {
     if (dsp_get_config(engine,&c)!=DSP_OK) return DSP_ERROR;
     c.bypass=!c.bypass;
     if (dsp_set_config(engine,&c)!=DSP_OK) return DSP_ERROR;
+    pthread_once(&a2dp_once,init_a2dp);
     return dsp_set_config(a2dp_engine,&c);
-}
-
-int a2dp_pcm_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
-    return dsp_a2dp_write(pcm_format,sample_rate,input,output,frames);
 }
 
 int snd_pcm_hw_params(void *pcm, void *params) {
@@ -202,8 +291,6 @@ snd_pcm_sframes_t snd_pcm_writei(void *pcm, const void *buffer, snd_pcm_uframes_
     return total;
 }
 #else
-int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }
-int a2dp_pcm_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { return dsp_a2dp_write(format,rate,input,output,frames); }
 int dsp_alsa_configure(void *pcm, dsp_format format, unsigned int rate, unsigned int channels) { (void)pcm; (void)format; (void)rate; (void)channels; return DSP_ERROR; }
 int dsp_alsa_set_direct_source(int direct) { (void)direct; return DSP_ERROR; }
 int dsp_alsa_set_native_dsd(int native) { (void)native; return DSP_ERROR; }

@@ -12,13 +12,14 @@ ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
 
 .PHONY: host-test linux-test armv7-hf arm-verify clean
 host-test:
-	"$(HOST_CC)" $(CFLAGS) -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -o tests/test_custom_dsp.exe
+	"$(HOST_CC)" $(CFLAGS) -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c tests/mock_bt.c -lm -lpthread -o tests/test_custom_dsp.exe
 	tests/test_custom_dsp.exe
 
 linux-test:
 	mkdir -p tests/mock
 	$(CC) $(CFLAGS) -fPIC -shared tests/mock_alsa.c -Wl,-soname,libasound.so -Wl,--version-script=tests/mock_alsa.map -o tests/mock/libasound.so
-	$(CC) $(CFLAGS) -D_GNU_SOURCE -DDSP_TEST_ALSA_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
+	$(CC) $(CFLAGS) -fPIC -shared tests/mock_bt.c -Wl,-soname,libBtMw.so -o tests/mock/libBtMw.so
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -DDSP_TEST_ALSA_HOOK -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
 	CUSTOM_DSP_CONFIG=/dev/null LD_LIBRARY_PATH="$$PWD/tests/mock" ./tests/test_custom_dsp_host
 
 armv7-hf: $(ARM_STUB_LINKS)
@@ -44,4 +45,4 @@ arm-verify:
 	$(PYTHON) tests/verify_arm_abi.py
 
 clean:
-	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_host tests/mock/libasound.so tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)
+	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_host tests/mock/libasound.so tests/mock/libBtMw.so tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)

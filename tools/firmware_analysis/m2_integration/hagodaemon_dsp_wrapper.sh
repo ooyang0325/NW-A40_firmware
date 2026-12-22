@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Per-service LD_PRELOAD wrapper for Sony NW-A40 (MrWalkman A50-port)
 # Replaces /system/vendor/sony/bin/hagodaemon -> hagodaemon.real
-# Injects libCustomDspHook.so ONLY into SoundServiceFw, with atomic boot-guard.
+# Injects libCustomDspHook.so only into SoundServiceFw and BtTransmitterService.
 
 HAGO_ROOT="${CUSTOM_DSP_ROOT:-}"
 REAL_BIN="${HAGO_ROOT}/system/vendor/sony/bin/hagodaemon.real"
@@ -10,6 +10,7 @@ KILL_CONTENTS="${HAGO_ROOT}/contents/custom_dsp_off"
 STATE_DIR="${HAGO_ROOT}/data/custom_dsp"
 KILL_DATA="${STATE_DIR}/disabled"
 BOOTCOUNT_FILE="${STATE_DIR}/bootcount"
+SERVICE_DISABLED="$KILL_DATA"
 CFG_CONTENTS="${HAGO_ROOT}/contents/WALKMAN/DSP/custom_dsp.ini"
 CFG_DATA="${STATE_DIR}/custom_dsp.ini"
 MAX_BOOT_FAILS=3
@@ -17,12 +18,15 @@ WATCHDOG_DELAY="${CUSTOM_DSP_WATCHDOG_SEC:-10}"
 
 # appmgrservice (hagoromo2) starts HgrmMediaPlayerApp with inherited env.
 # Qt 5.3.2 handles local XHR without gates; newer ports can honor these flags.
-is_sound_service=0
+dsp_service=
 is_app_manager=0
 for arg in "$@"; do
     case "$arg" in
         SoundServiceFw)
-            is_sound_service=1
+            dsp_service=sound
+            ;;
+        BtTransmitterService)
+            dsp_service=bt
             ;;
         appmgrservice|HgrmMediaPlayerApp)
             is_app_manager=1
@@ -30,21 +34,28 @@ for arg in "$@"; do
     esac
 done
 
-if [ "$is_sound_service" -ne 1 ]; then
+if [ -z "$dsp_service" ] || [ "$is_app_manager" -eq 1 ]; then
+    unset LD_PRELOAD
     if [ "$is_app_manager" -eq 1 ]; then
-        unset LD_PRELOAD
         export QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1
     fi
     exec "$REAL_BIN" "$@"
 fi
 
+if [ "$dsp_service" = bt ]; then
+    BOOTCOUNT_FILE="${STATE_DIR}/bootcount_bt"
+    SERVICE_DISABLED="${STATE_DIR}/disabled_bt"
+fi
+
 # Kill-switch checks
-if [ -e "$KILL_CONTENTS" ] || [ -e "$KILL_DATA" ]; then
+if [ -e "$KILL_CONTENTS" ] || [ -e "$KILL_DATA" ] || [ -e "$SERVICE_DISABLED" ]; then
+    unset LD_PRELOAD
     exec "$REAL_BIN" "$@"
 fi
 
 # Fail-safe if hook library is missing
 if [ ! -f "$HOOK_LIB" ]; then
+    unset LD_PRELOAD
     exec "$REAL_BIN" "$@"
 fi
 
@@ -59,8 +70,9 @@ case "$COUNT" in
 esac
 
 if [ "$COUNT" -ge "$MAX_BOOT_FAILS" ]; then
-    printf 'auto-disabled after %s consecutive failures\n' "$COUNT" > "${KILL_DATA}.tmp.$$" 2>/dev/null && \
-        mv "${KILL_DATA}.tmp.$$" "$KILL_DATA" 2>/dev/null
+    printf 'auto-disabled after %s consecutive failures\n' "$COUNT" > "${SERVICE_DISABLED}.tmp.$$" 2>/dev/null && \
+        mv "${SERVICE_DISABLED}.tmp.$$" "$SERVICE_DISABLED" 2>/dev/null
+    unset LD_PRELOAD
     exec "$REAL_BIN" "$@"
 fi
 
@@ -68,7 +80,7 @@ NEXT=$((COUNT + 1))
 printf '%s\n' "$NEXT" > "${BOOTCOUNT_FILE}.tmp.$$" 2>/dev/null && \
     mv "${BOOTCOUNT_FILE}.tmp.$$" "$BOOTCOUNT_FILE" 2>/dev/null
 
-# Reset bootcount once SoundServiceFw stays alive past WATCHDOG_DELAY seconds.
+# Reset this service's bootcount once it stays alive past WATCHDOG_DELAY seconds.
 # Close/redirect stdio so Android logwrapper does not wait on pipe EOF.
 (
     TARGET_PID=$$
