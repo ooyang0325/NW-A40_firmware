@@ -456,6 +456,9 @@ class TestDspUiPatcher(unittest.TestCase):
         patched = ui_patcher.patch_player(stock)
         self.assertEqual(len(patched), 9_055_736)
         self.assertEqual(patched[0x2A3CAE:0x2A3CB6], bytes.fromhex("04003100a7000400"))
+        self.assertEqual(patched[0x29199A:0x29199E], bytes.fromhex("03380128"))
+        self.assertEqual(patched[0x291BCE:0x291BD2], bytes.fromhex("03380128"))
+        self.assertEqual(patched[0x2AA432:0x2AA436], bytes.fromhex("c11e0029"))
         self.assertEqual(ui_patcher.patch_player(patched), patched)
         for slot in ui_patcher.SLOTS:
             with self.subTest(slot=slot.name):
@@ -463,6 +466,8 @@ class TestDspUiPatcher(unittest.TestCase):
                 if slot.patched is None:
                     self.assertEqual(qml, ui_patcher.decode_slot(stock, slot))
                     self.assertNotIn(b"CustomDsp", qml)
+                elif slot.name == "SettingTop.qml":
+                    self.assertNotIn(b'SettingItemCategory {\nvisible: isNotSettingForDac\ntitle: qsTr("230000")', qml)
                 elif slot.name.startswith("MusicPlayerDefault"):
                     self.assertIn(b"CustomDspQuickToggle.qml", qml)
                     self.assertIn(b".is_activated", qml)
@@ -488,7 +493,7 @@ class TestDspUiPatcher(unittest.TestCase):
         self.assertEqual(len(patched), 9_055_736)
         for slot in ui_patcher.SLOTS:
             qml = ui_patcher.decode_slot(patched, slot)
-            if slot.patched is not None:
+            if slot.patched is not None and slot.name != "SettingTop.qml":
                 self.assertIn(b"CustomDsp", qml)
         v221 = deploy_m2_adb.v221_bt
         comp_len, raw_len = struct.unpack_from(">II", patched, v221.INFO_HEADER)
@@ -503,8 +508,10 @@ class TestDspUiPatcher(unittest.TestCase):
         self.assertIn('xhr.open("GET", "file:///tmp/v221_bt_info.json", true)', bt_qml)
         self.assertIn("Copyright 2015-2016 Sony Corporation", bt_qml)
         settings = next(slot for slot in ui_patcher.SLOTS if slot.name == "SettingTop.qml")
+        settings_qml = ui_patcher.decode_slot(patched, settings)
         self.assertIn(b'title: qsTr("230004") + viewstyle.empty_string\n'
-                      b'                    onClicked: goToBTInformation()', ui_patcher.decode_slot(patched, settings))
+                      b'onClicked: goToBTInformation()', settings_qml)
+        self.assertNotIn(b'SettingItemCategory {\nvisible: isNotSettingForDac\ntitle: qsTr("230000")', settings_qml)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not available")
     def test_dsp_writes_are_optimistic_serialized_and_ignore_stale_polls(self) -> None:

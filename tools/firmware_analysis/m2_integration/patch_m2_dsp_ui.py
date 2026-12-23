@@ -31,7 +31,7 @@ SLOTS = (
          "3cb7418076e399ba86c492d7e8ecd94d687561df61d0a66bbe6ab5e2d4f85e3f", True),
     Slot("SettingTop.qml", 0x649C04, 4855,
          "cb0dd8ce10a7b07cd334fecee49b8333d42990f1b604eb14429bd98cbcc904ed",
-         None, True),
+         "d3f3eaedc8ec1238de22e08cdd3bc12326e519a42446bd0609bd7bac21dd793b", True),
     Slot("SoundSettingHeader.qml", 0x6713CB, 1730,
          "bcedaba989e128c4bb927cf55d1b5a6978d096f435d0d78fd82df5c2a2c64643",
          "f8544dfe6dc905a20dac629a2748901a6168a796ed7b3594bbda89c56456d65c", False),
@@ -69,6 +69,31 @@ BYTE_PATCHES = (
         bytes.fromhex("04003100a700"),
         bytes.fromhex("1d01"),
         bytes.fromhex("0400"),
+    ),
+    # Keep AudioAnalyzer (level meter / spectrum / VU meter) active during BT audio (dev 4).
+    BytePatch(
+        "AudioAnalyzer OnOutputChanged BT unlock",
+        0x29199C,
+        0x29199A,
+        bytes.fromhex("0338"),
+        bytes.fromhex("0228"),
+        bytes.fromhex("0128"),
+    ),
+    BytePatch(
+        "AudioAnalyzer Start BT unlock",
+        0x291BD0,
+        0x291BCE,
+        bytes.fromhex("0338"),
+        bytes.fromhex("0228"),
+        bytes.fromhex("0128"),
+    ),
+    BytePatch(
+        "PlayerDisplaySwitch BT unlock",
+        0x2AA434,
+        0x2AA432,
+        bytes.fromhex("c11e"),
+        bytes.fromhex("0129"),
+        bytes.fromhex("0029"),
     ),
 )
 
@@ -119,6 +144,12 @@ def inject(source, name):
         text = replace_once(text,
                             "height: (flickableAreaMaxHeight <= soundEnhancementSettingItems.height) ? flickableAreaMaxHeight : soundEnhancementSettingItems.height",
                             "height: Math.min(Math.max(0, base.height - y), soundEnhancementSettingItems.height)\n        clip: true")
+    elif name == "SettingTop.qml":
+        text = replace_once(
+            text,
+            "            // Bluetooth設定\n            SettingItemCategory {\n                visible: isNotSettingForDac\n",
+            "            // Bluetooth設定\n            SettingItemCategory {\n",
+        )
     elif name == "SoundSettingHeader.qml":
         text = replace_once(text, "        readonly property int titleRightMargin: 88\n", "")
         text = replace_once(text, "right: parent.left; rightMargin: p.titleRightMargin;",
