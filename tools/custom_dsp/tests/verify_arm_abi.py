@@ -8,6 +8,7 @@ from elftools.elf.elffile import ELFFile
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
 LOGWRAPPER = "../logwrapper/logwrapper"
+VFS_FILES = ("libOggOpusVfs.so", "test_ogg_opus_vfs_arm")
 ALLOWED = {"GLIBC_2.4"}
 LEGACY_OWNERS = {
     "pthread_mutex_init": "libpthread.so.0",
@@ -46,7 +47,7 @@ def verify(relative):
             for entry in scope.iter_attributes()
         } if attributes else {}
         expected = {"TAG_CPU_ARCH": 10, "TAG_CPU_ARCH_PROFILE": ord("A"), "TAG_ABI_VFP_ARGS": 1}
-        if path.name in {Path(name).name for name in FILES}:
+        if path.name in {Path(name).name for name in FILES} or path.name in VFS_FILES:
             expected.update({"TAG_FP_ARCH": 5, "TAG_ADVANCED_SIMD_ARCH": 2})
         for tag, value in expected.items():
             if tags.get(tag) != value:
@@ -86,6 +87,24 @@ def verify(relative):
         if symbols is None or symbol_versions is None or dynamic is None:
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
+        if path.name in VFS_FILES:
+            codec_libs = ("libogg.so", "libopus.so", "libopusfile.so", "libopusurl.so",
+                          "libvorbis.so", "libvorbisfile.so", "libvorbisenc.so")
+            if any(name.startswith(codec_libs) for name in needed):
+                raise ValueError(f"{relative}: Ogg, Opus and Vorbis codecs must be linked statically")
+            if path.name == "libOggOpusVfs.so":
+                legacy = {"libpthread.so.0", "libdl.so.2", "librt.so.1", "libm.so.6"}
+                if not legacy <= needed:
+                    raise ValueError(f"{relative}: missing legacy dependencies: {', '.join(sorted(legacy - needed))}")
+                if any(name.startswith(("libssl.so", "libcrypto.so")) for name in needed):
+                    raise ValueError(f"{relative}: opusfile must be built without HTTP/OpenSSL")
+                exports = {
+                    symbol.name for symbol in symbols.iter_symbols()
+                    if symbol["st_shndx"] != "SHN_UNDEF"
+                    and symbol["st_other"]["visibility"] == "STV_DEFAULT"
+                }
+                if any(name.startswith(("ogg_", "op_", "opus_", "ov_", "vorbis_")) for name in exports):
+                    raise ValueError(f"{relative}: leaked codec symbols")
         if relative == "libCustomDspHook.so":
             exported = {
                 symbol.name for symbol in symbols.iter_symbols()

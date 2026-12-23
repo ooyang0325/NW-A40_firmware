@@ -11,6 +11,7 @@ FocusScope {
     property var chainData: null
     property var sysDspData: null
     property var srcData: null
+    property var vfsCodec: null
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     readonly property bool canEdit: config.ready
@@ -19,6 +20,7 @@ FocusScope {
     readonly property real preamp: Number(config.value("manual_preamp", "0")) || 0
     readonly property bool usbToBt: !/^(0|false|off|no)$/i.test(config.value("usb_to_bt", "1"))
     readonly property bool ldac24Bit: !/^(0|false|off|no)$/i.test(config.value("ldac_24bit", "1"))
+    readonly property bool opusOgg: !/^(0|false|off|no)$/i.test(config.value("opus_ogg", "1"))
 
     function goBack() {
         if (showingChain)
@@ -75,6 +77,9 @@ FocusScope {
                             (Number(wired.src_out_rate) || 0) === (Number(bt.sample_rate) || 0))))
                           ? wired : chosen
             })
+        })
+        fetchJson("file:///tmp/custom_dsp_vfs_codec.json", function(vfs) {
+            vfsCodec = (vfs && vfs.active === true) ? vfs : null
         })
     }
 
@@ -354,6 +359,17 @@ FocusScope {
                 onClicked: config.update("ldac_24bit", panel.ldac24Bit ? "0" : "1")
             }
 
+            DspButton {
+                width: controls.width
+                text: "Opus / Ogg Vorbis (VFS)"
+                detail: "Virtual 24-bit FLAC decoding for .opus and .ogg"
+                switchRow: true
+                selected: panel.opusOgg
+                enabled: panel.canEdit
+                Accessible.name: text + (selected ? ", On" : ", Off")
+                onClicked: config.update("opus_ogg", panel.opusOgg ? "0" : "1")
+            }
+
             Repeater {
                 model: [
                     { title: "L/R Balance", key: "balance", low: -12, high: 12 },
@@ -469,6 +485,15 @@ FocusScope {
 
         readonly property var live: panel.chainData
         readonly property bool isLive: live !== null && live.active === true
+        readonly property var vfs: panel.vfsCodec
+        readonly property bool isVfsActive: vfs !== null && vfs.active === true
+        readonly property string vfsLabel: {
+            if (!isVfsActive)
+                return ""
+            var codecName = vfs.codec || "VFS"
+            var bits = Number(vfs.bits) || 24
+            return codecName + " (" + bits + "-bit VFS)"
+        }
         readonly property bool isBypass: isLive ? !!live.bypass : config.isOn("bypass", false)
         readonly property bool isBitPerfect: isLive && !!live.bit_perfect
         readonly property bool eqOn: isLive ? !!live.eq_enabled : config.isOn("eq", false)
@@ -622,10 +647,13 @@ FocusScope {
                     Text {
                         width: parent.width
                         text: chainView.isLive
-                              ? (panel.fmtRate(chainView.live.sample_rate) + "  ·  " + chainView.formatLabel + "  ·  " + (chainView.live.channels || 2) + "ch")
-                              : "Waiting for active playback stream"
+                              ? ((chainView.isVfsActive ? (chainView.vfsLabel + "  ·  ") : "") +
+                                 panel.fmtRate(chainView.live.sample_rate) + "  ·  " + chainView.formatLabel + "  ·  " + (chainView.live.channels || 2) + "ch")
+                              : (chainView.isVfsActive
+                                 ? (chainView.vfsLabel + "  ·  " + panel.fmtRate(chainView.vfs.sample_rate) + "  ·  " + (chainView.vfs.channels || 2) + "ch")
+                                 : "Waiting for active playback stream")
                         elide: Text.ElideRight
-                        color: chainView.isLive ? "#d4af37" : "#777777"
+                        color: (chainView.isLive || chainView.isVfsActive) ? "#d4af37" : "#777777"
                         font { family: panel.fontFamily; pixelSize: 15 }
                     }
                 }

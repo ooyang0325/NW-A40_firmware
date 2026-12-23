@@ -25,6 +25,7 @@ import patch_v221_bt_ui as v221_bt  # noqa: E402
 
 DEFAULT_ADB = REPO_ROOT / "tools" / "platform-tools" / "adb.exe"
 CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
+OGG_OPUS_VFS_DIR = REPO_ROOT / "tools" / "ogg_opus_vfs"
 LOGWRAPPER = REPO_ROOT / "tools" / "logwrapper" / "logwrapper"
 VERSION_FILE = SCRIPT_DIR / "VERSION"
 VERSION_FORMAT = r"[0-9]\.[0-9]{2}"
@@ -46,6 +47,7 @@ UI_FILES = ("CustomDspPanel.qml", "CustomDspQuickToggle.qml", "CustomDspSettings
 DEVICE_LIB_DIR = "/system/vendor/sony/lib"
 DEVICE_CORE_SO = f"{DEVICE_LIB_DIR}/libCustomDsp.so"
 DEVICE_HOOK_SO = f"{DEVICE_LIB_DIR}/libCustomDspHook.so"
+DEVICE_VFS_SO = f"{DEVICE_LIB_DIR}/libOggOpusVfs.so"
 DEVICE_TX_SO = f"{DEVICE_LIB_DIR}/libBtTransmitterService.so"
 DEVICE_TX_SO_REAL = f"{DEVICE_TX_SO}.real"
 DEVICE_MW_SO = f"{DEVICE_LIB_DIR}/libBtMw.so"
@@ -55,6 +57,8 @@ DEVICE_TRANSLATIONS_BACKUP = f"{DEVICE_TRANSLATIONS_DIR}/.m2_backup"
 DEVICE_STATE_DIR = "/data/custom_dsp"
 DEVICE_BOOTCOUNT = f"{DEVICE_STATE_DIR}/bootcount"
 DEVICE_DISABLED = f"{DEVICE_STATE_DIR}/disabled"
+DEVICE_BOOTCOUNT_MEDIAPLAYER = f"{DEVICE_STATE_DIR}/bootcount_mediaplayer"
+DEVICE_DISABLED_MEDIAPLAYER = f"{DEVICE_STATE_DIR}/disabled_mediaplayer"
 DEVICE_DATA_INI = f"{DEVICE_STATE_DIR}/custom_dsp.ini"
 DEVICE_CONTENTS_DIR = "/contents/WALKMAN/DSP"
 DEVICE_CONTENTS_INI = f"{DEVICE_CONTENTS_DIR}/custom_dsp.ini"
@@ -574,6 +578,7 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
              logwrapper: Optional[Path] = None) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
+    vfs_so = OGG_OPUS_VFS_DIR / "libOggOpusVfs.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
     sysopt = SCRIPT_DIR / "custom_dsp_sysopt.sh"
     ini_file = SCRIPT_DIR / "custom_dsp.ini"
@@ -588,6 +593,10 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
         DEVICE_PLAYER: sha256_file(player),
         **{remote: sha256_file(local) for remote, local in ui.items()},
     }
+    if vfs_so.is_file():
+        expected[DEVICE_VFS_SO] = sha256_file(vfs_so)
+    else:
+        print(f"[install] Optional ARMv7 libOggOpusVfs.so not found at {vfs_so}; skipping.")
     staged_player = f"{DEVICE_PLAYER}.custom-dsp-new"
     staged_files = [staged_player]
 
@@ -628,6 +637,9 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             f"chmod 0755 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}' '{DEVICE_SYSOPT}' && "
             f"chown 0:0 '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_HAGODAEMON}' '{DEVICE_SYSOPT}'"
         )
+        if vfs_so.is_file():
+            adb.push(vfs_so, DEVICE_VFS_SO)
+            adb.shell(f"chmod 0755 '{DEVICE_VFS_SO}' && chown 0:0 '{DEVICE_VFS_SO}'")
 
         print("[install] Checking DSP configs and resetting bootcount...")
         # UID/GID 100 belongs to both Sony processes. Keep the directory
@@ -644,7 +656,9 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
             adb.shell(f"chmod 0666 '{DEVICE_CONTENTS_INI}'", check=False)
 
         adb.shell(
-            f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && busybox rm -f '{DEVICE_DISABLED}'"
+            f"printf '0\\n' > '{DEVICE_BOOTCOUNT}' && "
+            f"printf '0\\n' > '{DEVICE_BOOTCOUNT_MEDIAPLAYER}' && "
+            f"busybox rm -f '{DEVICE_DISABLED}' '{DEVICE_DISABLED_MEDIAPLAYER}'"
         )
 
         print("[install] Installing native DSP controls and BT Info UI...")
@@ -812,8 +826,9 @@ def cmd_uninstall(adb: AdbClient) -> int:
 
         print("[uninstall] Removing installed DSP libraries, sysopt script, and bootcount state...")
         adb.shell(
-            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_SYSOPT}' "
-            f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}' && "
+            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_VFS_SO}' '{DEVICE_SYSOPT}' "
+            f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}' "
+            f"'{DEVICE_BOOTCOUNT_MEDIAPLAYER}' '{DEVICE_DISABLED_MEDIAPLAYER}' && "
             f"busybox rm -rf '{DEVICE_SYSOPT_DONE}'",
             check=False,
         )
@@ -837,6 +852,7 @@ def cmd_status(adb: AdbClient) -> int:
         f"echo \"wrapper=$(head -n 1 '{DEVICE_HAGODAEMON}' 2>/dev/null)\"; "
         f"echo \"core=$([ -f '{DEVICE_CORE_SO}' ] && echo yes || echo no)\"; "
         f"echo \"hook=$([ -f '{DEVICE_HOOK_SO}' ] && echo yes || echo no)\"; "
+        f"echo \"vfs=$([ -f '{DEVICE_VFS_SO}' ] && echo yes || echo no)\"; "
         f"echo \"sysopt=$([ -x '{DEVICE_SYSOPT}' ] && echo yes || echo no)\"; "
         f"echo \"exfat_conf=$([ -f '/etc/exfatfuse.conf' ] && tr '\\n' ' ' < '/etc/exfatfuse.conf' || echo missing)\"; "
         f"echo \"exfat_backup=$([ -e '{DEVICE_EXFAT_CONF_REAL}' ] && echo yes || echo no)\"; "
@@ -934,6 +950,7 @@ def cmd_status(adb: AdbClient) -> int:
     print(f"  hagodaemon header      : {info.get('wrapper', 'unknown')}")
     print(f"  libCustomDsp.so        : {info.get('core', 'unknown')}")
     print(f"  libCustomDspHook.so    : {info.get('hook', 'unknown')}")
+    print(f"  libOggOpusVfs.so       : {info.get('vfs', 'unknown')}")
     print(f"  logwrapper            : {_logwrapper_status(adb)}")
     print(f"  custom_dsp_sysopt.sh   : {info.get('sysopt', 'unknown')}")
     exfat_raw = info.get("exfat_conf", "")

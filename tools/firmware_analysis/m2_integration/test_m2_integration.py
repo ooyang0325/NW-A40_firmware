@@ -283,6 +283,54 @@ class TestWrapperScript(unittest.TestCase):
         self.assertFalse((self.sandbox / "data" / "custom_dsp" / "disabled").exists())
         self.assertNotEqual(self._run_wrapper(["SoundServiceFw", "sub_sm"])["LD_PRELOAD"], "")
 
+    def test_mediaplayer_service_injects_vfs_with_independent_bootcount(self) -> None:
+        contents_ini = self.sandbox / "contents" / "WALKMAN" / "DSP" / "custom_dsp.ini"
+        contents_ini.write_text("[DSP]\nopus_ogg=1\n", encoding="utf-8")
+        vfs_lib = self.sandbox / "system" / "vendor" / "sony" / "lib" / "libOggOpusVfs.so"
+        vfs_lib.write_bytes(b"ELF_VFS_MOCK")
+
+        argv = [
+            "MediaStoreService",
+            "PlayerService",
+            "userAndGroup=system,system",
+            "capabilities=13",
+            "nice=-5",
+            "sub_sm",
+        ]
+        res = self._run_wrapper(argv)
+        self.assertEqual(res["LD_PRELOAD"], vfs_lib.relative_to(M2_DIR).as_posix())
+        self.assertNotIn("libCustomDspHook.so", res["LD_PRELOAD"])
+        self.assertEqual(res["CUSTOM_DSP_CONFIG"], contents_ini.relative_to(M2_DIR).as_posix())
+        self.assertEqual(
+            (self.sandbox / "data" / "custom_dsp" / "bootcount_mediaplayer").read_text(encoding="utf-8").strip(),
+            "1",
+        )
+        self.assertFalse((self.sandbox / "data" / "custom_dsp" / "bootcount").exists())
+
+        # SoundServiceFw must still get libCustomDspHook.so and NOT libOggOpusVfs.so
+        sound_res = self._run_wrapper(["SoundServiceFw", "sub_sm"])
+        self.assertEqual(sound_res["LD_PRELOAD"], self.hook_lib.relative_to(M2_DIR).as_posix())
+        self.assertNotIn("libOggOpusVfs.so", sound_res["LD_PRELOAD"])
+
+        # 3-strike bootcount auto-disables only mediaplayer
+        (self.sandbox / "data" / "custom_dsp" / "bootcount_mediaplayer").write_text("3\n", encoding="utf-8", newline="\n")
+        res = self._run_wrapper(argv)
+        self.assertEqual(res["LD_PRELOAD"], "")
+        self.assertTrue((self.sandbox / "data" / "custom_dsp" / "disabled_mediaplayer").is_file())
+        self.assertFalse((self.sandbox / "data" / "custom_dsp" / "disabled").exists())
+        self.assertNotEqual(self._run_wrapper(["SoundServiceFw", "sub_sm"])["LD_PRELOAD"], "")
+
+        # Missing VFS library fails safe without LD_PRELOAD
+        (self.sandbox / "data" / "custom_dsp" / "disabled_mediaplayer").unlink()
+        (self.sandbox / "data" / "custom_dsp" / "bootcount_mediaplayer").write_text("0\n", encoding="utf-8", newline="\n")
+        vfs_lib.unlink()
+        self.assertEqual(self._run_wrapper(argv)["LD_PRELOAD"], "")
+
+        # Global kill-switch disables VFS injection
+        vfs_lib.write_bytes(b"ELF_VFS_MOCK")
+        (self.sandbox / "contents" / "custom_dsp_off").write_text("", encoding="utf-8")
+        self.assertEqual(self._run_wrapper(argv)["LD_PRELOAD"], "")
+
     def test_bootcount_auto_disable_after_3_failures(self) -> None:
         bc_file = self.sandbox / "data" / "custom_dsp" / "bootcount"
         bc_file.write_text("3\n", encoding="utf-8", newline="\n")
@@ -314,6 +362,7 @@ class TestCustomDspIni(unittest.TestCase):
             "replaygain=off",
             "usb_to_bt=1",
             "ldac_24bit=1",
+            "opus_ogg=1",
         ):
             self.assertIn(expected, text)
 
@@ -447,10 +496,16 @@ class TestDspUiPatcher(unittest.TestCase):
             "live.usb_in",
             "USB DAC -> Bluetooth (",
             "USB DAC -> 3.5mm Wired",
+            "property bool opusOgg",
+            "opus_ogg",
+            "Opus / Ogg Vorbis (VFS)",
+            "file:///tmp/custom_dsp_vfs_codec.json",
+            "vfsCodec",
+            "-bit VFS)",
         ):
             self.assertIn(needle, qml)
         # Strict Qt 5.3 / 5.6 ES5 check: no let, const, arrow functions, or template literals
-        self.assertIsNone(re.search(r"\b(let|const)\b|=>|`", qml))
+        self.assertIsNone(re.search(r"\b(let|const)\b|=>|`|\\?\\.", qml))
 
     def test_device_player_uses_screen_local_loaders_and_one_sound_entry(self) -> None:
         original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
@@ -1394,7 +1449,70 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
     def test_version_is_250(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.51")
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.60")
+
+    def test_deploy_pushes_and_removes_liboggopusvfs(self) -> None:
+        with TemporaryDirectory(prefix=".vfs-deploy-", dir=M2_DIR) as scratch:
+            vfs_dir = Path(scratch)
+            vfs_so = vfs_dir / "libOggOpusVfs.so"
+            vfs_so.write_bytes(b"\x7fELF_VFS_TEST")
+            with patch.object(deploy_m2_adb, "OGG_OPUS_VFS_DIR", vfs_dir):
+                adb = Mock(spec=deploy_m2_adb.AdbClient)
+                hashes = {
+                    deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
+                    deploy_m2_adb.DEVICE_HOOK_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDspHook.so"),
+                    deploy_m2_adb.DEVICE_VFS_SO: deploy_m2_adb.sha256_file(vfs_so),
+                    deploy_m2_adb.DEVICE_HAGODAEMON: deploy_m2_adb.sha256_file(WRAPPER_SH),
+                    deploy_m2_adb.DEVICE_SYSOPT: deploy_m2_adb.sha256_file(SYSOPT_SH),
+                }
+                for name in deploy_m2_adb.UI_FILES:
+                    hashes[f"{deploy_m2_adb.DEVICE_UI_DIR}/{name}"] = deploy_m2_adb.sha256_file(M2_DIR / "ui" / name)
+                player_bytes = b"patched-player"
+                hashes[deploy_m2_adb.DEVICE_PLAYER] = hashlib.sha256(player_bytes).hexdigest()
+                hashes[deploy_m2_adb.DEVICE_PLAYER_REAL] = hashlib.sha256(b"orig-player").hexdigest()
+                prop_bytes = b"ro.sony.version=2.20\nro.sony.swid=03.01.E.2.20.00\n"
+                prop_hash = hashlib.sha256(prop_bytes).hexdigest()
+                hashes[deploy_m2_adb.DEVICE_VERSION] = prop_hash
+                hashes[deploy_m2_adb.DEVICE_VERSION_REAL] = prop_hash
+
+                adb.remote_sha256.side_effect = lambda remote: (
+                    prop_hash if remote.startswith(deploy_m2_adb.DEVICE_VERSION_REAL)
+                    else hashes[deploy_m2_adb.DEVICE_PLAYER] if remote == f"{deploy_m2_adb.DEVICE_PLAYER}.custom-dsp-new"
+                    else hashes.get(remote)
+                )
+                adb.shell.side_effect = lambda script, check=True: (
+                    "yes" if "if [ -d /contents ]" in script else
+                    "missing" if "echo exists" in script else
+                    "missing" if "then echo present; else echo missing" in script else
+                    "600 0 0" if "stat -c '%a %u %g'" in script else
+                    ""
+                )
+                with patch.object(deploy_m2_adb, "_prepare_exfatfuse_patch", return_value=None):
+                    player_file = vfs_dir / "patched-player"
+                    player_file.write_bytes(player_bytes)
+                    prop_file = vfs_dir / "build.prop"
+                    prop_file.write_bytes(prop_bytes)
+                    rc = deploy_m2_adb._install(
+                        adb, player_file, hashes[deploy_m2_adb.DEVICE_PLAYER_REAL],
+                        False, prop_file, "2.60", prop_hash, "600 0 0",
+                    )
+                    self.assertEqual(rc, 0)
+
+                adb.push.assert_any_call(vfs_so, deploy_m2_adb.DEVICE_VFS_SO)
+                shell_cmds = [c.args[0] for c in adb.shell.call_args_list]
+                self.assertTrue(any(deploy_m2_adb.DEVICE_BOOTCOUNT_MEDIAPLAYER in c for c in shell_cmds))
+                self.assertTrue(any(deploy_m2_adb.DEVICE_DISABLED_MEDIAPLAYER in c for c in shell_cmds))
+
+                adb.shell.reset_mock()
+                hashes[deploy_m2_adb.DEVICE_PLAYER] = hashes[deploy_m2_adb.DEVICE_PLAYER_REAL]
+                deploy_m2_adb.cmd_uninstall(adb)
+                rm_cmds = [c.args[0] for c in adb.shell.call_args_list]
+                self.assertTrue(any(
+                    deploy_m2_adb.DEVICE_VFS_SO in c
+                    and deploy_m2_adb.DEVICE_BOOTCOUNT_MEDIAPLAYER in c
+                    and deploy_m2_adb.DEVICE_DISABLED_MEDIAPLAYER in c
+                    for c in rm_cmds
+                ))
 
     def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
         qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")

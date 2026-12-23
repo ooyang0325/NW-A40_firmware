@@ -17,6 +17,7 @@ env:
   M1: tools/firmware_analysis/m1_v221_ui_bt
   M2: tools/firmware_analysis/m2_integration
   DSP: tools/custom_dsp
+  VFS: tools/ogg_opus_vfs
   LOGWRAPPER: tools/logwrapper
 
 jobs:
@@ -106,6 +107,24 @@ jobs:
         run: |
           make -C "$LOGWRAPPER" host-test armv7-hf ARM_CC=arm-linux-gnueabihf-gcc
           /usr/bin/python3 "$DSP/tests/verify_arm_abi.py" ../logwrapper/logwrapper
+      - name: Cache static libogg/libopus/libopusfile/libvorbis/libvorbisfile (ARMv7-hf)
+        id: codecs-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ogg-opus-vorbis-armv7hf
+          key: ogg-opus-vorbis-armv7hf-${{ hashFiles('tools/ci/build_armv7_codecs.sh') }}-v1
+          restore-keys: |
+            ogg-opus-vorbis-armv7hf-
+      - name: Build static ARMv7-hf Ogg/Opus/Vorbis codecs
+        if: steps.codecs-cache.outputs.cache-hit != 'true'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          bash tools/ci/build_armv7_codecs.sh "$HOME/.cache/ogg-opus-vorbis-armv7hf"
+      - name: Build and verify ARMv7-hf libOggOpusVfs.so
+        run: |
+          make -C "$VFS" armv7-hf ARM_CC=arm-linux-gnueabihf-gcc CODECS_DIR="$HOME/.cache/ogg-opus-vorbis-armv7hf"
+          /usr/bin/python3 "$DSP/tests/verify_arm_abi.py" ../ogg_opus_vfs/libOggOpusVfs.so
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dsp-armv7hf
@@ -113,6 +132,7 @@ jobs:
             tools/custom_dsp/libCustomDsp.so
             tools/custom_dsp/libCustomDspHook.so
             tools/custom_dsp/tests/test_custom_dsp_arm
+            tools/ogg_opus_vfs/libOggOpusVfs.so
             tools/logwrapper/logwrapper
           if-no-files-found: error
 
@@ -161,7 +181,7 @@ jobs:
           [[ "$version" =~ ^[0-9]\.[0-9]{2}$ ]] || { echo 'Expected version N.NN'; exit 1; }
           root="nw-a40-custom-dsp-$version"
           stage="release-stage/$root"
-          mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" "$stage/$LOGWRAPPER" release-assets
+          mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" "$stage/$VFS" "$stage/$LOGWRAPPER" release-assets
           printf '%s\n' "$version" > "$stage/$M2/VERSION"
           cp "$M1/patch_v221_bt_ui.py" "$stage/$M1/"
           cp "$M2"/{README.md,deploy_m2_adb.py,patch_m2_dsp_ui.py,release_leak_scan.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
@@ -169,10 +189,11 @@ jobs:
           cp "$M2"/launchers/{install_custom_dsp,rollback_custom_dsp,status_custom_dsp,run_custom_dsp}.bat "$stage/$M2/launchers/"
           install -m 755 "release-dsp/custom_dsp/libCustomDsp.so" "release-dsp/custom_dsp/libCustomDspHook.so" "$stage/$DSP/"
           install -m 755 "release-dsp/custom_dsp/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
+          install -m 755 "release-dsp/ogg_opus_vfs/libOggOpusVfs.so" "$stage/$VFS/"
           install -m 755 "release-dsp/logwrapper/logwrapper" "$stage/$LOGWRAPPER/"
           cp "$DSP/README.md" "$stage/$DSP/"
           (cd "$stage" && sha256sum "$DSP/libCustomDsp.so" "$DSP/libCustomDspHook.so" \
-            "$DSP/tests/test_custom_dsp_arm" "$LOGWRAPPER/logwrapper" > SHA256SUMS.txt)
+            "$DSP/tests/test_custom_dsp_arm" "$VFS/libOggOpusVfs.so" "$LOGWRAPPER/logwrapper" > SHA256SUMS.txt)
           python3 -B "$M2/release_leak_scan.py" --target release-stage
           zipfile="$root-win-portable.zip"
           tarfile="$root-linux-macos.tar.gz"

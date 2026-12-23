@@ -17,7 +17,13 @@ FORBIDDEN_NAMES = {
     "libbtmw.so", "libeffectctrldmp.so", "libfraunhoferaac.so", "hagodaemon.real",
     "system.img", "boot.img", "logwrapper.real",
 }
-ELF_ALLOWLIST = {"libCustomDsp.so", "libCustomDspHook.so", "test_custom_dsp_arm", "logwrapper"}
+ELF_ALLOWLIST = {
+    "libCustomDsp.so",
+    "libCustomDspHook.so",
+    "libOggOpusVfs.so",
+    "test_custom_dsp_arm",
+    "logwrapper",
+}
 SONY_MARKERS = (b"pst::services", b"Sony Corporation", b"HgrmMediaPlayerApp")
 ARCHIVE_SUFFIXES = {".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".rar", ".tgz"}
 

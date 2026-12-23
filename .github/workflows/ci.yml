@@ -26,7 +26,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/apt-armhf-debs
-          key: apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-qemu-user-v2
+          key: apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-qemu-user-v3
           restore-keys: |
             apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-
 
@@ -51,7 +51,7 @@ jobs:
             sudo apt-get update $APT_OPTS -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           fi
           sudo apt-get install -y --no-install-recommends $APT_OPTS \
-            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools qemu-user
+            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross pkg-config python3-pyelftools qemu-user
           sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
           sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
 
@@ -71,13 +71,30 @@ jobs:
             bash tools/ci/build_armv7_soxr.sh "$HOME/.cache/libsoxr-0.1.3-armv7hf"
           fi
 
-      - name: Build, verify GLIBC_2.4 ABI, and run Cortex-A7 DSP, logwrapper and service mocks
-        run: LIBSOXR_DIR="$HOME/.cache/libsoxr-0.1.3-armv7hf" bash tools/ci/run_armv7_emulation_tests.sh --build
+      - name: Cache static Ogg, Opus and Vorbis codecs (ARMv7-hf)
+        id: codecs-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ogg-opus-vorbis-armv7hf
+          key: ogg-opus-vorbis-armv7hf-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('tools/ci/build_armv7_codecs.sh') }}
+          restore-keys: |
+            ogg-opus-vorbis-armv7hf-ubuntu-24.04-${{ runner.arch }}-
+
+      - name: Build static Ogg, Opus and Vorbis codecs for ARMv7-hf
+        if: steps.codecs-cache.outputs.cache-hit != 'true'
+        run: bash tools/ci/build_armv7_codecs.sh "$HOME/.cache/ogg-opus-vorbis-armv7hf"
+
+      - name: Build, verify GLIBC_2.4 ABI, and run Cortex-A7 DSP, service and VFS tests
+        run: |
+          LIBSOXR_DIR="$HOME/.cache/libsoxr-0.1.3-armv7hf" \
+            CODECS_DIR="$HOME/.cache/ogg-opus-vorbis-armv7hf" \
+            bash tools/ci/run_armv7_emulation_tests.sh --build
 
       - name: Run strict C99 host tests
         run: |
           make -C tools/custom_dsp linux-test
           make -C tools/logwrapper host-test
+          make -C tools/ogg_opus_vfs linux-test
 
       - name: Package and leak-scan ARMv7 NEON DSP artifacts
         run: |
@@ -87,8 +104,9 @@ jobs:
              tools/custom_dsp/tests/test_custom_dsp_arm \
              tools/custom_dsp/README.md \
              tools/logwrapper/logwrapper \
+             tools/ogg_opus_vfs/libOggOpusVfs.so \
              dist/custom_dsp_armv7hf/
-          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm logwrapper > SHA256SUMS.txt)
+          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm logwrapper libOggOpusVfs.so > SHA256SUMS.txt)
           cat dist/custom_dsp_armv7hf/SHA256SUMS.txt
           python3 -B tools/firmware_analysis/m2_integration/release_leak_scan.py --target dist/custom_dsp_armv7hf
 

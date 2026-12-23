@@ -1,0 +1,6 @@
+/libOggOpusVfs.so
+/tests/libOggOpusVfs.so
+/tests/PlayerService
+/tests/test_flac_synth
+/tests/test_ogg_opus_vfs_arm
+/.vfs-host.*

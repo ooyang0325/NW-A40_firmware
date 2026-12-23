@@ -13,14 +13,17 @@ if [[ ! -x "$qemu" || ! -r "$sysroot/lib/ld-linux-armhf.so.3" ]]; then
 fi
 dsp="$root/tools/custom_dsp"
 ci="$root/tools/ci"
+vfs="$root/tools/ogg_opus_vfs"
 build_flags=(-std=c99 -Wall -Wextra -Werror -pedantic -O2 -mcpu=cortex-a7
     -mfpu=neon-vfpv4 -mfloat-abi=hard -D_GNU_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32)
 
 if [[ "${1:-}" == --build ]]; then
     : "${LIBSOXR_DIR:?set LIBSOXR_DIR to the ARMv7-hf libsoxr installation}"
+    : "${CODECS_DIR:?set CODECS_DIR to the ARMv7-hf codec installation}"
     test -f "$LIBSOXR_DIR/lib/libsoxr.a"
     make -C "$dsp" armv7-hf LIBSOXR_DIR="$LIBSOXR_DIR"
     make -C tools/logwrapper armv7-hf
+    make -C "$vfs" armv7-hf CODECS_DIR="$CODECS_DIR"
 elif (( $# )); then
     echo "Usage: $0 [--build]" >&2
     exit 2
@@ -28,13 +31,15 @@ fi
 
 /usr/bin/python3 "$dsp/tests/verify_arm_abi.py"
 /usr/bin/python3 "$dsp/tests/verify_arm_abi.py" ../logwrapper/logwrapper
+/usr/bin/python3 "$dsp/tests/verify_arm_abi.py" \
+    ../ogg_opus_vfs/libOggOpusVfs.so ../ogg_opus_vfs/tests/test_ogg_opus_vfs_arm
 
 work="$root/.armv7-ci.$$"
 (umask 077; mkdir -- "$work")
 reports=(/tmp/custom_dsp_chain.json /tmp/custom_dsp_chain_bt.json
     /tmp/custom_dsp_sony_eq10.state /tmp/v221_bt_info.json
     /tmp/custom_dsp_chain.json.tmp /tmp/custom_dsp_chain_bt.json.tmp /tmp/custom_dsp_sony_eq10.state.tmp
-    /tmp/custom_dsp_bt_bits /tmp/custom_dsp_bt_bits.tmp)
+    /tmp/custom_dsp_bt_bits /tmp/custom_dsp_bt_bits.tmp /tmp/custom_dsp_vfs_codec.json)
 trap 'rm -rf -- "$work"' EXIT
 for report in "${reports[@]}"; do
     if [[ -e "$report" || -L "$report" ]]; then
@@ -111,4 +116,16 @@ for filename, rate, route in zip(sys.argv[1:], (44100, 48000), ("3.5mm Wired", "
         raise SystemExit(f"{filename}: wrong observed EQ gains: {report['sys_eq10_db']}")
     print(f"{filename}: PASS ({route}, {rate} Hz, 2 channels, observed system DSP)")
 PY
+echo '::endgroup::'
+
+echo '::group::Layer 3: Cortex-A7 Virtual-FLAC VFS (.opus & .ogg)'
+mkdir vfs
+(
+    cd vfs
+    emulate -0 PlayerService -E LD_BIND_NOW=1 -E LD_PRELOAD="$vfs/libOggOpusVfs.so" \
+        -E CUSTOM_DSP_CONFIG="$PWD/custom_dsp.ini" "$vfs/tests/test_ogg_opus_vfs_arm" |
+        tee vfs-test.log
+    grep -Fx 'FLAC synthesizer: PASS' vfs-test.log
+    grep -Fx 'Virtual FLAC VFS: PASS' vfs-test.log
+)
 echo '::endgroup::'
