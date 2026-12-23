@@ -1,0 +1,73 @@
+name: NW-A40 Hardware-in-the-Loop
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark:
+        description: 'Collect a read-only performance snapshot'
+        type: boolean
+        default: false
+      telemetry:
+        description: 'Validate available DSP chain telemetry (play audio first)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nw-a40-adb-device
+  cancel-in-progress: false
+
+jobs:
+  test-device:
+    # Never run arbitrary branch or PR code on the runner attached to the Walkman.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, nw-a40-adb]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build the checked-out DSP sources (no device libraries)
+        run: |
+          prefix="$GITHUB_WORKSPACE/.hil-libsoxr"
+          bash tools/ci/build_armv7_soxr.sh "$prefix"
+          make -C tools/custom_dsp armv7-hf LIBSOXR_DIR="$prefix"
+          /usr/bin/python3 tools/custom_dsp/tests/verify_arm_abi.py
+
+      - name: Test the ARM build and inspect installation on the attached NW-A40
+        run: |
+          m2=tools/firmware_analysis/m2_integration
+          python3 -B "$m2/deploy_m2_adb.py" --test-arm
+          python3 -B "$m2/deploy_m2_adb.py" --status
+
+      - name: Collect optional device benchmark
+        if: inputs.benchmark
+        run: |
+          python3 -B tools/firmware_analysis/m2_integration/benchmark_v230_perf.py \
+            --label hil --out hil-benchmark.json
+          cat hil-benchmark.json
+
+      - name: Check optional on-device DSP telemetry
+        if: inputs.telemetry
+        working-directory: tools/firmware_analysis/m2_integration
+        run: |
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          from deploy_m2_adb import AdbClient
+
+          adb = AdbClient(adb_path=Path("adb"))
+          seen = False
+          for name in ("custom_dsp_chain.json", "custom_dsp_chain_bt.json"):
+              path = f"/tmp/{name}"
+              raw = adb.shell(f"if [ -s '{path}' ]; then cat '{path}'; fi")
+              if raw:
+                  report = json.loads(raw)
+                  print(f"{name}: {report['route']}, {report['sample_rate']} Hz, active={report['active']}")
+                  seen = True
+          if not seen:
+              raise SystemExit("No DSP telemetry; start playback on a device with DSP installed.")
+          PY

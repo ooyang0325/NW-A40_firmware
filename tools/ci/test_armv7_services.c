@@ -1,0 +1,128 @@
+#include "mock_service_abi.h"
+#include "mock_alsa.h"
+#include "mock_bt.h"
+
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define CHECK(expr) do { \
+    if (!(expr)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        return 1; \
+    } \
+} while (0)
+
+static void *load_local(const char *name)
+{
+    void *lib = dlopen(name, RTLD_NOW | RTLD_LOCAL);
+    if (!lib) {
+        fprintf(stderr, "%s\n", dlerror());
+        exit(1);
+    }
+    return lib;
+}
+
+static void load_symbol(void *handle, const char *name, void *target)
+{
+    void *symbol = dlsym(handle, name);
+    if (!symbol) {
+        fprintf(stderr, "%s\n", dlerror());
+        exit(1);
+    }
+    memcpy(target, &symbol, sizeof(symbol));
+}
+
+static int active_report(const char *file)
+{
+    char start[64];
+    int active;
+    FILE *stream = fopen(file, "r");
+    if (!stream)
+        return 0;
+    active = fgets(start, sizeof(start), stream) && strstr(start, "\"active\":true");
+    fclose(stream);
+    return active;
+}
+
+int main(void)
+{
+    const void *forwarded = NULL;
+    static const char param[] = "DseeAi=on";
+    unsigned char sso[12] = {(sizeof(param) - 1) * 2};
+    unsigned char eq10[EQ10_GAIN_OFFSET + EQ10_BANDS * sizeof(int)] = {0};
+    uint32_t rules[RULE_COUNT] = {0}, received[RULE_COUNT] = {0};
+    uint32_t hq_cfg[0x6c / sizeof(uint32_t)] = {123};
+    struct mock_pcm wired = {.params = {44100, 2, 2}, .write_result = 1};
+    static struct mock_bt_state bt;
+    int16_t pcm[] = {1000, -1000};
+    const char *config_path = getenv("CUSTOM_DSP_CONFIG");
+    FILE *config;
+    void *bt_lib;
+    int i;
+    void (*set_rules)(void *, uint32_t *);
+    int (*set_params)(void *, const void *);
+    int (*update_eq10)(void *, int, int);
+    short (*hq_eq)(int, uint32_t *, uint32_t, uint32_t);
+    long (*write_pcm)(void *, const void *, unsigned long);
+    void (*bind_bt)(struct mock_bt_state *);
+    int (*bt_status)(uint32_t, uint32_t, uint8_t);
+    int (*bt_send)(uint16_t, uint8_t *);
+
+    /* No DT_NEEDED links to these DSOs: the hook must find RTLD_LOCAL originals. */
+    load_local("libConnMgrService.so");
+    load_local("libSoundServiceFw.so");
+    load_local("libasound.so");
+    bt_lib = load_local("libBtMw.so");
+    load_symbol(RTLD_DEFAULT, SET_RULES, &set_rules);
+    load_symbol(RTLD_DEFAULT, SET_PARAMS, &set_params);
+    load_symbol(RTLD_DEFAULT, UPDATE_EQ10, &update_eq10);
+    load_symbol(RTLD_DEFAULT, "EffectSetParamHQEQ_10bandEQ", &hq_eq);
+    load_symbol(RTLD_DEFAULT, "snd_pcm_writei", &write_pcm);
+    load_symbol(RTLD_DEFAULT, "BtMwAvSrcRequestSetSoundStatus", &bt_status);
+    load_symbol(RTLD_DEFAULT, "BtMwAvSrcRequestSendData", &bt_send);
+    load_symbol(bt_lib, "mock_bt_bind", &bind_bt);
+
+    rules[UAC_HOST] = 1;
+    rules[3] = 42;
+    set_rules(received, rules);
+    CHECK(received[A2DP_SINK] == 1 && rules[A2DP_SINK] == 0);
+    received[A2DP_SINK] = 0;
+    CHECK(memcmp(received, rules, sizeof(rules)) == 0);
+    rules[UAC_HOST] = 0;
+    set_rules(received, rules);
+    CHECK(memcmp(received, rules, sizeof(rules)) == 0);
+    CHECK(config_path && (config = fopen(config_path, "w")));
+    CHECK(fputs("[DSP]\nusb_to_bt=0\n", config) >= 0);
+    CHECK(fclose(config) == 0);
+    rules[UAC_HOST] = 1;
+    set_rules(received, rules);
+    CHECK(memcmp(received, rules, sizeof(rules)) == 0);
+
+    memcpy(sso + 1, param, sizeof(param));
+    CHECK(set_params(&forwarded, sso) == 17 && forwarded == sso);
+    CHECK(update_eq10(eq10, 1, 4) == 23 && errno == EAGAIN);
+    CHECK(write_pcm(&wired, pcm, 1) == 1 && wired.written_ptr);
+    for (i = 0; i < EQ10_BANDS; ++i)
+        hq_cfg[0xd + i] = 10;
+    CHECK(hq_eq(41, hq_cfg, sizeof(hq_cfg), 19) == 29);
+    CHECK(hq_cfg[0xd] == 10);
+
+    bind_bt(&bt);
+    CHECK(bt_status(48000, 2, 7) == 0);
+    CHECK(bt.rate == 48000 && bt.channels == 2 && bt.codec == 7);
+    for (i = 0; i < 80; ++i) {
+        CHECK(bt_send(sizeof(pcm), (uint8_t *)pcm) == 0);
+        if (active_report("/tmp/custom_dsp_chain.json") &&
+            active_report("/tmp/custom_dsp_chain_bt.json"))
+            break;
+        usleep(50000);
+    }
+    CHECK(bt.sends && bt.written_length == sizeof(pcm));
+    CHECK(i < 80);
+    puts("ARMv7 preload service integration: PASS");
+    return 0;
+}
