@@ -35,6 +35,17 @@ def verify(relative):
         elf = ELFFile(stream)
         if elf.elfclass != 32 or elf["e_machine"] != "EM_ARM":
             raise ValueError(f"{relative}: not ARM ELF32")
+        if relative == LOGWRAPPER:
+            if elf["e_type"] != "ET_EXEC":
+                raise ValueError(f"{relative}: expected static ET_EXEC, got {elf['e_type']}")
+            for seg in elf.iter_segments():
+                if seg["p_type"] in ("PT_INTERP", "PT_DYNAMIC"):
+                    raise ValueError(f"{relative}: unexpected {seg['p_type']} segment")
+            if (elf.get_section_by_name(".dynamic") is not None
+                    or elf.get_section_by_name(".interp") is not None):
+                raise ValueError(f"{relative}: unexpected .dynamic or .interp section")
+            print(f"{relative}: static ARM ELF32 (no PT_INTERP, no .dynamic)")
+            return
         versions = {}
         owners = {}
         section = elf.get_section_by_name(".gnu.version_r")

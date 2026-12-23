@@ -133,6 +133,37 @@ static void test_exit_status_propagation(void)
     assert(o.kind == LW_WAIT_STOPPED && o.value == 19 && o.should_exit == 0);
 }
 
+static void test_format_and_path_helpers(void)
+{
+    char buf[64];
+    char tiny[8];
+
+    assert(lw_format_int(buf, sizeof(buf), 0) == 1 && strcmp(buf, "0") == 0);
+    assert(lw_format_int(buf, sizeof(buf), 42) == 2 && strcmp(buf, "42") == 0);
+    assert(lw_format_int(buf, sizeof(buf), -15) == 3 && strcmp(buf, "-15") == 0);
+    assert(lw_format_int(buf, sizeof(buf), -2147483647 - 1) == 11 &&
+           strcmp(buf, "-2147483648") == 0);
+    assert(lw_format_int(tiny, 3, 12345) == 2 && strcmp(tiny, "12") == 0);
+
+    assert(lw_format_pts_path(buf, sizeof(buf), 0U) == 0 &&
+           strcmp(buf, "/dev/pts/0") == 0);
+    assert(lw_format_pts_path(buf, sizeof(buf), 123U) == 0 &&
+           strcmp(buf, "/dev/pts/123") == 0);
+    assert(lw_format_pts_path(tiny, sizeof(tiny), 0U) == -1);
+    assert(lw_format_pts_path(buf, 10, 0U) == -1);
+    assert(lw_format_pts_path(buf, 11, 0U) == 0 &&
+           strcmp(buf, "/dev/pts/0") == 0);
+
+    assert(lw_path_join(buf, sizeof(buf), "/system/bin", 11, "sh") == 0 &&
+           strcmp(buf, "/system/bin/sh") == 0);
+    assert(lw_path_join(buf, sizeof(buf), "/bin/", 5, "ls") == 0 &&
+           strcmp(buf, "/bin/ls") == 0);
+    assert(lw_path_join(buf, sizeof(buf), "", 0, "app") == 0 &&
+           strcmp(buf, "./app") == 0);
+    assert(lw_path_join(tiny, sizeof(tiny), "/system/bin", 11, "sh") == -1);
+    assert(lw_path_join(buf, sizeof(buf), "/bin", 4, "") == -1);
+}
+
 int main(void)
 {
     test_cli_parsing();
@@ -140,6 +171,7 @@ int main(void)
     test_line_forwarding_and_cr_strip();
     test_long_line_flush();
     test_exit_status_propagation();
+    test_format_and_path_helpers();
     printf("All logwrapper host tests PASSED.\n");
     return 0;
 }

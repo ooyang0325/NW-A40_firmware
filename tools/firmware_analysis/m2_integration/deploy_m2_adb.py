@@ -200,7 +200,7 @@ def _deploy_logwrapper(adb: AdbClient, local: Optional[Path] = None) -> None:
             "busybox awk '$2 == \"/\" || $2 == \"/bin\" || $2 == \"/system\" "
             "{print $2, $4}' /proc/mounts"
         )
-        mounts = dict(line.split() for line in mount.splitlines())
+        mounts = dict(parts[:2] for line in mount.splitlines() if len((parts := line.split())) >= 2)
         mountpoint = next((point for point in ("/system", "/bin", "/")
                            if point in mounts and path.startswith(point.rstrip("/") + "/")), "")
         if not mountpoint:
@@ -283,7 +283,7 @@ def cmd_test_arm(adb: AdbClient) -> int:
             print(f"[test-arm] FAILED: {exc}", file=sys.stderr)
             return 1
         print(out)
-        if out != "custom DSP tests: PASS":
+        if "custom DSP tests: PASS" not in [line.strip() for line in out.splitlines()]:
             print("[test-arm] FAILED: missing successful test result")
             return 1
         print("[test-arm] PASSED")

@@ -3,8 +3,8 @@ ARM_CC ?= arm-linux-gnueabihf-gcc
 
 CFLAGS_COMMON = -std=c99 -Wall -Wextra -Werror -pedantic
 CFLAGS_ARM = -mcpu=cortex-a7 -mfloat-abi=hard -Os $(CFLAGS_COMMON) \
-             -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
-LDFLAGS_ARM = -static-libgcc -Wl,--as-needed,-z,lazy,--wrap=__libc_start_main
+             -ffreestanding -fno-stack-protector -fno-asynchronous-unwind-tables
+LDFLAGS_ARM = -static -nostdlib -nostartfiles -Wl,--gc-sections,-s
 
 TARGET = logwrapper
 TEST_BIN = test_logwrapper
@@ -24,7 +24,7 @@ host-test:
 	./$(TEST_BIN)$(EXE_EXT)
 
 armv7-hf:
-	$(ARM_CC) $(CFLAGS_ARM) $(LDFLAGS_ARM) -o $(TARGET) logwrapper.c ../custom_dsp/tests/arm_start.c
+	$(ARM_CC) $(CFLAGS_ARM) $(LDFLAGS_ARM) -o $(TARGET) logwrapper.c
 
 clean:
 	rm -f $(TARGET) $(TEST_BIN) $(TEST_BIN).exe

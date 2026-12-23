@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(DSP_TEST_ALSA_HOOK) || (defined(DSP_TEST_BT_HOOK) && defined(__linux__))
 #include <dlfcn.h>
@@ -789,6 +790,115 @@ static int srconv_split_phase(void)
     return 0;
 }
 
+static double bench_now_ms(void)
+{
+#ifdef CLOCK_MONOTONIC
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec * 1e-6;
+#else
+    return (double)clock() * 1000.0 / (double)CLOCKS_PER_SEC;
+#endif
+}
+
+static void srconv_bench(void)
+{
+    enum {
+        BENCH_PHASES = 320,
+        BENCH_DOWN = 147,
+        BENCH_TAPS = 32,
+        BENCH_IN_FRAMES = 512,
+        BENCH_OUT_CAP = 1200,
+        BENCH_WARMUP = 10,
+        BENCH_ITERS = 2000
+    };
+    float *forward = malloc((size_t)BENCH_PHASES * BENCH_TAPS * sizeof(float));
+    float *reverse = malloc((size_t)BENCH_PHASES * BENCH_TAPS * sizeof(float));
+    const float *fp[BENCH_PHASES];
+    const float *rp[BENCH_PHASES];
+    float *in_pcm = malloc((size_t)BENCH_IN_FRAMES * 2U * sizeof(float));
+    float *out_pcm = malloc((size_t)BENCH_OUT_CAP * 2U * sizeof(float));
+    float *delay0 = malloc((size_t)(BENCH_TAPS + BENCH_IN_FRAMES) * sizeof(float));
+    float *delay1 = malloc((size_t)(BENCH_TAPS + BENCH_IN_FRAMES) * sizeof(float));
+    float *filtered0 = malloc((size_t)BENCH_OUT_CAP * sizeof(float));
+    float *filtered1 = malloc((size_t)BENCH_OUT_CAP * sizeof(float));
+    double elapsed_ms[2] = {0.0, 0.0};
+    volatile float sink = 0.0f;
+    int p, k, i, neon;
+
+    if (!forward || !reverse || !in_pcm || !out_pcm ||
+        !delay0 || !delay1 || !filtered0 || !filtered1) {
+        free(forward); free(reverse); free(in_pcm); free(out_pcm);
+        free(delay0); free(delay1); free(filtered0); free(filtered1);
+        fprintf(stderr, "SRConv bench: out of memory\n");
+        return;
+    }
+
+    for (p = 0; p < BENCH_PHASES; ++p) {
+        fp[p] = forward + (size_t)p * BENCH_TAPS;
+        rp[p] = reverse + (size_t)p * BENCH_TAPS;
+        for (k = 0; k < BENCH_TAPS; ++k) {
+            float h = (float)(0.1 * cos(0.91 * k + 0.13 * p));
+            forward[(size_t)p * BENCH_TAPS + k] = h;
+            reverse[(size_t)(BENCH_PHASES - 1 - p) * BENCH_TAPS + (BENCH_TAPS - 1 - k)] = h;
+        }
+    }
+    for (i = 0; i < BENCH_IN_FRAMES * 2; ++i)
+        in_pcm[i] = (float)(0.5 * sin(0.11 * i));
+
+    for (neon = 0; neon <= 1; ++neon) {
+        struct srconv_state s;
+        double t0, t1;
+        memset(&s, 0, sizeof s);
+        memset(delay0, 0, (size_t)(BENCH_TAPS + BENCH_IN_FRAMES) * sizeof(float));
+        memset(delay1, 0, (size_t)(BENCH_TAPS + BENCH_IN_FRAMES) * sizeof(float));
+        s.has_handle = 1;
+        s.initialized = 1;
+        s.channels = 2;
+        s.input_rate = 44100;
+        s.output_rate = 96000;
+        s.up = BENCH_PHASES;
+        s.down = BENCH_DOWN;
+        s.phase = BENCH_PHASES - 1;
+        s.max_frames = BENCH_IN_FRAMES;
+        s.half_length = BENCH_TAPS * BENCH_PHASES / 2;
+        s.taps = BENCH_TAPS;
+        s.history = BENCH_TAPS;
+        s.load = srconv_load;
+        s.store = srconv_store;
+        s.forward = fp;
+        s.reverse = rp;
+        s.neon = neon;
+        s.delay[0] = delay0;
+        s.delay[1] = delay1;
+        s.input[0] = delay0 + BENCH_TAPS;
+        s.input[1] = delay1 + BENCH_TAPS;
+        s.output[0] = filtered0;
+        s.output[1] = filtered1;
+
+        for (i = 0; i < BENCH_WARMUP; ++i) {
+            int32_t produced = 0;
+            SRConv_RateConvert(in_pcm, out_pcm, BENCH_IN_FRAMES, &produced, &s);
+            sink += out_pcm[0];
+        }
+        t0 = bench_now_ms();
+        for (i = 0; i < BENCH_ITERS; ++i) {
+            int32_t produced = 0;
+            SRConv_RateConvert(in_pcm, out_pcm, BENCH_IN_FRAMES, &produced, &s);
+            sink += out_pcm[0];
+        }
+        t1 = bench_now_ms();
+        elapsed_ms[neon] = t1 - t0;
+    }
+    (void)sink;
+    printf("SRConv bench: scalar=%.2fms neon=%.2fms speedup=%.2fx\n",
+           elapsed_ms[0], elapsed_ms[1],
+           elapsed_ms[1] > 0.0 ? (elapsed_ms[0] / elapsed_ms[1]) : 0.0);
+
+    free(forward); free(reverse); free(in_pcm); free(out_pcm);
+    free(delay0); free(delay1); free(filtered0); free(filtered1);
+}
+
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=presets();
@@ -807,6 +917,11 @@ int main(void) {
     if (!result) result=a2dp_bt();
     if (!result) result=a2dp_bt_repeated_status_no_glitch();
 #endif
-    if (!result) puts("custom DSP tests: PASS");
+    if (!result) {
+        const char *bench = getenv("CUSTOM_DSP_BENCH");
+        puts("custom DSP tests: PASS");
+        if (bench && strcmp(bench, "1") == 0)
+            srconv_bench();
+    }
     return result;
 }
