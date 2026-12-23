@@ -56,8 +56,15 @@ def verify(relative):
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
         if relative == LOGWRAPPER:
-            if needed != {"libc.so.6"} or set(versions) != needed or set(versions["libc.so.6"]) != {"GLIBC_2.4"}:
-                raise ValueError(f"{relative}: expected only libc.so.6 with GLIBC_2.4")
+            allowed_libs = {"libc.so.6", "ld-linux-armhf.so.3"}
+            if ("libc.so.6" not in needed
+                    or not needed <= allowed_libs
+                    or not set(versions) <= allowed_libs
+                    or any(set(names) != {"GLIBC_2.4"} for names in versions.values())):
+                raise ValueError(
+                    f"{relative}: expected only libc.so.6 (and optional ld-linux-armhf.so.3) with GLIBC_2.4; "
+                    f"got needed={sorted(needed)} versions={versions}"
+                )
             for tag in dynamic.iter_tags():
                 if (tag.entry.d_tag == "DT_BIND_NOW"
                         or tag.entry.d_tag == "DT_FLAGS" and tag.entry.d_val & 8
