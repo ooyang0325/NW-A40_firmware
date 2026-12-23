@@ -167,6 +167,21 @@ static void read_sys_state(dsp_sys_state *state) {
     pthread_mutex_unlock(&sys_lock);
 }
 
+static void resolve_sound_service_sym(void *target, const char *symbol) {
+    static void *lib;
+    static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+    void *handle;
+    void *null_ptr=NULL;
+    memcpy(target,&null_ptr,sizeof(null_ptr));
+    pthread_mutex_lock(&lock);
+    if (!lib) lib=dlopen("libSoundServiceFw.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+    if (!lib) lib=dlopen("/system/vendor/sony/lib/libSoundServiceFw.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+    handle=lib;
+    pthread_mutex_unlock(&lock);
+    if (handle && symbol_fn(target,handle,symbol,NULL)) return;
+    symbol_fn(target,RTLD_NEXT,symbol,NULL);
+}
+
 static int observe_set_params(void *self, const void *string, const char *symbol) {
     sys_set_params_fn real;
     int saved_errno=errno, result;
@@ -175,7 +190,7 @@ static int observe_set_params(void *self, const void *string, const char *symbol
     dsp_sys_parse_param(&g_sys_state,param);
     update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
     pthread_mutex_unlock(&sys_lock);
-    symbol_fn(&real,RTLD_NEXT,symbol,NULL);
+    resolve_sound_service_sym(&real,symbol);
     errno=saved_errno;
     result=real ? real(self,string) : 0;
     saved_errno=errno;
@@ -213,7 +228,7 @@ int sony_eq10_load_gain(void *,const void *,int *) __asm__(SONY_LOAD_GAIN);
 int sony_eq10_load_gain(void *self,const void *keys,int *gains) {
     sony_load_gain_fn real;
     int saved_errno=errno, result;
-    symbol_fn(&real,RTLD_NEXT,SONY_LOAD_GAIN,NULL);
+    resolve_sound_service_sym(&real,SONY_LOAD_GAIN);
     errno=saved_errno;
     result=real ? real(self,keys,gains) : -ENOSYS;
     saved_errno=errno;
@@ -229,7 +244,7 @@ int sony_eq10_set_effect(void *self,const int *gains,uint32_t step,const void *t
     sony_set_eq10_fn real;
     int saved_errno=errno;
     capture_sony_eq10(gains);
-    symbol_fn(&real,RTLD_NEXT,SONY_SET_EQ10,NULL);
+    resolve_sound_service_sym(&real,SONY_SET_EQ10);
     errno=saved_errno;
     return real ? real(self,gains,step,table,track,cfg,size) : -ENOSYS;
 }
@@ -239,7 +254,7 @@ short EffectSetParamHQEQ_10bandEQ(int handle,uint32_t *cfg,uint32_t size,uint32_
     sony_hqeq_fn real;
     int saved_errno=errno;
     short result;
-    symbol_fn(&real,RTLD_NEXT,"EffectSetParamHQEQ_10bandEQ",NULL);
+    resolve_sound_service_sym(&real,"EffectSetParamHQEQ_10bandEQ");
     if (!real) { errno=saved_errno; return -ENOSYS; }
     if (cfg && size>=sizeof(local)) {
         pthread_once(&once,init);
