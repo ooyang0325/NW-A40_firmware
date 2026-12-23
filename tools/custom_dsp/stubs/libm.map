@@ -2,9 +2,9 @@ GLIBC_2.4 {
     global:
         acos; acosf; asin; asinf; atan; atan2; atan2f; atanf;
         cbrt; ceil; ceilf; cos; cosf; cosh;
-        exp; exp2; exp2f; expf; fabs; fabsf; floor; floorf; fmod; fmodf; frexp;
+        exp; exp2; exp2f; expf; fabs; fabsf; feclearexcept; fetestexcept; floor; floorf; fmod; fmodf; frexp;
         hypot; hypotf; ldexp; llrint; log; log10; log10f; log2; log2f; logf;
         lrint; lrintf; lround; modf; pow; powf; rint; round; roundf;
-        sin; sinf; sinh; sqrt; sqrtf; tan; tanf; tanh; tanhf; trunc; truncf;
+        sin; sincos; sincosf; sinf; sinh; sqrt; sqrtf; tan; tanf; tanh; tanhf; trunc; truncf;
     local: *;
 };

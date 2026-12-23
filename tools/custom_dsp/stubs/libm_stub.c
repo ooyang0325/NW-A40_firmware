@@ -19,6 +19,8 @@ void exp2f(void) { __builtin_trap(); }
 void expf(void) { __builtin_trap(); }
 void fabs(void) { __builtin_trap(); }
 void fabsf(void) { __builtin_trap(); }
+void feclearexcept(void) { __builtin_trap(); }
+void fetestexcept(void) { __builtin_trap(); }
 void floor(void) { __builtin_trap(); }
 void floorf(void) { __builtin_trap(); }
 void fmod(void) { __builtin_trap(); }
@@ -44,6 +46,8 @@ void rint(void) { __builtin_trap(); }
 void round(void) { __builtin_trap(); }
 void roundf(void) { __builtin_trap(); }
 void sin(void) { __builtin_trap(); }
+void sincos(void) { __builtin_trap(); }
+void sincosf(void) { __builtin_trap(); }
 void sinf(void) { __builtin_trap(); }
 void sinh(void) { __builtin_trap(); }
 void sqrt(void) { __builtin_trap(); }
