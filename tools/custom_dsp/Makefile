@@ -56,7 +56,7 @@ stubs/librt.so.1: stubs/librt_stub.c stubs/librt.map Makefile
 stubs/libm.so.6: stubs/libm_stub.c stubs/libm.map Makefile
 
 $(ARM_STUBS):
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -shared -nostdlib -Wl,-soname,$(@F) -Wl,--version-script=$(patsubst %_stub.c,%.map,$<) $< -o $@
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -fno-builtin -shared -nostdlib -Wl,-soname,$(@F) -Wl,--version-script=$(patsubst %_stub.c,%.map,$<) $< -o $@
 
 arm-verify:
 	$(PYTHON) tests/verify_arm_abi.py
