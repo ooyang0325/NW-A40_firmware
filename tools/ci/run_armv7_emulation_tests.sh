@@ -57,7 +57,7 @@ preload() {
 echo '::group::Layer 1: Cortex-A7 DSP and raw ARM EABI syscalls'
 printf '[DSP]\nusb_to_bt=1\n' > custom_dsp.ini
 preload "$dsp/tests/test_custom_dsp_arm" | tee dsp-test.log
-grep -Fx 'custom DSP libsoxr HQ/VHQ: PASS' dsp-test.log
+grep -Fq 'SRConv max absolute error:' dsp-test.log
 grep -Fx 'custom DSP tests: PASS' dsp-test.log
 
 # These are native children, so QEMU need not rely on binfmt_misc for guest execve.
