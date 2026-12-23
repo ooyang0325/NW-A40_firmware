@@ -21,20 +21,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Cache ARMv7 cross-compiler .deb packages
+      - name: Cache ARMv7 cross-compiler & QEMU .deb packages
         id: apt-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/apt-armhf-debs
-          key: apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-qemu-v1
+          key: apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-qemu-user-v2
+          restore-keys: |
+            apt-armhf-debs-ubuntu-24.04-${{ runner.arch }}-
 
       - name: Install ARMv7 hard-float compiler, sysroot, QEMU, and ELF tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           DEB_DIR="$HOME/.cache/apt-armhf-debs"
           mkdir -p "$DEB_DIR/partial"
           if [ "${{ steps.apt-cache.outputs.cache-hit }}" = "true" ] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-            if sudo dpkg -i "$DEB_DIR"/*.deb; then
-              echo "Installed ARMv7 toolchain from .deb cache"
+            if sudo dpkg --force-confold -i "$DEB_DIR"/*.deb; then
+              echo "Installed ARMv7 toolchain + QEMU from .deb cache"
               exit 0
             fi
             echo "Cached .deb install failed; falling back to apt-get"
@@ -47,7 +51,7 @@ jobs:
             sudo apt-get update $APT_OPTS -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           fi
           sudo apt-get install -y --no-install-recommends $APT_OPTS \
-            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools qemu-user-static
+            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross python3-pyelftools qemu-user
           sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
           sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
 
@@ -57,10 +61,15 @@ jobs:
         with:
           path: ~/.cache/libsoxr-0.1.3-armv7hf
           key: libsoxr-0.1.3-armv7hf-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('tools/ci/build_armv7_soxr.sh') }}
+          restore-keys: |
+            libsoxr-0.1.3-armv7hf-ubuntu-24.04-${{ runner.arch }}-
 
       - name: Build static libsoxr 0.1.3 for ARMv7-hf
         if: steps.libsoxr-cache.outputs.cache-hit != 'true'
-        run: bash tools/ci/build_armv7_soxr.sh "$HOME/.cache/libsoxr-0.1.3-armv7hf"
+        run: |
+          if [ ! -f "$HOME/.cache/libsoxr-0.1.3-armv7hf/lib/libsoxr.a" ]; then
+            bash tools/ci/build_armv7_soxr.sh "$HOME/.cache/libsoxr-0.1.3-armv7hf"
+          fi
 
       - name: Build, verify GLIBC_2.4 ABI, and run Cortex-A7 DSP, logwrapper and service mocks
         run: LIBSOXR_DIR="$HOME/.cache/libsoxr-0.1.3-armv7hf" bash tools/ci/run_armv7_emulation_tests.sh --build
@@ -105,8 +114,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache Python analysis wheels
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-analysis-py312-${{ runner.os }}-${{ runner.arch }}-v1
+
       - name: Install analysis dependencies
-        run: python3 -m pip install --no-cache-dir pyelftools capstone
+        run: python3 -m pip install pyelftools capstone
 
       - name: Compile-check all tracked Python scripts
         run: |
