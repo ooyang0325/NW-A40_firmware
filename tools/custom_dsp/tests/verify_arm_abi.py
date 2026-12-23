@@ -98,6 +98,7 @@ def verify(relative):
                 "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE",
                 "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE",
                 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj",
+                "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb",
                 "EffectSetParamHQEQ_10bandEQ",
                 "SRConv_RateConvert",
             }

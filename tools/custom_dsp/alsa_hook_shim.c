@@ -79,11 +79,13 @@ typedef struct {
 #define SYS_STRING_C_STR "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE5c_strEv"
 #define SONY_LOAD_GAIN "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE"
 #define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
+#define SONY_UPDATE_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb"
 
 typedef const char *(*sys_c_str_fn)(const void *);
 typedef int (*sys_set_params_fn)(void *,const void *);
 typedef int (*sony_load_gain_fn)(void *,const void *,int *);
 typedef int (*sony_set_eq10_fn)(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t);
+typedef int (*sony_update_eq10_fn)(void *,int,int);
 typedef short (*sony_hqeq_fn)(int,uint32_t *,uint32_t,uint32_t);
 static pthread_once_t once=PTHREAD_ONCE_INIT;
 static pthread_once_t sys_string_once=PTHREAD_ONCE_INIT;
@@ -126,19 +128,28 @@ static void update_sony_eq10(dsp_engine *e) {
         memcpy(previous,text,(size_t)len+1);
 }
 
-static void capture_sony_eq10(const int *gains) {
+static void capture_sony_eq10_state(int has_enabled, int enabled, const int *gains) {
     int i;
-    if (!gains) return;
     pthread_mutex_lock(&sys_lock);
     g_sys_state.seen=1;
-    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
-        int step=gains[i];
-        if (step>DSP_SONY_EQ10_MAX_STEP) step=DSP_SONY_EQ10_MAX_STEP;
-        if (step< -DSP_SONY_EQ10_MAX_STEP) step=-DSP_SONY_EQ10_MAX_STEP;
-        g_sys_state.eq10_steps[i]=step;
+    if (has_enabled) {
+        g_sys_state.eq.enabled=enabled ? 1 : -1;
+        if (enabled) g_sys_state.eq.selected=1;
+    }
+    if (gains) {
+        for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+            int step=gains[i];
+            if (step>DSP_SONY_EQ10_MAX_STEP) step=DSP_SONY_EQ10_MAX_STEP;
+            if (step< -DSP_SONY_EQ10_MAX_STEP) step=-DSP_SONY_EQ10_MAX_STEP;
+            g_sys_state.eq10_steps[i]=step;
+        }
     }
     update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
     pthread_mutex_unlock(&sys_lock);
+}
+
+static void capture_sony_eq10(const int *gains) {
+    if (gains) capture_sony_eq10_state(0,0,gains);
 }
 static void resolve_sys_string(void) {
     symbol_fn(&sys_c_str,RTLD_DEFAULT,SYS_STRING_C_STR,NULL);
@@ -243,10 +254,30 @@ int sony_eq10_set_effect(void *self,const int *gains,uint32_t step,const void *t
                          const void *track,void *cfg,uint32_t size) {
     sony_set_eq10_fn real;
     int saved_errno=errno;
-    capture_sony_eq10(gains);
+    if (self) capture_sony_eq10_state(1,((const unsigned char *)self)[0x129]!=0,gains);
+    else capture_sony_eq10(gains);
     resolve_sound_service_sym(&real,SONY_SET_EQ10);
     errno=saved_errno;
     return real ? real(self,gains,step,table,track,cfg,size) : -ENOSYS;
+}
+
+int sony_eq10_update_proc_cond(void *,int,int) __asm__(SONY_UPDATE_EQ10);
+int sony_eq10_update_proc_cond(void *self,int a,int b) {
+    sony_update_eq10_fn real;
+    int saved_errno=errno, result;
+    resolve_sound_service_sym(&real,SONY_UPDATE_EQ10);
+    errno=saved_errno;
+    result=real ? real(self,a,b) : 0;
+    saved_errno=errno;
+    if (self) {
+        const unsigned char *obj=(const unsigned char *)self;
+        int gains[DSP_SONY_EQ10_BANDS];
+        memcpy(gains,obj+0x158,sizeof(gains));
+        capture_sony_eq10_state(1,obj[0x129]!=0,gains);
+        report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+    }
+    errno=saved_errno;
+    return result;
 }
 
 short EffectSetParamHQEQ_10bandEQ(int handle,uint32_t *cfg,uint32_t size,uint32_t mode) {
