@@ -10,6 +10,7 @@ FocusScope {
     property bool showingChain: false
     property var chainData: null
     property var sysDspData: null
+    property var srcData: null
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     readonly property bool canEdit: config.ready
@@ -67,6 +68,10 @@ FocusScope {
                 }
                 chainData = chosen
                 sysDspData = btLive && chosen === bt && !bt.sys_seen && wired && wired.sys_seen ? wired : chosen
+                srcData = (btLive && chosen === bt && !bt.src_active && wired &&
+                           (wired.src_active || ((Number(wired.src_in_rate) || 0) > 0 &&
+                            (Number(wired.src_out_rate) || 0) === (Number(bt.sample_rate) || 0))))
+                          ? wired : chosen
             })
         })
     }
@@ -638,12 +643,16 @@ FocusScope {
 
             // 3. Resampler (SRC)
             Rectangle {
+                property var srcObj: panel.srcData
+                property bool srcOn: chainView.isLive && srcObj !== null &&
+                                     (!!srcObj.src_active || (srcObj !== chainView.live && (Number(srcObj.src_in_rate) || 0) > 0 &&
+                                      (Number(srcObj.src_out_rate) || 0) > 0))
                 width: chainCol.width
                 height: card2Col.implicitHeight + 24
                 radius: 6
                 color: "#141416"
                 border.width: 1
-                border.color: (chainView.isLive && chainView.live.src_active) ? "#5c4b16" : "#2c2c30"
+                border.color: srcOn ? "#5c4b16" : "#2c2c30"
 
                 Column {
                     id: card2Col
@@ -661,15 +670,15 @@ FocusScope {
                         Rectangle {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             width: badge2Text.implicitWidth + 16; height: 22; radius: 11
-                            property bool srcOn: chainView.isLive && !!chainView.live.src_active
+                            property bool srcOn: parent.parent.parent.srcOn
                             color: srcOn ? "#2a220a" : "#1f1f22"
                             border.width: 1
                             border.color: srcOn ? "#d4af37" : "#3a3a3e"
                             Text {
                                 id: badge2Text
                                 anchors.centerIn: parent
-                                text: (chainView.isLive && chainView.live.src_active) ? "SRC Active" : "Direct"
-                                color: (chainView.isLive && chainView.live.src_active) ? "#d4af37" : "#888888"
+                                text: parent.srcOn ? "SRC Active" : "Direct"
+                                color: parent.srcOn ? "#d4af37" : "#888888"
                                 font { family: panel.fontFamily; pixelSize: 12 }
                             }
                         }
@@ -677,9 +686,9 @@ FocusScope {
 
                     Text {
                         width: parent.width
-                        text: (chainView.isLive && chainView.live.src_engine ? chainView.live.src_engine : panel.cfgResamplerName(config.value("resampler", "neon"))) +
+                        text: (chainView.isLive && parent.parent.srcObj && parent.parent.srcObj.src_engine ? parent.parent.srcObj.src_engine : panel.cfgResamplerName(config.value("resampler", "neon"))) +
                               "  ·  " +
-                              (chainView.isLive && chainView.live.src_phase ? chainView.live.src_phase : panel.cfgPhaseName(config.value("resampler_phase", "linear"))) + " Phase"
+                              (chainView.isLive && parent.parent.srcObj && parent.parent.srcObj.src_phase ? parent.parent.srcObj.src_phase : panel.cfgPhaseName(config.value("resampler_phase", "linear"))) + " Phase"
                         elide: Text.ElideRight
                         color: "#f2f2f2"
                         font { family: panel.fontFamily; pixelSize: 17; weight: Font.Light }
@@ -687,10 +696,10 @@ FocusScope {
 
                     Text {
                         width: parent.width
-                        text: (chainView.isLive && chainView.live.src_active)
-                              ? (panel.fmtRate(chainView.live.src_in_rate) + " → " + panel.fmtRate(chainView.live.src_out_rate))
+                        text: parent.parent.srcOn
+                              ? (panel.fmtRate(parent.parent.srcObj.src_in_rate) + " → " + panel.fmtRate(parent.parent.srcObj.src_out_rate))
                               : "Direct / No SRC"
-                        color: (chainView.isLive && chainView.live.src_active) ? "#d4af37" : "#888888"
+                        color: parent.parent.srcOn ? "#d4af37" : "#888888"
                         font { family: panel.fontFamily; pixelSize: 15 }
                     }
                 }
