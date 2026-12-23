@@ -74,6 +74,11 @@ static int test_ldac(const char *config_path, struct mock_bt_state *bt, int (*se
     load_symbol(RTLD_DEFAULT, "btmtk_a2dp_ldac_set_ldac_wlength", &set_wlength);
     load_symbol(RTLD_DEFAULT, NOTIFY_BT_STATUS, &notify);
 
+    config = fopen(config_path, "w");
+    CHECK(config && fputs("[DSP]\nbypass=on\nldac_24bit=1\n", config) >= 0);
+    CHECK(fclose(config) == 0);
+    usleep(350000);
+
     errno = EAGAIN;
     CHECK(collect(&cap) == 0 && cap == 4 && errno == EAGAIN);
     CHECK(add(&cap, 2) == 0 && cap == 2 && errno == EAGAIN);
