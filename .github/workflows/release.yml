@@ -128,9 +128,9 @@ jobs:
           cp "$M2"/{README.md,deploy_m2_adb.py,patch_m2_dsp_ui.py,release_leak_scan.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
           cp "$M2"/launchers/{install_custom_dsp,rollback_custom_dsp,status_custom_dsp,run_custom_dsp}.bat "$stage/$M2/launchers/"
-          install -m 755 "release-dsp/$DSP/libCustomDsp.so" "release-dsp/$DSP/libCustomDspHook.so" "$stage/$DSP/"
-          install -m 755 "release-dsp/$DSP/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
-          install -m 755 "release-dsp/$LOGWRAPPER/logwrapper" "$stage/$LOGWRAPPER/"
+          install -m 755 "release-dsp/custom_dsp/libCustomDsp.so" "release-dsp/custom_dsp/libCustomDspHook.so" "$stage/$DSP/"
+          install -m 755 "release-dsp/custom_dsp/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
+          install -m 755 "release-dsp/logwrapper/logwrapper" "$stage/$LOGWRAPPER/"
           cp "$DSP/README.md" "$stage/$DSP/"
           (cd "$stage" && sha256sum "$DSP/libCustomDsp.so" "$DSP/libCustomDspHook.so" \
             "$DSP/tests/test_custom_dsp_arm" "$LOGWRAPPER/logwrapper" > SHA256SUMS.txt)
