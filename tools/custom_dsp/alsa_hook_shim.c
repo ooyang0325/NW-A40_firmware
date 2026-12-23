@@ -171,15 +171,15 @@ static void resolve_sound_service_sym(void *target, const char *symbol) {
     static void *lib;
     static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
     void *handle;
-    void *null_ptr=NULL;
-    memcpy(target,&null_ptr,sizeof(null_ptr));
+    void *fn=NULL;
     pthread_mutex_lock(&lock);
     if (!lib) lib=dlopen("libSoundServiceFw.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
     if (!lib) lib=dlopen("/system/vendor/sony/lib/libSoundServiceFw.so",RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
     handle=lib;
     pthread_mutex_unlock(&lock);
-    if (handle && symbol_fn(target,handle,symbol,NULL)) return;
-    symbol_fn(target,RTLD_NEXT,symbol,NULL);
+    if (handle) symbol_fn(&fn,handle,symbol,NULL);
+    if (!fn) symbol_fn(&fn,RTLD_NEXT,symbol,NULL);
+    memcpy(target,&fn,sizeof(fn));
 }
 
 static int observe_set_params(void *self, const void *string, const char *symbol) {
