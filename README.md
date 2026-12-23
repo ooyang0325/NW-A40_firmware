@@ -1,7 +1,7 @@
 # Sony NW-A40 Custom DSP & Firmware Enhancement Suite
 
 [![CI/CD](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.41-gold)](#milestone-roadmap)
+[![Release](https://img.shields.io/badge/Version-v2.43-gold)](#milestone-roadmap)
 [![Target](https://img.shields.io/badge/Target-Sony%20NW--A40%20(MT8590%20ARMv7--hf)-blue)](#target-hardware)
 [![ABI](https://img.shields.io/badge/ABI-Linux%203.10.26%20%7C%20glibc%202.15%20%7C%20NEON-green)](#system-architecture--dsp-pipeline)
 [![Zero Proprietary Binaries](https://img.shields.io/badge/Repo%20Policy-100%25%20Open--Source%20%7C%20Zero%20Sony%20Binaries-orange)](#legal--open-source-compliance)
@@ -51,14 +51,14 @@
       <br />
       <b>5. 裝置資訊版本更新</b>
       <br />
-      <sub>設定 → 裝置資訊系統軟體版本更新（v2.30 UI 展示畫面，v2.41 同樣顯示對應版本）</sub>
+      <sub>設定 → 裝置資訊系統軟體版本更新（v2.30 UI 展示畫面，v2.43 同樣顯示對應版本）</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/06_signal_path_v241.png" width="220" alt="Signal Path 即時音訊鏈路總覽面板" />
+      <img src="docs/screenshots/07_signal_path_sysdsp_v243.png" width="220" alt="Signal Path 即時音訊鏈路與 Sony System DSP 總覽" />
       <br />
-      <b>6. Signal Path 音訊鏈路總覽</b>
+      <b>6. Signal Path 音訊鏈路總覽（v2.43）</b>
       <br />
-      <sub>即時顯示輸出路徑、格式/取樣率、SRC、PEQ、Sound Signature、增益與 Bit-Perfect 狀態</sub>
+      <sub>即時顯示輸出路徑（LDAC/有線/USB）、Sony System DSP（10-Band EQ / DSEE AI / DC Phase / Vinyl）、SRC 與 DMP-Z1 調音</sub>
     </td>
   </tr>
 </table>
@@ -201,7 +201,7 @@ flowchart LR
 - [x] **Milestone 1 (`v2.20` / `v2.21`) — 藍牙音效與 LDAC HQ 990 UI**：藍牙 DSP、LDAC HQ 990 kbps 品質表修正、13 語系標籤與即時 Bluetooth 資訊快照。
 - [x] **Milestone 2 (`v2.30`) — 原生 ARMv7 NEON Custom DSP + 原廠 QML 觸控 UI**：16 段 AutoEQ PEQ、bs2b、ReplayGain、USB DAC / DSD 直通、原生 480×800 觸控面板、RT 系統調校與安全釋出流水線。
 - [x] **v2.31 — 零依賴靜態 `logwrapper`、NEON `SRConv` 升頻與藍牙 RT 強化**：`3,824 B` `-static -nostdlib` `/system/bin/logwrapper`（省 `5.27 MB` PSS）、ARMv7 NEON `SRConv_RateConvert` PLT 攔截（`1.60×` 加速）、`mtkbt` 自動提升至 `SCHED_FIFO/45`。
-- [x] **Milestone 3 (`v2.40` / `v2.41`) — `libsoxr` 升頻、旗艦調音與 Signal Path 即時鏈路總覽**：靜態整合 `libsoxr 0.1.3`（HQ 20-bit / VHQ 28-bit、線性／最小相位即時切換）、獨立串聯 WM1A / WM1Z / DMP-Z1 調音級，以及 480×800 原生 **Signal Path** 即時音訊鏈路總覽面板（零鎖競爭背景遙測 JSON）。
+- [x] **Milestone 3 (`v2.40` – `v2.43`) — `libsoxr` 升頻、旗艦調音、Signal Path 與 Sony 10 段 EQ 接管**：靜態整合 `libsoxr 0.1.3`（HQ 20-bit / VHQ 28-bit、線性／最小相位即時切換）、獨立串聯 WM1A / WM1Z / DMP-Z1 調音級、480×800 原生 **Signal Path** 即時音訊鏈路與 Sony System DSP 總覽面板，以及由 Custom DSP 64-bit / NEON 接管 Sony 原廠 10 段 EQ（徹底修復 `Eq10band.cc:887` 音量表缺失回退，有線／USB／藍牙全生效）。
 - [ ] **Milestone 4 (`v2.50`) — 延伸音訊能力**：本機 Opus/Ogg 解碼與 USB-Audio-to-BT-Transmitter + DSP（Path B 原生橋接）。
 
 ---
@@ -215,7 +215,7 @@ flowchart LR
 ### 安裝、查詢狀態與回滾
 
 ```powershell
-# 1. 安裝 v2.41（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
+# 1. 安裝 v2.43（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
 
 # 2. 重開機後，確認 SoundServiceFw / BtTransmitterService 載入狀態、LDAC HQ 與版本號
