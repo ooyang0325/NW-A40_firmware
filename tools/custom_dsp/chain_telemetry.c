@@ -60,10 +60,7 @@ static int sys_delimiter(char c) {
 
 static void sys_select_mode(dsp_sys_mode *mode, int toggle, int selected) {
     /* Zero means unseen; -1 retains the selection while explicitly off. */
-    if (selected) {
-        mode->selected=selected;
-        if (!mode->enabled) mode->enabled=1;
-    }
+    if (selected) mode->selected=selected;
     if (toggle) mode->enabled=toggle;
 }
 
