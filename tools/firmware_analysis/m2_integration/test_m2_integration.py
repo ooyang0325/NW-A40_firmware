@@ -786,7 +786,8 @@ class TestDeployM2Adb(unittest.TestCase):
         adb = deploy_m2_adb.AdbClient(runner=fake_runner)
         with patch.object(deploy_m2_adb, "patch_player_all", return_value=patched) as patcher, \
              patch.object(deploy_m2_adb, "_prepare_v221_bt_patches", return_value=([], [])), \
-             patch.object(deploy_m2_adb, "LOGWRAPPER", M2_DIR / "missing-logwrapper"):
+             patch.object(deploy_m2_adb, "LOGWRAPPER", M2_DIR / "missing-logwrapper"), \
+             patch.object(deploy_m2_adb, "OGG_OPUS_VFS_DIR", M2_DIR / "missing-vfs"):
             rc = deploy_m2_adb.cmd_install(adb, force_config=force_config, skip_preflight=True,
                                            version=actual_version)
             patcher.assert_called_once_with(original)

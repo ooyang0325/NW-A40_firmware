@@ -34,7 +34,7 @@ SLOTS = (
          "d3f3eaedc8ec1238de22e08cdd3bc12326e519a42446bd0609bd7bac21dd793b", True),
     Slot("SoundSettingHeader.qml", 0x6713CB, 1730,
          "bcedaba989e128c4bb927cf55d1b5a6978d096f435d0d78fd82df5c2a2c64643",
-         "f8544dfe6dc905a20dac629a2748901a6168a796ed7b3594bbda89c56456d65c", False),
+         "5d9b42b3bdb743dddd2ca946eb67566c189dce7b2b49bf89faa9cdb1a1a3458d", False),
     Slot("MusicPlayerDefault.qml", 0x634B82, 2795,
          "70490789efa925a94aa3a4a1cba07dc6f4c2e654f2a34193db2dd57344284f8b",
          "5f842b02d13b2c4faa9b9bc3913534a43006fe5dd0307ba81747b873be895dfc", False),
@@ -151,6 +151,7 @@ def inject(source, name):
             "            // Bluetooth設定\n            SettingItemCategory {\n",
         )
     elif name == "SoundSettingHeader.qml":
+        text = replace_once(text, "    id: base\n", "    id: base\n    z: 10\n")
         text = replace_once(text, "        readonly property int titleRightMargin: 88\n", "")
         text = replace_once(text, "right: parent.left; rightMargin: p.titleRightMargin;",
                             "right: dspEntry.left; rightMargin: 8;")
