@@ -85,6 +85,85 @@ static int autoeq(void) {
     return 0;
 }
 
+static int tuning(void) {
+    static const char *const keys[]={"TuNiNg=OfF", "tuning=WM1a", "tuning=wM1Z", "tuning=DmPz1"};
+    static const double bass_db[]={0.0, 0.8, 1.3, 1.0};
+    static const double frequencies[]={85, 105, 55};
+    dsp_config c, got;
+    dsp_engine *e;
+    int mode, i;
+    uint32_t bits[]={0x7fc12345, 0x80000000, 0x00000001, 0x3f800000}, copy[4];
+    dsp_config_init(&c);
+    CHECK(c.tuning==DSP_TUNING_OFF && c.resampler==DSP_RESAMPLER_NEON && c.resampler_phase==DSP_RESAMPLER_LINEAR);
+    CHECK(dsp_parse_ini("RESAMPLER=NeOn\nRESAMPLER_PHASE=LinEar\n",&c)==DSP_OK);
+    CHECK(c.resampler==DSP_RESAMPLER_NEON && c.resampler_phase==DSP_RESAMPLER_LINEAR);
+    CHECK(dsp_parse_ini("resampler=SoXR_Hq\nresampler_phase=Min_Phase\n",&c)==DSP_OK);
+    CHECK(c.resampler==DSP_RESAMPLER_SOXR_HQ && c.resampler_phase==DSP_RESAMPLER_MIN_PHASE);
+    CHECK(dsp_parse_ini("resampler=SOXR_VHQ\nresampler_phase=LINEAR\n",&c)==DSP_OK);
+    CHECK(c.resampler==DSP_RESAMPLER_SOXR_VHQ && c.resampler_phase==DSP_RESAMPLER_LINEAR);
+    CHECK(dsp_parse_ini("resampler=invalid\n",&c)==DSP_ERROR);
+    CHECK(dsp_parse_ini("resampler_phase=invalid\n",&c)==DSP_ERROR);
+    CHECK(dsp_parse_ini("tuning=invalid\n",&c)==DSP_ERROR);
+
+    e=dsp_create(RATE); CHECK(e);
+    c.limiter=0;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    CHECK(dsp_process(e,DSP_FLOAT_LE,bits,copy,2)==DSP_OK);
+    CHECK(memcmp(bits,copy,sizeof bits)==0);
+    c.eq.auto_preamp=0; c.eq.enabled=0;
+    for (mode=0;mode<4;++mode) {
+        float in[2*4096], out[2*4096];
+        c.eq.auto_preamp=0;
+        CHECK(dsp_parse_ini(keys[mode],&c)==DSP_OK && c.tuning==(dsp_tuning_mode)mode);
+        CHECK(dsp_set_config(e,&c)==DSP_OK);
+        for (i=0;i<4096;++i) { in[2*i]=0.5f; in[2*i+1]=-0.5f; }
+        CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,4096)==DSP_OK);
+        CHECK(fabs(dsp_linear_to_db(out[8190]*2)-bass_db[mode])<0.005);
+        CHECK(out[8191]==-out[8190]);
+        if (!mode) continue;
+        c.eq.auto_preamp=1;
+        CHECK(dsp_set_config(e,&c)==DSP_OK);
+        for (i=0;i<4096;++i)
+            in[2*i+1]=-(in[2*i]=(float)(0.99999*sin(2*DSP_PI*frequencies[mode-1]*i/RATE)));
+        CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,4096)==DSP_OK);
+        for (i=0;i<8192;++i) CHECK(fabs(out[i])<1.0f);
+    }
+
+    c.eq.auto_preamp=0;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    {
+        double signature=gain_at(e,3200), combined;
+        CHECK(dsp_parse_autoeq("Filter 1: ON PK Fc 3200 Hz Gain 3 dB Q 1\n",&c)==DSP_OK);
+        c.eq.count=DSP_MAX_BANDS;
+        for (i=1;i<DSP_MAX_BANDS;++i) {
+            c.eq.filters[i].frequency=3200;
+            c.eq.filters[i].gain_db=0.1;
+        }
+        CHECK(dsp_set_config(e,&c)==DSP_OK);
+        combined=gain_at(e,3200);
+        CHECK(dsp_get_config(e,&got)==DSP_OK && got.tuning==DSP_TUNING_DMPZ1 &&
+              got.eq.count==DSP_MAX_BANDS && got.eq.filters[0].gain_db==3);
+        CHECK(fabs(dsp_linear_to_db(combined/signature)-4.5)<0.002);
+        {
+            int16_t pcm[2*512], rendered[2*512];
+            double a=0, b=0;
+            for (i=0;i<512;++i) {
+                pcm[2*i]=(int16_t)(1600*sin(2*DSP_PI*3200*i/RATE));
+                pcm[2*i+1]=-pcm[2*i];
+            }
+            CHECK(dsp_process(e,DSP_S16_LE,pcm,rendered,512)==DSP_OK);
+            for (i=302;i<512;++i) {
+                double w=2*DSP_PI*3200*i/RATE;
+                a+=rendered[2*i]*sin(w); b+=rendered[2*i]*cos(w);
+                CHECK(abs(rendered[2*i]+rendered[2*i+1])<=1);
+            }
+            CHECK(fabs(2*hypot(a,b)/(210*1600)-combined)<0.002);
+        }
+    }
+    dsp_destroy(e);
+    return 0;
+}
+
 static int crossfeed(void) {
     dsp_config c; dsp_engine *e; float in[2*FRAMES], out[2*FRAMES]; int i; double a,b,aa,bb;
     dsp_config_init(&c); c.crossfeed.preset=DSP_CROSS_DEFAULT; e=dsp_create(RATE); CHECK(e); CHECK(dsp_set_config(e,&c)==DSP_OK);
@@ -189,19 +268,24 @@ static int presets(void) {
     fputs("Filter 1: ON PK Fc 2500 Hz Gain -2 dB Q 1.0\n",f); fclose(f);
     f=fopen(ini,"w"); CHECK(f);
     fprintf(f,"[dsp]\npreset=%s\neq=off\nbypass=on\nauto_preamp=off\nmanual_preamp=-2\n"
-              "crossfeed=jan_meier\nreplaygain=album\nbalance=-2.5\nlimiter=off\n%s",first,inline_eq);
+              "crossfeed=jan_meier\nreplaygain=album\nbalance=-2.5\nlimiter=off\n"
+              "tuning=wm1z\nresampler=soxr_vhq\nresampler_phase=min_phase\n%s",first,inline_eq);
     fclose(f);
     w=dsp_config_watch(ini,e); CHECK(w);
     CHECK(dsp_config_poll(w)!=DSP_ERROR);
     CHECK(dsp_get_config(e,&c)==DSP_OK && !c.eq.enabled && c.eq.count==1 &&
           c.eq.filters[0].frequency==1000 && c.eq.preamp_db==-3.5 && c.bypass &&
           !c.eq.auto_preamp && c.manual_preamp_db==-2 && c.crossfeed.preset==DSP_CROSS_JAN_MEIER &&
-          c.replaygain.mode==DSP_RG_ALBUM && c.balance==-2.5 && !c.limiter);
+          c.replaygain.mode==DSP_RG_ALBUM && c.balance==-2.5 && !c.limiter &&
+          c.tuning==DSP_TUNING_WM1Z && c.resampler==DSP_RESAMPLER_SOXR_VHQ &&
+          c.resampler_phase==DSP_RESAMPLER_MIN_PHASE);
 
     f=fopen(ini,"w"); CHECK(f); fprintf(f,"preset=%s\neq=on\n%s",second,inline_eq); fclose(f);
     CHECK(dsp_config_poll(w)!=DSP_ERROR);
     CHECK(dsp_get_config(e,&c)==DSP_OK && c.eq.enabled && c.eq.count==1 &&
-          c.eq.filters[0].frequency==2500 && c.eq.preamp_db==0);
+          c.eq.filters[0].frequency==2500 && c.eq.preamp_db==0 &&
+          c.tuning==DSP_TUNING_OFF && c.resampler==DSP_RESAMPLER_NEON &&
+          c.resampler_phase==DSP_RESAMPLER_LINEAR);
 
     f=fopen(ini,"w"); CHECK(f); fprintf(f,"preset=none\n%s",inline_eq); fclose(f);
     CHECK(dsp_config_poll(w)!=DSP_ERROR);
@@ -325,6 +409,7 @@ static int a2dp_bt(void) {
 #endif
     f=fopen(path,"wb"); CHECK(f);
     fputs("[DSP]\nmanual_preamp=-6\nauto_preamp=off\n"
+          "resampler=soxr_hq\nresampler_phase=min_phase\n"
           "Filter 1: ON LP Fc 1200 Hz Gain 0 dB Q 0.7\n",f);
     CHECK(fclose(f)==0);
     for (i=0;i<sizeof(input)/4;++i) {
@@ -337,6 +422,8 @@ static int a2dp_bt(void) {
     CHECK(sink.rate==44100 && sink.channels==2 && sink.codec==7);
     sink.append=1;
     CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==0);
+    CHECK(dsp_hook_get_resampler_mode()==DSP_RESAMPLER_SOXR_HQ);
+    CHECK(dsp_hook_get_resampler_phase()==DSP_RESAMPLER_MIN_PHASE);
     CHECK(sink.sends==8 && sink.length==sizeof(input)%8192);
     CHECK(sink.written_length==sizeof(input));
     CHECK(memcmp(sink.written,input,sizeof(input))!=0);
@@ -627,6 +714,54 @@ static int32_t srconv_store(const void *planes, void *dst, int32_t channels, int
     return n;
 }
 
+#if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
+static int srconv_soxr(void)
+{
+    enum { CHUNK=256, CAP=279, CHUNKS=32, TOTAL=8916 };
+    static const double tones[2]={1000, 1700};
+    float input[2*CHUNK], in[2][CHUNK], out[2][CAP], output[2*CAP+2];
+    float converted[2*TOTAL];
+    int mode, phase;
+    for (mode=DSP_RESAMPLER_SOXR_HQ;mode<=DSP_RESAMPLER_SOXR_VHQ;++mode)
+    for (phase=DSP_RESAMPLER_LINEAR;phase<=DSP_RESAMPLER_MIN_PHASE;++phase) {
+        struct srconv_state s={0};
+        int j, k, ch, total=0;
+        s.has_handle=s.initialized=1;
+        s.channels=2; s.input_rate=44100; s.output_rate=48000;
+        s.max_frames=CHUNK; s.load=srconv_load; s.store=srconv_store;
+        for (ch=0;ch<2;++ch) { s.input[ch]=in[ch]; s.output[ch]=out[ch]; }
+        srconv_set_test_mode(mode,phase);
+        for (j=0;j<CHUNKS+TOTAL/CAP+2;++j) {
+            int32_t produced=-1;
+            int frames=j<CHUNKS ? CHUNK : 0;
+            for (k=0;k<frames;++k) for (ch=0;ch<2;++ch)
+                input[2*k+ch]=(float)(0.6*sin(2*DSP_PI*tones[ch]*(j*CHUNK+k)/44100));
+            output[2*CAP]=output[2*CAP+1]=12;
+            CHECK(SRConv_RateConvert(frames ? input : NULL,output,frames,&produced,&s)==0);
+            CHECK(produced>=0 && produced<=CAP && produced+total<=TOTAL);
+            CHECK(output[2*CAP]==12 && output[2*CAP+1]==12);
+            memcpy(converted+2*total,output,2*produced*sizeof(float));
+            total+=produced;
+            if (!frames && !produced) break;
+        }
+        CHECK(total==TOTAL && j<CHUNKS+TOTAL/CAP+2);
+        for (ch=0;ch<2;++ch) {
+            double a=0, b=0, power=0;
+            for (k=0;k<total;++k) CHECK(fabs(converted[2*k+ch])<0.7);
+            /* Project the steady portion onto the expected tone, independent of phase. */
+            for (k=2160;k<6960;++k) {
+                double v=converted[2*k+ch], w=2*DSP_PI*tones[ch]*k/48000;
+                a+=v*sin(w); b+=v*cos(w); power+=v*v;
+            }
+            CHECK(fabs(2*hypot(a,b)/4800-0.6)<0.001);
+            CHECK(2*(a*a+b*b)/(4800*power)>0.99999);
+        }
+    }
+    srconv_set_test_mode(-1,DSP_RESAMPLER_LINEAR);
+    return 0;
+}
+#endif
+
 static float sony_scalar_reference(const float *pcm, const float *h, int chs, int taps)
 {
     int block, j;
@@ -803,6 +938,11 @@ static double bench_now_ms(void)
 
 static void srconv_bench(void)
 {
+#if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
+    const int variants=4;
+#else
+    const int variants=2;
+#endif
     enum {
         BENCH_PHASES = 320,
         BENCH_DOWN = 147,
@@ -822,7 +962,7 @@ static void srconv_bench(void)
     float *delay1 = malloc((size_t)(BENCH_TAPS + BENCH_IN_FRAMES) * sizeof(float));
     float *filtered0 = malloc((size_t)BENCH_OUT_CAP * sizeof(float));
     float *filtered1 = malloc((size_t)BENCH_OUT_CAP * sizeof(float));
-    double elapsed_ms[2] = {0.0, 0.0};
+    double elapsed_ms[4] = {0.0, 0.0, 0.0, 0.0};
     volatile float sink = 0.0f;
     int p, k, i, neon;
 
@@ -846,7 +986,7 @@ static void srconv_bench(void)
     for (i = 0; i < BENCH_IN_FRAMES * 2; ++i)
         in_pcm[i] = (float)(0.5 * sin(0.11 * i));
 
-    for (neon = 0; neon <= 1; ++neon) {
+    for (neon = 0; neon < variants; ++neon) {
         struct srconv_state s;
         double t0, t1;
         memset(&s, 0, sizeof s);
@@ -868,24 +1008,27 @@ static void srconv_bench(void)
         s.store = srconv_store;
         s.forward = fp;
         s.reverse = rp;
-        s.neon = neon;
+        s.neon = neon != 0;
         s.delay[0] = delay0;
         s.delay[1] = delay1;
         s.input[0] = delay0 + BENCH_TAPS;
         s.input[1] = delay1 + BENCH_TAPS;
         s.output[0] = filtered0;
         s.output[1] = filtered1;
+#if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
+        srconv_set_test_mode(neon<2 ? DSP_RESAMPLER_NEON : neon-1,DSP_RESAMPLER_LINEAR);
+#endif
 
         for (i = 0; i < BENCH_WARMUP; ++i) {
             int32_t produced = 0;
             SRConv_RateConvert(in_pcm, out_pcm, BENCH_IN_FRAMES, &produced, &s);
-            sink += out_pcm[0];
+            if (produced) sink += out_pcm[0];
         }
         t0 = bench_now_ms();
         for (i = 0; i < BENCH_ITERS; ++i) {
             int32_t produced = 0;
             SRConv_RateConvert(in_pcm, out_pcm, BENCH_IN_FRAMES, &produced, &s);
-            sink += out_pcm[0];
+            if (produced) sink += out_pcm[0];
         }
         t1 = bench_now_ms();
         elapsed_ms[neon] = t1 - t0;
@@ -894,6 +1037,10 @@ static void srconv_bench(void)
     printf("SRConv bench: scalar=%.2fms neon=%.2fms speedup=%.2fx\n",
            elapsed_ms[0], elapsed_ms[1],
            elapsed_ms[1] > 0.0 ? (elapsed_ms[0] / elapsed_ms[1]) : 0.0);
+#if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
+    printf("SRConv bench: soxr_hq=%.2fms soxr_vhq=%.2fms\n",elapsed_ms[2],elapsed_ms[3]);
+    srconv_set_test_mode(-1,DSP_RESAMPLER_LINEAR);
+#endif
 
     free(forward); free(reverse); free(in_pcm); free(out_pcm);
     free(delay0); free(delay1); free(filtered0); free(filtered1);
@@ -902,6 +1049,7 @@ static void srconv_bench(void)
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=presets();
+    if (!result) result=tuning();
     if (!result) result=hold_hotkey();
     if (!result) result=unity_passthrough();
     if (!result) result=s24_in_s32();
@@ -910,6 +1058,9 @@ int main(void) {
     if (!result) result=peq16_bs2b_limiter_stress();
     if (!result) result=srconv_equivalence();
     if (!result) result=srconv_split_phase();
+#if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
+    if (!result) result=srconv_soxr();
+#endif
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();
 #endif

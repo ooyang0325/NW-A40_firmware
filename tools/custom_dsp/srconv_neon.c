@@ -14,6 +14,15 @@
 #include <math.h>
 #endif
 
+#ifdef HAVE_LIBSOXR
+#include "custom_dsp.h"
+#ifndef DSP_TEST_SRCONV_STANDALONE
+#include "dsp_internal.h"
+#endif
+#include <pthread.h>
+#include <soxr.h>
+#endif
+
 #if defined(__arm__)
 #define ABI_AT(field, offset) \
     typedef char srconv_abi_##field[(offsetof(struct srconv_state, field) == (offset)) ? 1 : -1]
@@ -155,8 +164,8 @@ static float neon_filter(const float *x, const float *h, int32_t taps,
     return ((lane[1] + lane[0]) + lane[2]) + lane[3];
 }
 
-int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
-                          int32_t *produced, struct srconv_state *s)
+static int32_t rate_convert_legacy(const void *input, void *output, int32_t frames,
+                                   int32_t *produced, struct srconv_state *s)
 {
     int32_t ch, count, limit, consumed, old_phase, keep;
     int32_t up, down, split, stride, phase_step, mirror_origin;
@@ -240,4 +249,234 @@ int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
     s->phase = old_phase + consumed - s->input_units;
     *produced = s->store(s->output, output, s->channels, count);
     return 0;
+}
+
+#ifdef HAVE_LIBSOXR
+enum { SOXR_SLOTS = 2 };
+
+struct soxr_slot {
+    soxr_t converter;
+    const struct srconv_state *state;
+    int32_t input_rate, output_rate, channels, max_frames, saved_phase, saved_units;
+    int mode, phase, flushing;
+    float *input[2], *output[2];
+    srconv_io_fn load, store;
+};
+
+static pthread_mutex_t soxr_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct soxr_slot soxr_slots[SOXR_SLOTS]; /* Most recently used first. */
+
+#ifdef DSP_TEST_SRCONV
+static int test_mode = -1, test_phase;
+
+void srconv_set_test_mode(int mode, int phase)
+{
+    pthread_mutex_lock(&soxr_lock);
+    test_mode = mode;
+    test_phase = phase;
+    pthread_mutex_unlock(&soxr_lock);
+}
+#endif
+
+static void discard_slot(struct soxr_slot *slot)
+{
+    soxr_delete(slot->converter);
+    memset(slot, 0, sizeof(*slot));
+}
+
+static struct soxr_slot *find_slot(const struct srconv_state *s)
+{
+    size_t i;
+    for (i = 0; i < SOXR_SLOTS; ++i)
+        if (soxr_slots[i].state == s)
+            return &soxr_slots[i];
+    return NULL;
+}
+
+static int slot_matches(const struct soxr_slot *slot, const struct srconv_state *s,
+                        int mode, int phase)
+{
+    int ch;
+    if (slot->input_rate != s->input_rate || slot->output_rate != s->output_rate
+        || slot->channels != s->channels || slot->max_frames != s->max_frames
+        || slot->mode != mode || slot->phase != phase
+        || slot->saved_phase != s->phase || slot->saved_units != s->input_units
+        || slot->load != s->load || slot->store != s->store)
+        return 0;
+    for (ch = 0; ch < s->channels; ++ch)
+        if (slot->input[ch] != s->input[ch] || slot->output[ch] != s->output[ch])
+            return 0;
+    return 1;
+}
+
+static struct soxr_slot *create_slot(const struct srconv_state *s, int mode, int phase)
+{
+    unsigned long recipe = mode == DSP_RESAMPLER_SOXR_VHQ ? SOXR_VHQ : SOXR_HQ;
+    soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_S, SOXR_FLOAT32_S);
+    soxr_runtime_spec_t runtime = soxr_runtime_spec(1);
+    soxr_quality_spec_t quality = soxr_quality_spec(recipe |
+        (phase == DSP_RESAMPLER_MIN_PHASE ? SOXR_MINIMUM_PHASE : SOXR_LINEAR_PHASE), 0);
+    soxr_t converter = soxr_create(s->input_rate, s->output_rate, (unsigned)s->channels,
+                                   NULL, &io, &quality, &runtime);
+    struct soxr_slot *slot = !soxr_slots[0].state ? &soxr_slots[0] : &soxr_slots[1];
+    int ch;
+
+    if (!converter)
+        return NULL;
+    discard_slot(slot);
+    slot->converter = converter;
+    slot->state = s;
+    slot->input_rate = s->input_rate;
+    slot->output_rate = s->output_rate;
+    slot->channels = s->channels;
+    slot->max_frames = s->max_frames;
+    slot->mode = mode;
+    slot->phase = phase;
+    slot->load = s->load;
+    slot->store = s->store;
+    for (ch = 0; ch < s->channels; ++ch) {
+        slot->input[ch] = s->input[ch];
+        slot->output[ch] = s->output[ch];
+    }
+    return slot;
+}
+
+/* Shadow the legacy delay line and rational clock without running its FIR. */
+static void advance_legacy(struct srconv_state *s, int32_t frames, int32_t loaded)
+{
+    int ch;
+    int64_t keep, units, phase;
+    if (s->up <= 0 || s->down <= 0 || s->half_length < 0 || s->history < 0
+        || s->phase < 0)
+        return;
+    keep = (2 * (int64_t)s->half_length) / s->up;
+    units = (int64_t)s->up * loaded;
+    if (keep > (int64_t)s->history + frames || (uint64_t)keep > SIZE_MAX / sizeof(float)
+        || units > INT32_MAX)
+        return;
+    for (ch = 0; ch < s->channels; ++ch)
+        if (s->delay[ch] && keep)
+            memmove(s->delay[ch], s->delay[ch] + ((int64_t)s->history + frames - keep),
+                    (size_t)keep * sizeof(float));
+    phase = s->phase - units;
+    if (phase < 0)
+        phase = (phase % s->down + s->down) % s->down;
+    s->input_units = (int32_t)units;
+    s->phase = (int32_t)phase;
+}
+
+/* No caller capacity argument: cap regular blocks at their ceiling rate ratio,
+   and size explicit flush blocks like a max_frames input block. */
+static int try_soxr(const void *input, void *output, int32_t frames,
+                    int32_t *produced, struct srconv_state *s)
+{
+    struct soxr_slot *slot;
+    int32_t loaded = 0;
+    int mode = DSP_RESAMPLER_NEON, phase = DSP_RESAMPLER_LINEAR, ch;
+    int handled = 0;
+    int64_t limit;
+    size_t done = 0, used = 0;
+    const float *planes[2] = {NULL, NULL};
+
+    pthread_mutex_lock(&soxr_lock);
+#ifdef DSP_TEST_SRCONV
+    if (test_mode >= 0) {
+        mode = test_mode;
+        phase = test_phase;
+    } else
+#endif
+    {
+#ifndef DSP_TEST_SRCONV_STANDALONE
+        mode = dsp_hook_get_resampler_mode();
+        phase = dsp_hook_get_resampler_phase();
+#endif
+    }
+    slot = find_slot(s);
+    if ((mode != DSP_RESAMPLER_SOXR_HQ && mode != DSP_RESAMPLER_SOXR_VHQ)
+        || !s->has_handle || !s->initialized
+        || s->max_frames <= 0 || s->input_rate <= 0 || s->output_rate <= 0
+        || s->input_rate == s->output_rate || !s->load || !s->store
+        || s->channels < 1 || s->channels > 2)
+        goto fallback;
+    if (frames < 0 || frames > s->max_frames || !output || !produced || (frames && !input))
+        goto done;
+    for (ch = 0; ch < s->channels; ++ch) {
+        if (!s->input[ch] || !s->output[ch])
+            goto fallback;
+        planes[ch] = s->input[ch];
+    }
+    limit = ((int64_t)(frames ? frames : s->max_frames) * s->output_rate
+             + s->input_rate - 1) / s->input_rate;
+    if (limit > INT32_MAX || (uint64_t)limit > SIZE_MAX / sizeof(float))
+        goto fallback;
+
+    if (slot && (!slot_matches(slot, s, mode, phase) || (frames && slot->flushing))) {
+        discard_slot(slot);
+        slot = NULL;
+    }
+    if (!slot) {
+        if (!frames) {
+            *produced = 0;
+            handled = 1;
+            goto done;
+        }
+        slot = create_slot(s, mode, phase);
+        if (!slot)
+            goto done;
+    }
+    if (frames) {
+        loaded = s->load(input, s->input, s->channels, frames);
+        if (loaded < 0 || loaded > frames)
+            goto fallback;
+    } else {
+        slot->flushing = 1;
+    }
+    if (soxr_process(slot->converter, frames ? planes : NULL, (size_t)loaded, &used,
+                     s->output, (size_t)limit, &done)
+        || used > (size_t)loaded || done > (size_t)limit)
+        goto fallback;
+    if (used < (size_t)loaded) {
+        size_t extra = 0;
+        for (ch = 0; ch < s->channels; ++ch)
+            planes[ch] += used;
+        /* libsoxr 0.1.3 buffers all supplied input when idone is NULL.
+           Queue the remainder without exceeding this call's output capacity. */
+        if (soxr_process(slot->converter, planes, (size_t)loaded - used, NULL,
+                         s->output, 0, &extra) || extra != 0)
+            goto fallback;
+    }
+    if (frames)
+        advance_legacy(s, frames, loaded);
+    slot->saved_phase = s->phase;
+    slot->saved_units = s->input_units;
+    if (!frames && done == 0)
+        discard_slot(slot);
+    else if (slot != soxr_slots) {
+        struct soxr_slot recent = *slot;
+        *slot = soxr_slots[0];
+        soxr_slots[0] = recent;
+    }
+    if (done)
+        s->store(s->output, output, s->channels, (int32_t)done);
+    *produced = (int32_t)done;
+    handled = 1;
+    goto done;
+
+fallback:
+    if (slot)
+        discard_slot(slot);
+done:
+    pthread_mutex_unlock(&soxr_lock);
+    return handled;
+}
+#endif
+
+int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
+                          int32_t *produced, struct srconv_state *s)
+{
+#ifdef HAVE_LIBSOXR
+    if (try_soxr(input, output, frames, produced, s))
+        return 0;
+#endif
+    return rate_convert_legacy(input, output, frames, produced, s);
 }

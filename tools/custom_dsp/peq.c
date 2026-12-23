@@ -2,6 +2,20 @@
 
 static double clamp_q(double q) { return q > 0.0 ? q : 0.7071067811865476; }
 
+const dsp_filter *dsp_tuning_filters(dsp_tuning_mode mode, int *count) {
+    static const dsp_filter tuning_bands[][DSP_MAX_TUNING_BANDS] = {
+        {{0, DSP_PEAK, 0, 0, 0}},
+        {{1, DSP_LOW_SHELF, 85, 0.8, 0.707}, {1, DSP_HIGH_SHELF, 8500, 0.6, 0.707}},
+        {{1, DSP_LOW_SHELF, 105, 1.3, 0.65}, {1, DSP_PEAK, 240, 0.5, 0.9},
+         {1, DSP_HIGH_SHELF, 10000, 0.4, 0.707}, {1, DSP_PEAK, 4200, -0.4, 1.4}},
+        {{1, DSP_LOW_SHELF, 55, 1.0, 0.707}, {1, DSP_PEAK, 320, -0.3, 1.0},
+         {1, DSP_PEAK, 3200, 0.5, 0.9}, {1, DSP_HIGH_SHELF, 12000, 0.8, 0.707}}
+    };
+    static const int counts[] = {0, 2, 4, 4};
+    *count=counts[mode];
+    return tuning_bands[mode];
+}
+
 int dsp_biquad_design(dsp_biquad *b, const dsp_filter *f, unsigned int rate) {
     double a0, a, w, c, s, alpha, beta, q, g;
     if (!b || !f || !rate || f->frequency <= 0 || f->frequency >= rate * 0.5) return DSP_ERROR;

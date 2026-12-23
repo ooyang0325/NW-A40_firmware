@@ -159,6 +159,25 @@ static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq
         if (keyeq(key,"preamp")) { config->eq.preamp_db = atof(v); ++found; }
         else if (keyeq(key,"manual_preamp")) { config->manual_preamp_db = atof(v); ++found; }
         else if (keyeq(key,"auto_preamp")) { config->eq.auto_preamp = onoff(v); ++found; }
+        else if (keyeq(key,"tuning")) {
+            if (keyeq(v,"off")) config->tuning=DSP_TUNING_OFF;
+            else if (keyeq(v,"wm1a")) config->tuning=DSP_TUNING_WM1A;
+            else if (keyeq(v,"wm1z")) config->tuning=DSP_TUNING_WM1Z;
+            else if (keyeq(v,"dmpz1")) config->tuning=DSP_TUNING_DMPZ1;
+            else bad=1;
+            ++found;
+        } else if (keyeq(key,"resampler")) {
+            if (keyeq(v,"neon")) config->resampler=DSP_RESAMPLER_NEON;
+            else if (keyeq(v,"soxr_hq")) config->resampler=DSP_RESAMPLER_SOXR_HQ;
+            else if (keyeq(v,"soxr_vhq")) config->resampler=DSP_RESAMPLER_SOXR_VHQ;
+            else bad=1;
+            ++found;
+        } else if (keyeq(key,"resampler_phase")) {
+            if (keyeq(v,"linear")) config->resampler_phase=DSP_RESAMPLER_LINEAR;
+            else if (keyeq(v,"min_phase")) config->resampler_phase=DSP_RESAMPLER_MIN_PHASE;
+            else bad=1;
+            ++found;
+        }
         else if (keyeq(key,"eq")) { eq = onoff(v); ++found; }
         else if (keyeq(key,"preset")) {
             if (!*v || keyeq(v,"none")) { if (preset) *preset=0; }

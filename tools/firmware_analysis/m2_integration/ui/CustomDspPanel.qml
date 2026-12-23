@@ -128,6 +128,12 @@ FocusScope {
 
             Repeater {
                 model: [
+                    { title: "Sound Signature", key: "tuning", initial: "off",
+                      names: ["Off", "WM1A", "WM1Z", "DMP-Z1"], values: ["off", "wm1a", "wm1z", "dmpz1"] },
+                    { title: "Resampler", key: "resampler", initial: "neon",
+                      names: ["NEON", "HQ", "VHQ"], values: ["neon", "soxr_hq", "soxr_vhq"] },
+                    { title: "Phase", key: "resampler_phase", initial: "linear",
+                      names: ["Linear", "Min"], values: ["linear", "min_phase"] },
                     { title: "bs2b Crossfeed", key: "crossfeed", initial: "off",
                       names: ["Off", "Default", "Chu Moy", "Jan Meier"], values: ["off", "default", "chu_moy", "jan_meier"] },
                     { title: "ReplayGain", key: "replaygain", initial: "track",

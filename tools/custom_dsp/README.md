@@ -1,4 +1,4 @@
-# Custom DSP (Milestone 2)
+# Custom DSP (Milestone 3)
 
 Dependency-free C99 stereo PCM engine. The core links only to platform C
 libraries (`libm`, `libpthread`, `librt`, `libdl`). The Linux configuration
@@ -18,6 +18,8 @@ make host-test                            # Windows/MSYS2 UCRT64 GCC
 make linux-test                           # ALSA/Bluetooth loader integration mocks
 make armv7-hf                            # arm-linux-gnueabihf-gcc
 make armv7-hf ARM_CC=/path/to/arm-linux-gnueabihf-gcc
+make armv7-hf LIBSOXR_DIR=/path/to/arm-soxr
+make linux-test HOST_SOXR=1               # libsoxr development package and pkg-config
 make arm-verify                           # Python pyelftools ABI check
 ```
 
@@ -26,9 +28,9 @@ ALSA/Bluetooth/resampler `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` li
 core. Push the executable and `libCustomDsp.so` together to the same directory
 on the device, or retain the build's `tests/` layout. Both libraries are built
 with ARMv7-A, NEON-VFPv4 and hard-float.
-The biquad recurrence is double precision on all platforms; ARMv7 NEON handles
-stereo S16/S32 frame loads where supported, and has an identical portable
-fallback. The ARM compiler is not bundled with the host test.
+The portable biquad recurrence uses double precision. ARMv7 NEON vectorizes
+the steady stereo S16 path, keeping low-frequency sections in double precision.
+The ARM compiler is not bundled with the host test.
 The ARM ABI targets the NW-A40's glibc 2.15. Build-only stubs keep pthread,
 dynamic loader, and `clock_gettime` imports bound to the original
 `libpthread.so.0`, `libdl.so.2`, and `librt.so.1` at `GLIBC_2.4`, even with
@@ -37,6 +39,12 @@ device; the firmware supplies the real libraries. `arm-verify` checks the
 version requirements and the provider of each such import in all three ARM ELFs.
 When adding a pthread import, update the pthread stub source, version script, and
 verifier's expected-provider table together.
+
+For the optional HQ/VHQ resampler, `LIBSOXR_DIR` must contain `include/soxr.h`
+and `lib/libsoxr.a`. For ARM, build that archive as position-independent code
+without OpenMP, using a firmware-compatible toolchain/sysroot, and verify the
+result with `make arm-verify`. Set `LIBSOXR_HOST_DIR` for a host archive in the
+same layout. Without libsoxr, the resampler always uses the existing Sony path.
 
 ### Sony sample-rate conversion
 
@@ -141,6 +149,9 @@ Example `/WALKMAN/DSP/custom_dsp.ini`:
 eq=on
 preset=none
 auto_preamp=on
+tuning=off
+resampler=neon
+resampler_phase=linear
 preamp=-2
 manual_preamp=0
 balance=0
@@ -157,8 +168,11 @@ Crossfeed presets: `off`, `default` (700 Hz / 4.5 dB), `chu_moy`
 (700 Hz / 6 dB), `jan_meier` (650 Hz / 9.5 dB), or `custom` with `cutoff`
 and `feed`. Balance uses dB attenuation (`-12` to `12`): negative attenuates
 right, positive attenuates left. ReplayGain modes are `off`, `track`, `album`.
-EQ auto-preamp scans 20 Hz–20 kHz and only applies negative headroom; manual
-preamp is additional. The limiter is always backed by hard PCM clipping guards.
+EQ auto-preamp scans 20 Hz–20 kHz and adds conservative headroom for the active
+`tuning` (`off`, `wm1a`, `wm1z`, `dmpz1`). Tuning is independent of EQ and
+presets. Manual preamp is additional. The limiter is always backed by hard
+PCM clipping guards. `resampler=soxr_hq` or `soxr_vhq` selects optional libsoxr
+with `resampler_phase=linear` or `min_phase`; `neon` retains the stock path.
 
 The HOLD monitor is disabled by default. To opt in, set `CUSTOM_DSP_HOTKEY=1`
 in SoundServiceFw's launch environment. Start with HOLD off and slide the switch **ON → OFF → ON → OFF**

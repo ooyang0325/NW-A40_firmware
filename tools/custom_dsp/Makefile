@@ -10,22 +10,37 @@ ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
 ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1
 ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
 
+ifneq ($(strip $(LIBSOXR_DIR)),)
+ARM_SOXR_FLAGS = -DHAVE_LIBSOXR -I"$(LIBSOXR_DIR)/include"
+ARM_SOXR_LIBS = "$(LIBSOXR_DIR)/lib/libsoxr.a"
+ARM_SOXR_TEST_FLAGS = -DDSP_TEST_SRCONV -DDSP_TEST_SRCONV_STANDALONE
+ARM_SOXR_HOOK_FLAGS = -lm -Wl,--exclude-libs,libsoxr.a
+endif
+
+ifneq ($(strip $(LIBSOXR_HOST_DIR)),)
+HOST_SOXR_FLAGS = -DHAVE_LIBSOXR -DDSP_TEST_SRCONV -I"$(LIBSOXR_HOST_DIR)/include"
+HOST_SOXR_LIBS = "$(LIBSOXR_HOST_DIR)/lib/libsoxr.a"
+else ifeq ($(HOST_SOXR),1)
+HOST_SOXR_FLAGS = -DHAVE_LIBSOXR -DDSP_TEST_SRCONV $(shell pkg-config --cflags soxr)
+HOST_SOXR_LIBS = $(shell pkg-config --libs soxr)
+endif
+
 .PHONY: host-test linux-test armv7-hf arm-verify clean
 host-test:
-	"$(HOST_CC)" $(CFLAGS) -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c tests/mock_bt.c -lm -lpthread -o tests/test_custom_dsp.exe
+	"$(HOST_CC)" $(CFLAGS) $(HOST_SOXR_FLAGS) -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c tests/mock_bt.c $(HOST_SOXR_LIBS) -lm -lpthread -o tests/test_custom_dsp.exe
 	tests/test_custom_dsp.exe
 
 linux-test:
 	mkdir -p tests/mock
 	$(CC) $(CFLAGS) -fPIC -shared tests/mock_alsa.c -Wl,-soname,libasound.so -Wl,--version-script=tests/mock_alsa.map -o tests/mock/libasound.so
 	$(CC) $(CFLAGS) -fPIC -shared tests/mock_bt.c -Wl,-soname,libBtMw.so -o tests/mock/libBtMw.so
-	$(CC) $(CFLAGS) -D_GNU_SOURCE -DDSP_TEST_ALSA_HOOK -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c -lm -ldl -lpthread -o tests/test_custom_dsp_host
+	$(CC) $(CFLAGS) $(HOST_SOXR_FLAGS) -D_GNU_SOURCE -DDSP_TEST_ALSA_HOOK -DDSP_TEST_BT_HOOK -I. $(CORE) $(SHIM) tests/test_custom_dsp.c $(HOST_SOXR_LIBS) -lm -ldl -lpthread -o tests/test_custom_dsp_host
 	CUSTOM_DSP_CONFIG=/dev/null LD_LIBRARY_PATH="$$PWD/tests/mock" ./tests/test_custom_dsp_host
 
 armv7-hf: $(ARM_STUB_LINKS)
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -lm $(ARM_LIBS) -o libCustomDsp.so
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared $(SHIM) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) -D_GNU_SOURCE -shared $(SHIM) $(ARM_SOXR_LIBS) $(ARM_SOXR_HOOK_FLAGS) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) $(ARM_SOXR_TEST_FLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp $(ARM_SOXR_LIBS) -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
 
 stubs/libpthread.so: stubs/libpthread.so.0
 stubs/libdl.so: stubs/libdl.so.2

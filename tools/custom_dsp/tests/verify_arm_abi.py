@@ -100,6 +100,8 @@ def verify(relative):
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")
             if "libBtMw.so" in needed:
                 raise ValueError(f"{relative}: libBtMw.so must be resolved at runtime")
+            if any(name.startswith(("libsoxr.so", "libgomp.so")) for name in needed):
+                raise ValueError(f"{relative}: libsoxr must be static and built without OpenMP")
         for index, symbol in enumerate(symbols.iter_symbols()):
             if symbol["st_shndx"] != "SHN_UNDEF":
                 continue

@@ -16,6 +16,9 @@ typedef enum { DSP_S16_LE, DSP_S24_3LE, DSP_S32_LE, DSP_FLOAT_LE, DSP_S24_LE } d
 typedef enum { DSP_PEAK, DSP_LOW_SHELF, DSP_HIGH_SHELF, DSP_LOW_PASS, DSP_HIGH_PASS } dsp_filter_type;
 typedef enum { DSP_CROSS_OFF, DSP_CROSS_DEFAULT, DSP_CROSS_CHU_MOY, DSP_CROSS_JAN_MEIER, DSP_CROSS_CUSTOM } dsp_cross_preset;
 typedef enum { DSP_RG_OFF, DSP_RG_TRACK, DSP_RG_ALBUM } dsp_rg_mode;
+typedef enum { DSP_TUNING_OFF = 0, DSP_TUNING_WM1A = 1, DSP_TUNING_WM1Z = 2, DSP_TUNING_DMPZ1 = 3 } dsp_tuning_mode;
+typedef enum { DSP_RESAMPLER_NEON = 0, DSP_RESAMPLER_SOXR_HQ = 1, DSP_RESAMPLER_SOXR_VHQ = 2 } dsp_resampler_mode;
+typedef enum { DSP_RESAMPLER_LINEAR = 0, DSP_RESAMPLER_MIN_PHASE = 1 } dsp_resampler_phase;
 typedef enum { DSP_OK = 0, DSP_ERROR = -1, DSP_NO_CHANGE = 1 } dsp_status;
 
 typedef struct {
@@ -61,6 +64,9 @@ typedef struct {
     double balance;
     int limiter;
     int bypass;
+    dsp_tuning_mode tuning;
+    dsp_resampler_mode resampler;
+    dsp_resampler_phase resampler_phase;
 } dsp_config;
 
 typedef struct dsp_engine dsp_engine;

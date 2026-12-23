@@ -50,7 +50,9 @@ int dsp_config_validate(const dsp_config *c) {
     if (!c || c->eq.count<0 || c->eq.count>DSP_MAX_BANDS || c->eq.preamp_db < -60 || c->eq.preamp_db>60 ||
         c->manual_preamp_db < -60 || c->manual_preamp_db>60 || c->balance < -12 || c->balance>12 ||
         c->replaygain.fallback_db < -60 || c->replaygain.fallback_db>60 || c->replaygain.mode<DSP_RG_OFF ||
-        c->replaygain.mode>DSP_RG_ALBUM) return DSP_ERROR;
+        c->replaygain.mode>DSP_RG_ALBUM || c->tuning<DSP_TUNING_OFF || c->tuning>DSP_TUNING_DMPZ1 ||
+        c->resampler<DSP_RESAMPLER_NEON || c->resampler>DSP_RESAMPLER_SOXR_VHQ ||
+        c->resampler_phase<DSP_RESAMPLER_LINEAR || c->resampler_phase>DSP_RESAMPLER_MIN_PHASE) return DSP_ERROR;
     if (!isfinite(c->eq.preamp_db) || !isfinite(c->manual_preamp_db) || !isfinite(c->balance) || !isfinite(c->replaygain.fallback_db)) return DSP_ERROR;
     if (c->crossfeed.preset<DSP_CROSS_OFF || c->crossfeed.preset>DSP_CROSS_CUSTOM) return DSP_ERROR;
     if (c->crossfeed.preset==DSP_CROSS_CUSTOM && (c->crossfeed.cutoff_hz<=0 || c->crossfeed.feed_db<0 || c->crossfeed.feed_db>30 || !isfinite(c->crossfeed.cutoff_hz) || !isfinite(c->crossfeed.feed_db))) return DSP_ERROR;
@@ -67,22 +69,37 @@ static int filter_is_identity(const dsp_filter *f) {
     return (f->type==DSP_PEAK || f->type==DSP_LOW_SHELF || f->type==DSP_HIGH_SHELF) && f->gain_db==0.0;
 }
 
+static int append_filter(dsp_runtime *r, const dsp_filter *f, unsigned int rate) {
+    dsp_biquad b;
+    int index=r->active_count;
+    if (dsp_biquad_design(&b,f,rate)!=DSP_OK) return 0;
+#if DSP_HAVE_NEON
+    /* Keep near-unit low-frequency poles on the existing double-precision path. */
+    if (f->frequency<300.0) {
+        index=r->double_count++;
+        memmove(&r->bands[index+1],&r->bands[index],(r->active_count-index)*sizeof(b));
+    }
+#endif
+    r->bands[index]=b;
+    ++r->active_count;
+    return 1;
+}
+
 static void runtime_init(dsp_engine *e, struct dsp_slot *s, const dsp_config *c) {
-    int i;
+    int i, tuning_count;
+    const dsp_filter *tuning_bands=dsp_tuning_filters(c->tuning,&tuning_count);
     dsp_runtime *r=&s->runtime;
     memset(r,0,sizeof(*r)); s->config=*c;
     if (c->eq.enabled) {
         for (i=0;i<c->eq.count;++i) {
-            dsp_biquad b;
             if (!c->eq.filters[i].enabled || filter_is_identity(&c->eq.filters[i])) continue;
-            if (dsp_biquad_design(&b,&c->eq.filters[i],e->rate)==DSP_OK) {
-                r->bands[r->active_count++]=b;
-#if DSP_HAVE_NEON
-                if (c->eq.filters[i].frequency<300.0) r->bands_d[r->double_count++]=b;
-                else r->bands_f[r->float_count++]=b;
-#endif
-            }
+            append_filter(r,&c->eq.filters[i],e->rate);
         }
+    }
+    for (i=0;i<tuning_count;++i) {
+        /* Sum section maxima for a conservative cascade bound, including DC/Nyquist. */
+        if (append_filter(r,&tuning_bands[i],e->rate) && tuning_bands[i].gain_db>0)
+            r->tuning_headroom_db+=tuning_bands[i].gain_db;
     }
     r->gain[0]=r->gain[1]=1;
     if (c->balance>0) r->gain[0]=dsp_db_to_linear(-c->balance);
@@ -104,7 +121,7 @@ static int runtime_set(dsp_engine *e, struct dsp_slot *s, const dsp_config *c) {
 static void update_gain(dsp_engine *e, struct dsp_slot *s) {
     const dsp_config *c=&s->config;
     double g=dsp_db_to_linear(c->manual_preamp_db+(c->eq.enabled ? c->eq.preamp_db : 0));
-    if (c->eq.auto_preamp) g*=dsp_db_to_linear(dsp_eq_auto_preamp(&c->eq,e->rate));
+    if (c->eq.auto_preamp) g*=dsp_db_to_linear(dsp_eq_auto_preamp(&c->eq,e->rate)-s->runtime.tuning_headroom_db);
     g*=dsp_replaygain_gain(&c->replaygain,&e->tags);
     s->runtime.gain[0]=g*(c->balance>0 ? dsp_db_to_linear(-c->balance) : 1.0);
     s->runtime.gain[1]=g*(c->balance<0 ? dsp_db_to_linear(c->balance) : 1.0);
@@ -122,7 +139,8 @@ int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
     }
     return a->crossfeed.preset==b->crossfeed.preset && a->crossfeed.cutoff_hz==b->crossfeed.cutoff_hz && a->crossfeed.feed_db==b->crossfeed.feed_db &&
         a->replaygain.mode==b->replaygain.mode && a->replaygain.prevent_clipping==b->replaygain.prevent_clipping && a->replaygain.fallback_db==b->replaygain.fallback_db &&
-        a->manual_preamp_db==b->manual_preamp_db && a->balance==b->balance && a->limiter==b->limiter && a->bypass==b->bypass;
+        a->manual_preamp_db==b->manual_preamp_db && a->balance==b->balance && a->limiter==b->limiter && a->bypass==b->bypass &&
+        a->tuning==b->tuning && a->resampler==b->resampler && a->resampler_phase==b->resampler_phase;
 }
 
 static int dsp_config_write_locked(dsp_engine *e, const dsp_config *c, int force) {
@@ -207,8 +225,8 @@ void dsp_reset(dsp_engine *e) {
     for (i=0;i<DSP_SLOTS;++i) {
         memset(e->slots[i].runtime.state,0,sizeof(e->slots[i].runtime.state));
 #if DSP_HAVE_NEON
-        memset(e->slots[i].runtime.state_d,0,sizeof(e->slots[i].runtime.state_d));
         memset(e->slots[i].runtime.state_f,0,sizeof(e->slots[i].runtime.state_f));
+        e->slots[i].runtime.neon_state=0;
 #endif
         memset(e->slots[i].runtime.cross,0,sizeof(e->slots[i].runtime.cross));
         e->slots[i].runtime.limiter_env=0.0;
@@ -291,6 +309,25 @@ static void biquad_step_d(const dsp_biquad *b, dsp_biquad_state *left, dsp_biqua
     *l=yl; *r=yr;
 }
 
+#if DSP_HAVE_NEON
+static void sync_filter_state(dsp_runtime *r, int neon) {
+    int b, ch;
+    if (r->neon_state==neon) return;
+    for (b=r->double_count;b<r->active_count;++b) {
+        for (ch=0;ch<2;++ch) {
+            if (neon) {
+                r->state_f[b].d1[ch]=(float)r->state[b][ch].d1;
+                r->state_f[b].d2[ch]=(float)r->state[b][ch].d2;
+            } else {
+                r->state[b][ch].d1=r->state_f[b].d1[ch];
+                r->state[b][ch].d2=r->state_f[b].d2[ch];
+            }
+        }
+    }
+    r->neon_state=neon;
+}
+#endif
+
 static void wet(dsp_runtime *r, double *l, double *rr) {
     int i, count=r->active_count;
     for (i=0;i<count;++i) biquad_step_d(&r->bands[i],&r->state[i][0],&r->state[i][1],l,rr);
@@ -333,7 +370,7 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
     size_t i;
     int b;
     const int dcount=r->double_count;
-    const int fcount=r->float_count;
+    const int count=r->active_count;
     const int cross_enabled=r->cross_enabled;
     const int limiter_enabled=r->limiter;
     const float cross_a=(float)r->cross_a;
@@ -349,6 +386,7 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
     const int32x2_t vsub=vdup_n_s32(32768);
     double ll=0.0, lr=0.0;
 
+    sync_filter_state(r,1);
     ca_arr[0]=(float)r->cross[0].a;
     ca_arr[1]=(float)r->cross[1].a;
     vcross=vld1_f32(ca_arr);
@@ -366,7 +404,7 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
             double dr=raw[1]*(1.0/32768.0);
             float fpair[2];
             for (b=0;b<dcount;++b) {
-                biquad_step_d(&r->bands_d[b],&r->state_d[b][0],&r->state_d[b][1],&dl,&dr);
+                biquad_step_d(&r->bands[b],&r->state[b][0],&r->state[b][1],&dl,&dr);
             }
             fpair[0]=(float)dl; fpair[1]=(float)dr;
             v=vld1_f32(fpair);
@@ -374,8 +412,8 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
             s32[0]=raw[0]; s32[1]=raw[1];
             v=vmul_n_f32(vcvt_f32_s32(vld1_s32(s32)),1.0f/32768.0f);
         }
-        for (b=0;b<fcount;++b) {
-            const dsp_biquad *bq=&r->bands_f[b];
+        for (b=dcount;b<count;++b) {
+            const dsp_biquad *bq=&r->bands[b];
             dsp_biquad_state_f32 *st=&r->state_f[b];
             float32x2_t d1=vld1_f32(st->d1);
             float32x2_t d2=vld1_f32(st->d2);
@@ -499,6 +537,12 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         memmove(out,in,frames*2*size);
         return DSP_OK;
     }
+#if DSP_HAVE_NEON
+    if (previous>=0) {
+        sync_filter_state(&e->slots[active].runtime,0);
+        sync_filter_state(&e->slots[previous].runtime,0);
+    }
+#endif
     while (previous>=0 && i<frames) {
         double l, rr, a, b, oldl, oldr;
         double pos=(double)e->fade_pos/e->fade_len;
@@ -528,6 +572,9 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
             } else
 #endif
             {
+#if DSP_HAVE_NEON
+                sync_filter_state(&e->slots[active].runtime,0);
+#endif
                 process_steady_d(&e->slots[active].runtime,format,in,out,rem,&e->last_active_l,&e->last_active_r);
             }
             e->last_l=e->last_active_l;

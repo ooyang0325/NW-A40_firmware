@@ -1,12 +1,26 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
-#include "custom_dsp.h"
+#include "dsp_internal.h"
 #include <stdlib.h>
 #include <string.h>
 
+static int resampler_settings;
+
+int dsp_hook_get_resampler_mode(void) {
+    return __sync_fetch_and_add(&resampler_settings,0)&0xff;
+}
+
+int dsp_hook_get_resampler_phase(void) {
+    return __sync_fetch_and_add(&resampler_settings,0)>>8;
+}
+
 #if defined(__linux__) || defined(DSP_TEST_BT_HOOK)
 #include <pthread.h>
+
+static void reload_resampler(const dsp_config *c) {
+    __sync_lock_test_and_set(&resampler_settings,(c->resampler_phase<<8)|c->resampler);
+}
 
 static const char *config_path(void) {
     const char *path=getenv("CUSTOM_DSP_CONFIG");
@@ -176,7 +190,7 @@ static void init_a2dp(void) {
     if (!a2dp_engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(a2dp_engine,&c)!=DSP_OK) return;
-    watcher=dsp_config_watch(config_path(),a2dp_engine);
+    watcher=dsp_config_watch_hook(config_path(),a2dp_engine,0,reload_resampler);
     /* Load the current settings before the first packet, then watch for updates. */
     (void)dsp_config_poll(watcher);
 }
@@ -354,7 +368,8 @@ static void init(void) {
     if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
-    watcher=dsp_config_watch_presets(config_path(),engine);
+    watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler);
+    if (watcher) (void)dsp_config_poll(watcher);
     enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");
     if (enable_hotkey && strcmp(enable_hotkey,"1")==0)
         hotkey=dsp_hotkey_start(hotkey_toggle,NULL);

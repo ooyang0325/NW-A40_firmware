@@ -1287,5 +1287,25 @@ class TestBenchmarkV230Perf(unittest.TestCase):
         )
 
 
+class TestMilestone3UiAndConfig(unittest.TestCase):
+    def test_qml_panel_exposes_m3_controls(self) -> None:
+        qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
+        for token in (
+            'key: "tuning"', "wm1a", "wm1z", "dmpz1",
+            'key: "resampler"', "soxr_hq", "soxr_vhq",
+            'key: "resampler_phase"', "min_phase",
+        ):
+            self.assertIn(token, qml)
+
+    def test_default_ini_contains_m3_defaults(self) -> None:
+        ini = DEFAULT_INI.read_text(encoding="utf-8")
+        self.assertRegex(ini, r"(?m)^tuning=off$")
+        self.assertRegex(ini, r"(?m)^resampler=neon$")
+        self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
+
+    def test_version_is_240(self) -> None:
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.40")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ struct dsp_config_watcher {
     char *path;
     const char *last_path;
     dsp_engine *engine;
+    void (*on_reload)(const dsp_config *);
     dsp_config last;
     time_t mtime;
     long nsec;
@@ -85,6 +86,7 @@ static int config_poll(dsp_config_watcher *w, int refresh) {
         goto done;
     }
     if (dsp_set_config(w->engine,&c)!=DSP_OK) goto done;
+    if (w->on_reload) w->on_reload(&c);
     w->last=c;
     w->last_path=path;
     w->mtime=mtime; w->size=size; w->nsec=nsec; w->initialized=1;
@@ -171,12 +173,13 @@ static void *watch_loop(void *arg) {
 }
 #endif
 
-static dsp_config_watcher *watch(const char *path, dsp_engine *engine, int presets) {
+dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, int presets,
+                                          void (*on_reload)(const dsp_config *)) {
     dsp_config_watcher *w;
     if (!path || !engine) return NULL;
     w=(dsp_config_watcher *)calloc(1,sizeof(*w)); if (!w) return NULL;
     w->path=(char *)malloc(strlen(path)+1); if (!w->path) { free(w); return NULL; }
-    strcpy(w->path,path); w->engine=engine; w->running=1;
+    strcpy(w->path,path); w->engine=engine; w->running=1; w->on_reload=on_reload;
 #ifdef __linux__
     w->refresh_presets=strcmp(path,DSP_CONTENTS_DIR "/custom_dsp.ini")==0 ||
         strcmp(path,DSP_DATA_DIR "/custom_dsp.ini")==0;
@@ -189,8 +192,8 @@ static dsp_config_watcher *watch(const char *path, dsp_engine *engine, int prese
     return w;
 }
 
-dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) { return watch(path,engine,0); }
-dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine) { return watch(path,engine,1); }
+dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,0,NULL); }
+dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,1,NULL); }
 
 void dsp_config_watch_destroy(dsp_config_watcher *w) {
     if (!w) return;
