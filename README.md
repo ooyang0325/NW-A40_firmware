@@ -1,7 +1,7 @@
 # Sony NW-A40 Custom DSP & Firmware Enhancement Suite
 
 [![CI/CD](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.51-gold)](#milestone-roadmap)
+[![Release](https://img.shields.io/badge/Version-v2.60-gold)](#milestone-roadmap)
 [![Target](https://img.shields.io/badge/Target-Sony%20NW--A40%20(MT8590%20ARMv7--hf)-blue)](#target-hardware)
 [![ABI](https://img.shields.io/badge/ABI-Linux%203.10.26%20%7C%20glibc%202.15%20%7C%20NEON-green)](#system-architecture--dsp-pipeline)
 [![Zero Proprietary Binaries](https://img.shields.io/badge/Repo%20Policy-100%25%20Open--Source%20%7C%20Zero%20Sony%20Binaries-orange)](#legal--open-source-compliance)
@@ -205,7 +205,9 @@ flowchart LR
 - [x] **Milestone 4A (`v2.50` – `v2.51`) — USB DAC → BT 發射器、純 `LD_PRELOAD` 24-bit LDAC 與藍牙 AudioAnalyzer 解鎖**：
   - `v2.50`：透過 `FuncMgrServiceFw` 隔離式 `LD_PRELOAD` 掛鉤 `ConnMgrService::SetDeviceHandleRules` 與 `HgrmMediaPlayerApp` 2-byte `ToDac` 解鎖，完整串聯 **PC UAC2 輸入 → Sony System DSP → `libsoxr VHQ/HQ` → Custom DSP → LDAC HQ 990 / aptX HD / aptX / SBC**；並解鎖 USB DAC 設定選單內的藍牙設定與藍牙模式下的 `AudioAnalyzer`（電平表／頻譜／VU 表）。
   - `v2.51`：**100% 純 `LD_PRELOAD` 解鎖真 24-bit / 32-bit LDAC（`S32_LE`）**——於 `SoundServiceFw` 掛鉤 `AudioHalOutA2dpSnk::CollectOutputCapability` 宣告 `S32_LE`（4 bytes），並於 `BtTransmitterService` 掛鉤 `btmtk_a2dp_stream_data_ldac_encoder_init` 傳入 `wlength = 4`（`LDACBT_SMPL_FMT_S32`），讓 LDAC 端到端以 **64-bit Biquad DSP + 32-bit PCM** 直通 `libldacBTBC.so`（非 LDAC 編碼器自動高精度降轉 16-bit 保持相容），同步升級 **26 秒 Cortex-A7 ARMv7-hf QEMU + `RTLD_LOCAL` 服務模擬 CI**。
-- [ ] **Milestone 4B（評估中）— 本機 `.opus` / `.ogg` 解碼原型**：需逆向重建 Sony `WMX_Core` / `DmcCmpClassIf` 與 `GmpMetaParser` 私有 ABI（實驗性 Vendor BT LHDC / Opus-over-A2DP 已止損判定 NO-GO）。
+- [x] **Milestone 4B (`v2.60`) — 本機 `.opus` / `.ogg`（Ogg Vorbis）24-bit Virtual-FLAC VFS 與 Direct Source 面板解鎖**：
+  - 以 100% 純 `LD_PRELOAD`（獨立 `libOggOpusVfs.so`，靜態連結 ARMv7-hf `GLIBC_2.4` `libogg` / `libopus` / `libopusfile` / `libvorbis`）僅注入 `MediaStoreService PlayerService`（含獨立 3-strike `bootcount_mediaplayer` 防護與 `opus_ogg=1` 可逆開關），即時浮點解碼為 RFC 9639 **24-bit 無壓縮 VERBATIM FLAC**（完整保留 `VORBIS_COMMENT` 標籤、`METADATA_BLOCK_PICTURE` 封面、O(1) `SEEKTABLE` 即時拖拉與 per-handle `io_lock` 無縫 Gapless 播放），零 Sony 二進位修改並納入 Layer 3 Cortex-A7 QEMU 端對端 CI。
+  - 修正 `SoundSettingHeader.qml` 層級（`z: 10`），在開啟 **Direct Source（直接來源）** 或 **ClearAudio+** 時仍可直接點按標題列進入 **Custom DSP** 面板調整設定。
 
 ---
 
@@ -218,7 +220,7 @@ flowchart LR
 ### 安裝、查詢狀態與回滾
 
 ```powershell
-# 1. 安裝 v2.51（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
+# 1. 安裝 v2.60（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
 
 # 2. 重開機後，確認 SoundServiceFw / BtTransmitterService 載入狀態、LDAC HQ 與版本號
