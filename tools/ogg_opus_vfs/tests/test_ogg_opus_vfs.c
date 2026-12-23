@@ -176,6 +176,7 @@ static void synth_tests(void)
 #include <fcntl.h>
 #include <ogg/ogg.h>
 #include <opus/opus.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vorbis/vorbisenc.h>
@@ -416,6 +417,63 @@ static void exercise(const char *name, const char *codec, int channels, int rate
     free(data);
 }
 
+typedef struct {
+    int fd;
+    uint8_t *data;
+    size_t bytes, header, buffered;
+} buffered_track;
+
+static void prebuffer(buffered_track *track, const char *name, int channels, int rate)
+{
+    struct stat64 st;
+    uint64_t audio = flac_vfs_total_audio_bytes(SAMPLES, channels, rate);
+    track->fd = open64(name, O_RDONLY);
+    assert(track->fd >= 0);
+    assert(!legacy_stat64(name, &st) && st.st_size > 0 && (uint64_t)st.st_size > audio);
+    track->bytes = (size_t)st.st_size;
+    track->header = track->bytes - (size_t)audio;
+    track->buffered = track->header + (size_t)flac_vfs_frame_offset(1, channels, rate);
+    track->data = malloc(track->bytes);
+    assert(track->data);
+    assert(read(track->fd, track->data, track->buffered) == (ssize_t)track->buffered);
+    assert(check_header(track->data, track->buffered, SAMPLES, channels, rate) == track->header);
+}
+
+static void *prebuffer_vorbis(void *arg)
+{
+    prebuffer(arg, "test.ogg.flac", 1, 44100);
+    check_report("Ogg Vorbis", 1);
+    return NULL;
+}
+
+static void gapless_handover(void)
+{
+    buffered_track opus, vorbis;
+    pthread_t gap_player;
+    size_t frame = flac_vfs_frame_size(1, FLAC_VFS_BLOCK_SIZE, 2, 48000);
+    size_t remaining;
+    uint8_t byte;
+
+    prebuffer(&opus, "test.opus.flac", 2, 48000);
+    check_report("Opus", 1);
+    assert(!pthread_create(&gap_player, NULL, prebuffer_vorbis, &vorbis));
+    assert(!pthread_join(gap_player, NULL));
+
+    assert(read(opus.fd, opus.data + opus.buffered, frame) == (ssize_t)frame);
+    check_report("Opus", 1);
+    assert(!close(opus.fd));
+    check_report("Ogg Vorbis", 1);
+    free(opus.data);
+
+    remaining = vorbis.bytes - vorbis.buffered;
+    assert(read(vorbis.fd, vorbis.data + vorbis.buffered, remaining) == (ssize_t)remaining);
+    assert(read(vorbis.fd, &byte, 1) == 0);
+    check_audio(vorbis.data + vorbis.header, vorbis.bytes - vorbis.header, 1, 44100);
+    assert(!close(vorbis.fd));
+    check_report("Ogg Vorbis", 0);
+    free(vorbis.data);
+}
+
 static void enumerate(int expected)
 {
     int opus = 0, vorbis = 0;
@@ -447,6 +505,7 @@ static void integration(void)
     exercise("test.opus.flac", "Opus", 2, 48000);
     exercise("test.ogg.flac", "Ogg Vorbis", 1, 44100);
     exercise("opus-in-ogg.ogg.flac", "Opus", 2, 48000);
+    gapless_handover();
     fp = fopen("test.opus.flac", "wb");
     assert(fp && fputs("literal", fp) >= 0 && !fclose(fp));
     assert(!legacy_stat64("test.opus.flac", &st) && st.st_size == 7);

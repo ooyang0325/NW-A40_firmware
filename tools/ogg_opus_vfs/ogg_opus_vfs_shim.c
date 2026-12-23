@@ -86,6 +86,9 @@ REAL_FUNCTIONS(DECLARE)
 
 typedef struct handle {
     struct handle *next;
+    pthread_mutex_t io_lock;
+    /* Protected by the table lock, including for unlinked handles. */
+    int refcount, audio_active;
     int fd;
     FILE *stream;
     int eof, error;
@@ -105,10 +108,19 @@ typedef struct {
     uint64_t stamp;
 } metadata_cache;
 
+typedef struct {
+    const char *codec;
+    int sample_rate, channels, active;
+    long bitrate_kbps;
+} codec_report;
+
 static pthread_once_t resolver = PTHREAD_ONCE_INIT;
 static pthread_once_t scope = PTHREAD_ONCE_INIT;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t report_lock = PTHREAD_MUTEX_INITIALIZER;
 static handle *handles, *reported;
+static codec_report pending_report;
+static int report_dirty;
 static metadata_cache cache[CACHE_SIZE];
 static uint64_t cache_clock;
 static int service;
@@ -209,17 +221,18 @@ static int disabled(const char *text)
     return !strcasecmp(text, "0") || !strcasecmp(text, "off") || !strcasecmp(text, "false");
 }
 
-/* Called under lock. Missing/unreadable config defaults to enabled. */
+/* Missing/unreadable config defaults to enabled. */
 static int enabled(void)
 {
     static const char *const switches[] = {"/contents/custom_dsp_off", "/data/custom_dsp/disabled",
                                            "/data/custom_dsp/disabled_mediaplayer"};
     static char last_path[PATH_MAX];
     static struct stat64 last;
-    static int loaded, value = 1;
+    static int loaded, last_value;
     const char *path = getenv("CUSTOM_DSP_CONFIG");
     struct stat64 st;
     unsigned i;
+    int value = 1;
     FILE *fp;
     char line[256];
     if (!service)
@@ -232,15 +245,16 @@ static int enabled(void)
         if (native_stat64(path, &st, 0))
             path = "/data/custom_dsp/custom_dsp.ini";
     }
-    if (native_stat64(path, &st, 0) || !S_ISREG(st.st_mode)) {
-        loaded = 0;
+    if (native_stat64(path, &st, 0) || !S_ISREG(st.st_mode))
         return 1;
-    }
-    if (loaded && !strcmp(path, last_path) && same_file(&st, &last))
+    pthread_mutex_lock(&lock);
+    if (loaded && !strcmp(path, last_path) && same_file(&st, &last)) {
+        value = last_value;
+        pthread_mutex_unlock(&lock);
         return value;
+    }
+    pthread_mutex_unlock(&lock);
     fp = real_fopen(path, "rb");
-    loaded = 0;
-    value = 1;
     if (!fp)
         return value;
     while (fgets(line, sizeof(line), fp)) {
@@ -261,9 +275,12 @@ static int enabled(void)
     }
     real_fclose(fp);
     if (strlen(path) < sizeof(last_path)) {
+        pthread_mutex_lock(&lock);
         strcpy(last_path, path);
         last = st;
+        last_value = value;
         loaded = 1;
+        pthread_mutex_unlock(&lock);
     }
     return value;
 }
@@ -286,9 +303,7 @@ static int promote(DIR *dir, const char *name, unsigned type, size_t capacity)
     len = strlen(name);
     if (len + 5u >= capacity || len + 5u >= sizeof(candidate))
         return 0;
-    pthread_mutex_lock(&lock);
     yes = enabled();
-    pthread_mutex_unlock(&lock);
     if (yes) {
         memcpy(candidate, name, len);
         memcpy(candidate + len, ".flac", 6);
@@ -366,30 +381,59 @@ static int prepare(handle *h, const char *path)
     return 0;
 }
 
-static int virtual_stat(const char *path, char real[PATH_MAX], struct stat64 *st)
+/* Called under lock. Returns a match or the replacement slot. */
+static metadata_cache *cache_slot(const char *path, const struct stat64 *st, int *found)
 {
     metadata_cache *oldest = cache;
-    handle temp = {0};
     unsigned i;
-    if (!resolve_path(path, real, st))
-        return 0;
     for (i = 0; i < CACHE_SIZE; ++i) {
         metadata_cache *entry = &cache[i];
-        if (entry->path && !strcmp(real, entry->path) && same_file(st, &entry->source)) {
-            entry->stamp = ++cache_clock;
-            st->st_size = (off64_t)entry->size;
-            return 1;
+        if (entry->path && !strcmp(path, entry->path) && same_file(st, &entry->source)) {
+            *found = 1;
+            return entry;
         }
         if (entry->stamp < oldest->stamp)
             oldest = entry;
     }
+    *found = 0;
+    return oldest;
+}
+
+static int virtual_stat(const char *path, char real[PATH_MAX], struct stat64 *st)
+{
+    metadata_cache *entry;
+    handle temp = {0};
+    char *copy, *evicted = NULL;
+    int found;
+    if (!resolve_path(path, real, st))
+        return 0;
+    pthread_mutex_lock(&lock);
+    entry = cache_slot(real, st, &found);
+    if (found) {
+        entry->stamp = ++cache_clock;
+        st->st_size = (off64_t)entry->size;
+    }
+    pthread_mutex_unlock(&lock);
+    if (found)
+        return 1;
     if (prepare(&temp, real))
         return 0;
-    free(oldest->path);
-    oldest->path = strdup(real);
-    oldest->source = *st;
-    oldest->stamp = ++cache_clock;
-    oldest->size = temp.size;
+    copy = strdup(real);
+    if (copy) {
+        pthread_mutex_lock(&lock);
+        entry = cache_slot(real, st, &found);
+        if (!found) {
+            evicted = entry->path;
+            entry->path = copy;
+            entry->source = *st;
+            entry->size = temp.size;
+            copy = NULL;
+        }
+        entry->stamp = ++cache_clock;
+        pthread_mutex_unlock(&lock);
+    }
+    free(evicted);
+    free(copy);
     st->st_size = (off64_t)temp.size;
     release(&temp);
     return 1;
@@ -401,9 +445,7 @@ static int lookup_stat(const char *path, struct stat64 *st)
     int found, saved = errno;
     if (!service)
         return 0;
-    pthread_mutex_lock(&lock);
     found = virtual_stat(path, real, st);
-    pthread_mutex_unlock(&lock);
     errno = saved;
     return found;
 }
@@ -491,6 +533,54 @@ static handle *find_stream(FILE *fp)
     return h;
 }
 
+static handle *acquire_fd(int fd)
+{
+    handle *h;
+    pthread_mutex_lock(&lock);
+    h = find_fd(fd);
+    if (h) ++h->refcount;
+    pthread_mutex_unlock(&lock);
+    return h;
+}
+
+static handle *acquire_stream(FILE *fp)
+{
+    handle *h;
+    pthread_mutex_lock(&lock);
+    h = find_stream(fp);
+    if (h) ++h->refcount;
+    pthread_mutex_unlock(&lock);
+    return h;
+}
+
+static void release_ref(handle *h)
+{
+    int last, saved = errno;
+    pthread_mutex_lock(&lock);
+    last = --h->refcount == 0;
+    pthread_mutex_unlock(&lock);
+    if (last) {
+        release(h);
+        pthread_mutex_destroy(&h->io_lock);
+        free(h);
+    }
+    errno = saved;
+}
+
+static void unlock_io(handle *h)
+{
+    pthread_mutex_unlock(&h->io_lock);
+    release_ref(h);
+}
+
+static void insert_handle(handle *h)
+{
+    pthread_mutex_lock(&lock);
+    h->next = handles;
+    handles = h;
+    pthread_mutex_unlock(&lock);
+}
+
 static handle *create_handle(const char *path, int flags, const char *mode)
 {
     char real[PATH_MAX];
@@ -501,10 +591,13 @@ static handle *create_handle(const char *path, int flags, const char *mode)
     h = calloc(1, sizeof(*h));
     if (!h)
         return NULL;
-    if (prepare(h, real)) {
+    if (pthread_mutex_init(&h->io_lock, NULL)) {
         free(h);
         return NULL;
     }
+    h->refcount = 1;
+    if (prepare(h, real))
+        goto fail_mutex;
     h->fd = real_open("/dev/null", O_RDONLY | (flags & (O_CLOEXEC | O_NONBLOCK)));
     if (h->fd < 0)
         goto fail;
@@ -516,11 +609,11 @@ static handle *create_handle(const char *path, int flags, const char *mode)
         }
     }
     h->source = st;
-    h->next = handles;
-    handles = h;
     return h;
 fail:
     release(h);
+fail_mutex:
+    pthread_mutex_destroy(&h->io_lock);
     free(h);
     return NULL;
 }
@@ -535,11 +628,11 @@ static int virtual_open(const char *path, int flags)
     handle *h;
     int fd = -1, saved = errno;
     if (service && !(flags & (O_ACCMODE | O_CREAT | O_DIRECTORY | O_PATH | O_TRUNC))) {
-        pthread_mutex_lock(&lock);
         h = create_handle(path, flags, NULL);
-        if (h)
+        if (h) {
             fd = h->fd;
-        pthread_mutex_unlock(&lock);
+            insert_handle(h);
+        }
     }
     errno = saved;
     return fd;
@@ -573,16 +666,16 @@ EXPORT int name(const char *path, int flags) \
 OPEN_2_HOOK(__open_2)
 OPEN_2_HOOK(__open64_2)
 
-static int report(handle *h, int active)
+static int report(const codec_report *state)
 {
-    const ogg_opus_dec *d = &h->decoder;
     char output[192];
     char path[] = REPORT ".tmp.XXXXXX";
     int saved = errno, fd, n, published = 0;
     n = snprintf(output, sizeof(output),
                  "{\"active\":%s,\"codec\":\"%s\",\"sample_rate\":%d,\"channels\":%d,"
                  "\"bits\":24,\"bitrate_kbps\":%ld}\n",
-                 active ? "true" : "false", d->codec, d->sample_rate, d->channels, d->bitrate_kbps);
+                 state->active ? "true" : "false", state->codec, state->sample_rate,
+                 state->channels, state->bitrate_kbps);
     if (n > 0 && (size_t)n < sizeof(output)) {
         fd = mkstemp(path);
         if (fd >= 0) {
@@ -596,6 +689,51 @@ static int report(handle *h, int active)
     }
     errno = saved;
     return published;
+}
+
+/* Called under lock. The decoder's codec name is a string literal. */
+static void queue_report(const handle *h, int active)
+{
+    const ogg_opus_dec *d = &h->decoder;
+    pending_report = (codec_report){d->codec, d->sample_rate, d->channels, active, d->bitrate_kbps};
+    report_dirty = 1;
+}
+
+static void publish_report(void)
+{
+    codec_report state;
+    int dirty;
+    /* Serialize snapshot and rename so an older update cannot overwrite a handover. */
+    pthread_mutex_lock(&report_lock);
+    pthread_mutex_lock(&lock);
+    state = pending_report;
+    dirty = report_dirty;
+    report_dirty = 0;
+    pthread_mutex_unlock(&lock);
+    if (dirty && !report(&state)) {
+        pthread_mutex_lock(&lock);
+        report_dirty = 1;
+        pthread_mutex_unlock(&lock);
+    }
+    pthread_mutex_unlock(&report_lock);
+}
+
+static void mark_audio_active(handle *h)
+{
+    int publish = 0;
+    pthread_mutex_lock(&lock);
+    /* An in-flight read can finish after close, even if its fd was reused. */
+    if (find_fd(h->fd) == h) {
+        h->audio_active = 1;
+        if (reported != h) {
+            reported = h;
+            queue_report(h, 1);
+        }
+        publish = report_dirty;
+    }
+    pthread_mutex_unlock(&lock);
+    if (publish)
+        publish_report();
 }
 
 static ssize_t transfer(handle *h, void *dst, size_t count, uint64_t offset)
@@ -634,8 +772,8 @@ static ssize_t transfer(handle *h, void *dst, size_t count, uint64_t offset)
                 h->frame_len = flac_vfs_encode_frame_24(index, nsamples, d->channels,
                     d->sample_rate, h->pcm, h->frame, FLAC_VFS_MAX_FRAME);
                 h->cached_frame = index;
-                if (reported != h && report(h, 1))
-                    reported = h;
+                if (h->frame_len)
+                    mark_audio_active(h);
             }
             data = h->frame;
             in = (size_t)(audio - base);
@@ -657,18 +795,18 @@ static ssize_t transfer(handle *h, void *dst, size_t count, uint64_t offset)
 EXPORT ssize_t read(int fd, void *dst, size_t count)
 {
     handle *h;
-    ssize_t n = -1;
+    ssize_t n;
     init();
     if (!service)
         return real_read(fd, dst, count);
-    pthread_mutex_lock(&lock);
-    h = find_fd(fd);
-    if (h) {
-        n = transfer(h, dst, count, h->offset);
-        if (n > 0) h->offset += (uint64_t)n;
-    }
-    pthread_mutex_unlock(&lock);
-    return h ? n : real_read(fd, dst, count);
+    h = acquire_fd(fd);
+    if (!h)
+        return real_read(fd, dst, count);
+    pthread_mutex_lock(&h->io_lock);
+    n = transfer(h, dst, count, h->offset);
+    if (n > 0) h->offset += (uint64_t)n;
+    unlock_io(h);
+    return n;
 }
 
 EXPORT ssize_t __read_chk(int fd, void *dst, size_t count, size_t capacity)
@@ -684,14 +822,13 @@ EXPORT ssize_t name(int fd, void *dst, size_t count, type offset) \
     handle *h; ssize_t n = -1; \
     init(); \
     if (!service) return real_##name(fd, dst, count, offset); \
-    pthread_mutex_lock(&lock); \
-    h = find_fd(fd); \
-    if (h) { \
-        if (offset < 0) errno = EINVAL; \
-        else n = transfer(h, dst, count, (uint64_t)offset); \
-    } \
-    pthread_mutex_unlock(&lock); \
-    return h ? n : real_##name(fd, dst, count, offset); \
+    h = acquire_fd(fd); \
+    if (!h) return real_##name(fd, dst, count, offset); \
+    pthread_mutex_lock(&h->io_lock); \
+    if (offset < 0) errno = EINVAL; \
+    else n = transfer(h, dst, count, (uint64_t)offset); \
+    unlock_io(h); \
+    return n; \
 }
 PREAD_HOOK(pread, off_t)
 PREAD_HOOK(pread64, off64_t)
@@ -719,14 +856,15 @@ static int64_t seek_to(handle *h, int64_t offset, int whence, uint64_t max)
 #define LSEEK_HOOK(name, type) \
 EXPORT type name(int fd, type offset, int whence) \
 { \
-    handle *h; type pos = -1; \
+    handle *h; type pos; \
     init(); \
     if (!service) return real_##name(fd, offset, whence); \
-    pthread_mutex_lock(&lock); \
-    h = find_fd(fd); \
-    if (h) pos = (type)seek_to(h, offset, whence, sizeof(type) == 4 ? INT32_MAX : INT64_MAX); \
-    pthread_mutex_unlock(&lock); \
-    return h ? pos : real_##name(fd, offset, whence); \
+    h = acquire_fd(fd); \
+    if (!h) return real_##name(fd, offset, whence); \
+    pthread_mutex_lock(&h->io_lock); \
+    pos = (type)seek_to(h, offset, whence, sizeof(type) == 4 ? INT32_MAX : INT64_MAX); \
+    unlock_io(h); \
+    return pos; \
 }
 LSEEK_HOOK(lseek, off_t)
 LSEEK_HOOK(lseek64, off64_t)
@@ -770,13 +908,14 @@ static int resize_fd_stat64(handle *h, struct stat64 *st)
 #define FSTAT_HOOK(name, type, convert) \
 EXPORT int name(int fd, struct type *st) \
 { \
-    handle *h; int result = -1; \
+    handle *h; int result; \
     init(); \
     if (!service) return native_##name(fd, st); \
-    pthread_mutex_lock(&lock); h = find_fd(fd); \
-    if (h) result = convert(h, st); \
-    pthread_mutex_unlock(&lock); \
-    return h ? result : native_##name(fd, st); \
+    h = acquire_fd(fd); \
+    if (!h) return native_##name(fd, st); \
+    result = convert(h, st); \
+    release_ref(h); \
+    return result; \
 }
 FSTAT_HOOK(fstat, stat, resize_fd_stat)
 FSTAT_HOOK(fstat64, stat64, resize_fd_stat64)
@@ -784,43 +923,47 @@ FSTAT_HOOK(fstat64, stat64, resize_fd_stat64)
 #define FXSTAT_HOOK(name, type, convert) \
 EXPORT int name(int version, int fd, struct type *st) \
 { \
-    handle *h; int result = -1; \
+    handle *h; int result; \
     init(); \
     if (!service) return real_##name(version, fd, st); \
-    pthread_mutex_lock(&lock); h = find_fd(fd); \
+    h = acquire_fd(fd); \
+    result = real_##name(version, fd, st); \
     if (h) { \
-        result = real_##name(version, fd, st); \
         if (!result) result = convert(h, st); \
+        release_ref(h); \
     } \
-    pthread_mutex_unlock(&lock); \
-    return h ? result : real_##name(version, fd, st); \
+    return result; \
 }
 FXSTAT_HOOK(__fxstat, stat, resize_fd_stat)
 FXSTAT_HOOK(__fxstat64, stat64, resize_fd_stat64)
 
-static void remove_handle(handle *h)
+/* Called under lock. The closer takes ownership of the table reference. */
+static int remove_handle(handle *h)
 {
-    handle **entry = &handles;
+    handle **entry = &handles, *next;
     while (*entry != h)
         entry = &(*entry)->next;
     *entry = h->next;
-    if (reported == h) {
-        report(h, 0);
-        reported = NULL;
-    }
-    release(h);
-    free(h);
+    if (reported != h)
+        return 0;
+    for (next = handles; next && !next->audio_active; next = next->next) {}
+    reported = next;
+    queue_report(next ? next : h, next != NULL);
+    return 1;
 }
 
 EXPORT int close(int fd)
 {
     handle *h;
+    int publish = 0;
     init();
     if (service) {
         pthread_mutex_lock(&lock);
         h = find_fd(fd);
-        if (h) remove_handle(h);
+        if (h) publish = remove_handle(h);
         pthread_mutex_unlock(&lock);
+        if (publish) publish_report();
+        if (h) release_ref(h);
     }
     return real_close(fd);
 }
@@ -831,10 +974,11 @@ static FILE *virtual_fopen(const char *path, const char *mode)
     handle *h;
     int saved = errno;
     if (service && mode[0] == 'r' && !strchr(mode, '+')) {
-        pthread_mutex_lock(&lock);
         h = create_handle(path, strchr(mode, 'e') ? O_CLOEXEC : 0, mode);
-        if (h) fp = h->stream;
-        pthread_mutex_unlock(&lock);
+        if (h) {
+            fp = h->stream;
+            insert_handle(h);
+        }
     }
     errno = saved;
     return fp;
@@ -857,9 +1001,10 @@ EXPORT size_t fread(void *dst, size_t size, size_t count, FILE *fp)
     size_t result = 0;
     init();
     if (!service) return real_fread(dst, size, count, fp);
-    pthread_mutex_lock(&lock);
-    h = find_stream(fp);
-    if (h && size && count) {
+    h = acquire_stream(fp);
+    if (!h) return real_fread(dst, size, count, fp);
+    pthread_mutex_lock(&h->io_lock);
+    if (size && count) {
         if (count > SIZE_MAX / size) {
             errno = EOVERFLOW;
             h->error = 1;
@@ -876,8 +1021,8 @@ EXPORT size_t fread(void *dst, size_t size, size_t count, FILE *fp)
             }
         }
     }
-    pthread_mutex_unlock(&lock);
-    return h ? result : real_fread(dst, size, count, fp);
+    unlock_io(h);
+    return result;
 }
 
 EXPORT size_t __fread_chk(void *dst, size_t capacity, size_t size, size_t count, FILE *fp)
@@ -890,13 +1035,15 @@ EXPORT size_t __fread_chk(void *dst, size_t capacity, size_t size, size_t count,
 #define FSEEK_HOOK(name, type) \
 EXPORT int name(FILE *fp, type offset, int whence) \
 { \
-    handle *h; int result = -1; \
+    handle *h; int result; \
     init(); \
     if (!service) return real_##name(fp, offset, whence); \
-    pthread_mutex_lock(&lock); h = find_stream(fp); \
-    if (h) result = seek_to(h, offset, whence, sizeof(type) == 4 ? INT32_MAX : INT64_MAX) < 0 ? -1 : 0; \
-    pthread_mutex_unlock(&lock); \
-    return h ? result : real_##name(fp, offset, whence); \
+    h = acquire_stream(fp); \
+    if (!h) return real_##name(fp, offset, whence); \
+    pthread_mutex_lock(&h->io_lock); \
+    result = seek_to(h, offset, whence, sizeof(type) == 4 ? INT32_MAX : INT64_MAX) < 0 ? -1 : 0; \
+    unlock_io(h); \
+    return result; \
 }
 FSEEK_HOOK(fseek, long)
 FSEEK_HOOK(fseeko, off_t)
@@ -908,13 +1055,13 @@ EXPORT type name(FILE *fp) \
     handle *h; type result = -1; \
     init(); \
     if (!service) return real_##name(fp); \
-    pthread_mutex_lock(&lock); h = find_stream(fp); \
-    if (h) { \
-        if (h->offset > (uint64_t)(sizeof(type) == 4 ? INT32_MAX : INT64_MAX)) errno = EOVERFLOW; \
-        else result = (type)h->offset; \
-    } \
-    pthread_mutex_unlock(&lock); \
-    return h ? result : real_##name(fp); \
+    h = acquire_stream(fp); \
+    if (!h) return real_##name(fp); \
+    pthread_mutex_lock(&h->io_lock); \
+    if (h->offset > (uint64_t)(sizeof(type) == 4 ? INT32_MAX : INT64_MAX)) errno = EOVERFLOW; \
+    else result = (type)h->offset; \
+    unlock_io(h); \
+    return result; \
 }
 FTELL_HOOK(ftell, long)
 FTELL_HOOK(ftello, off_t)
@@ -923,13 +1070,15 @@ FTELL_HOOK(ftello64, off64_t)
 #define STREAM_QUERY(name, field) \
 EXPORT int name(FILE *fp) \
 { \
-    handle *h; int result = 0; \
+    handle *h; int result; \
     init(); \
     if (!service) return real_##name(fp); \
-    pthread_mutex_lock(&lock); h = find_stream(fp); \
-    if (h) result = h->field; \
-    pthread_mutex_unlock(&lock); \
-    return h ? result : real_##name(fp); \
+    h = acquire_stream(fp); \
+    if (!h) return real_##name(fp); \
+    pthread_mutex_lock(&h->io_lock); \
+    result = h->field; \
+    unlock_io(h); \
+    return result; \
 }
 STREAM_QUERY(feof, eof)
 STREAM_QUERY(ferror, error)
@@ -938,14 +1087,13 @@ STREAM_QUERY(fileno, fd)
 #define STREAM_RESET(name, action) \
 EXPORT void name(FILE *fp) \
 { \
-    handle *h = NULL; \
+    handle *h; \
     init(); \
-    if (service) { \
-        pthread_mutex_lock(&lock); h = find_stream(fp); \
-        if (h) { action; h->error = h->eof = 0; } \
-        pthread_mutex_unlock(&lock); \
-    } \
-    if (!h) real_##name(fp); \
+    h = service ? acquire_stream(fp) : NULL; \
+    if (!h) { real_##name(fp); return; } \
+    pthread_mutex_lock(&h->io_lock); \
+    action; h->error = h->eof = 0; \
+    unlock_io(h); \
 }
 STREAM_RESET(rewind, h->offset = 0)
 STREAM_RESET(clearerr, (void)0)
@@ -953,12 +1101,15 @@ STREAM_RESET(clearerr, (void)0)
 EXPORT int fclose(FILE *fp)
 {
     handle *h;
+    int publish = 0;
     init();
     if (service) {
         pthread_mutex_lock(&lock);
         h = find_stream(fp);
-        if (h) remove_handle(h);
+        if (h) publish = remove_handle(h);
         pthread_mutex_unlock(&lock);
+        if (publish) publish_report();
+        if (h) release_ref(h);
     }
     return real_fclose(fp);
 }
