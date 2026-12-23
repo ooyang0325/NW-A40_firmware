@@ -7,14 +7,14 @@ ARMFLAGS = -O3 -fno-math-errno -fno-trapping-math -march=armv7-a -mfpu=neon-vfpv
 CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c
 SHIM = alsa_hook_shim.c srconv_neon.c
 ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
-ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1
-ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
+ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1 stubs/libm.so.6
+ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt stubs/libm)
 
 ifneq ($(strip $(LIBSOXR_DIR)),)
 ARM_SOXR_FLAGS = -DHAVE_LIBSOXR -I"$(LIBSOXR_DIR)/include"
 ARM_SOXR_LIBS = "$(LIBSOXR_DIR)/lib/libsoxr.a"
 ARM_SOXR_TEST_FLAGS = -DDSP_TEST_SRCONV -DDSP_TEST_SRCONV_STANDALONE
-ARM_SOXR_HOOK_FLAGS = -lm -Wl,--exclude-libs,libsoxr.a
+ARM_SOXR_HOOK_FLAGS = -Lstubs -lm -Wl,--exclude-libs,libsoxr.a
 endif
 
 ifneq ($(strip $(LIBSOXR_HOST_DIR)),)
@@ -38,13 +38,14 @@ linux-test:
 	CUSTOM_DSP_CONFIG=/dev/null LD_LIBRARY_PATH="$$PWD/tests/mock" ./tests/test_custom_dsp_host
 
 armv7-hf: $(ARM_STUB_LINKS)
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -lm $(ARM_LIBS) -o libCustomDsp.so
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -Lstubs -lm $(ARM_LIBS) -o libCustomDsp.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) -D_GNU_SOURCE -shared $(SHIM) $(ARM_SOXR_LIBS) $(ARM_SOXR_HOOK_FLAGS) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) $(ARM_SOXR_TEST_FLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp $(ARM_SOXR_LIBS) -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) $(ARM_SOXR_TEST_FLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp $(ARM_SOXR_LIBS) -Lstubs -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
 
 stubs/libpthread.so: stubs/libpthread.so.0
 stubs/libdl.so: stubs/libdl.so.2
 stubs/librt.so: stubs/librt.so.1
+stubs/libm.so: stubs/libm.so.6
 
 $(ARM_STUB_LINKS):
 	ln -sf $(notdir $<) $@
@@ -52,6 +53,7 @@ $(ARM_STUB_LINKS):
 stubs/libpthread.so.0: stubs/libpthread_stub.c stubs/libpthread.map Makefile
 stubs/libdl.so.2: stubs/libdl_stub.c stubs/libdl.map Makefile
 stubs/librt.so.1: stubs/librt_stub.c stubs/librt.map Makefile
+stubs/libm.so.6: stubs/libm_stub.c stubs/libm.map Makefile
 
 $(ARM_STUBS):
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -shared -nostdlib -Wl,-soname,$(@F) -Wl,--version-script=$(patsubst %_stub.c,%.map,$<) $< -o $@
