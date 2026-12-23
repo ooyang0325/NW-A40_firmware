@@ -65,6 +65,11 @@ jobs:
         run: |
           /usr/bin/python3 tests/verify_arm_abi.py
 
+      - name: Test, build and verify ARMv7-hf logwrapper
+        run: |
+          make -C tools/logwrapper host-test armv7-hf ARM_CC=arm-linux-gnueabihf-gcc
+          /usr/bin/python3 tools/custom_dsp/tests/verify_arm_abi.py ../logwrapper/logwrapper
+
       - name: Package ARMv7 NEON DSP artifacts and SHA-256 checksums
         run: |
           mkdir -p dist/custom_dsp_armv7hf
@@ -72,8 +77,9 @@ jobs:
              tools/custom_dsp/libCustomDspHook.so \
              tools/custom_dsp/tests/test_custom_dsp_arm \
              tools/custom_dsp/README.md \
+             tools/logwrapper/logwrapper \
              dist/custom_dsp_armv7hf/
-          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm > SHA256SUMS.txt)
+          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm logwrapper > SHA256SUMS.txt)
           cat dist/custom_dsp_armv7hf/SHA256SUMS.txt
 
       - name: Upload ARMv7 NEON DSP build artifacts

@@ -22,7 +22,7 @@ make arm-verify                           # Python pyelftools ABI check
 ```
 
 `armv7-hf` emits `libCustomDsp.so` (core) and `libCustomDspHook.so` (optional
-ALSA/Bluetooth `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` linked against the
+ALSA/Bluetooth/resampler `LD_PRELOAD` shim), plus `tests/test_custom_dsp_arm` linked against the
 core. Push the executable and `libCustomDsp.so` together to the same directory
 on the device, or retain the build's `tests/` layout. Both libraries are built
 with ARMv7-A, NEON-VFPv4 and hard-float.
@@ -35,6 +35,47 @@ dynamic loader, and `clock_gettime` imports bound to the original
 newer sysroots. Never package, install, or load anything from `stubs/` on the
 device; the firmware supplies the real libraries. `arm-verify` checks the
 version requirements and the provider of each such import in all three ARM ELFs.
+When adding a pthread import, update the pthread stub source, version script, and
+verifier's expected-provider table together.
+
+### Sony sample-rate conversion
+
+The MrWalkman A50-port ELFs both call the unversioned, default-visible
+`SRConv_RateConvert` export through an `R_ARM_JUMP_SLOT`. Neither ELF has
+`DT_SYMBOLIC` or `DF_SYMBOLIC`.
+
+| Library | Thumb symbol | Internal call | ARM PLT entry | GOT slot |
+| --- | --- | --- | --- | --- |
+| `libSoundServiceFw.so` | `0x148c21` | `BLX` at `0x10c38e` | `0x5c720` | `0x2bee20` |
+| `libaudiohal-a2dpsnksingletrack.so` | `0x29901` | `BLX` at `0x2acea` | `0x13a60` | `0x30fd4` |
+
+Bluetooth's `0x29c9d` is `SRConv_RateConvertFlush`, called at `0x2aec8`
+through PLT `0x13a6c`. Flush stays in Sony's library. The hook shares Sony's
+152-byte ARM state so that init, conversion, and flush see the same history.
+The ABI passes input and output PCM pointers, signed input-frame count, an
+output-frame count pointer, and the state pointer; the return value is status.
+
+The state holds the reduced ratio at `0x08/0x0c`, channel count at `0x10`,
+filter half-length/padded taps/history length at `0x18/0x1c/0x20`,
+carried phase and scaled input count at `0x2c/0x30`, maximum input and filter
+mode at `0x34/0x38`, input/output callbacks at `0x54/0x58`, and forward/NEON
+coefficient tables at `0x68/0x90`. The two channel slots for each of the
+delay, input, and output planes start at `0x70`, `0x78`, and `0x80`.
+These are sliding delay lines, not ring buffers.
+
+Every output advances by the reduced downsampling step; a phase wrap advances
+the input index by one extra sample. A short block can produce no output.
+After each block, the converter compacts each channel's history and saves the
+phase for the next call. The equal-rate path only calls the original PCM
+callbacks. Mode 2 instead uses two coefficient phases per output.
+
+The original VFP path starts each eight-tap block with a rounded multiply,
+then accumulates with fused multiply-add. The NEON path uses the original
+reverse rows and non-fused four-lane MAC, with the original lane reduction.
+`SRConv_Init` pads the rows to eight taps, so there is no separate scalar tap
+tail to process. The two paths need not round identically to each other;
+the host test checks their mathematical agreement on padded odd-length and
+even-length filters. Static PLT verification does not exercise device loading.
 
 ## API and integration
 

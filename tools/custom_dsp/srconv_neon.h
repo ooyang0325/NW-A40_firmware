@@ -1,0 +1,30 @@
+#ifndef SRCONV_NEON_H
+#define SRCONV_NEON_H
+
+#include <stdint.h>
+
+typedef int32_t (*srconv_io_fn)(const void *, void *, int32_t, int32_t);
+
+/* ARM EABI layout shared by the two Sony DSOs. Pointers are native-sized in tests. */
+struct srconv_state {
+    int32_t input_rate, output_rate, up, down, channels;
+    int32_t cutoff, half_length, taps, history;
+    int32_t configured_frames, input_capacity, phase, input_units, max_frames, mode;
+    int32_t allocated_bytes, has_handle, initialized;
+    int32_t reserved[3];
+    srconv_io_fn load, store;
+    int32_t filter_design[2];
+    float *coefficients;
+    const float **forward;
+    float *scratch;
+    float *delay[2], *input[2], *output[2];
+    int32_t neon;
+    float *reversed_coefficients;
+    const float **reverse;
+    int32_t planar_copy;
+};
+
+int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
+                          int32_t *produced, struct srconv_state *state);
+
+#endif

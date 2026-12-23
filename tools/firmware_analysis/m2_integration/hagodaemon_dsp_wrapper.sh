@@ -45,6 +45,11 @@ fi
 if [ "$dsp_service" = bt ]; then
     BOOTCOUNT_FILE="${STATE_DIR}/bootcount_bt"
     SERVICE_DISABLED="${STATE_DIR}/disabled_bt"
+    (
+        for pid in $(busybox pidof mtkbt); do
+            busybox chrt -f -p 45 "$pid" || true
+        done
+    ) </dev/null >/dev/null 2>&1 &
 fi
 
 # Kill-switch checks

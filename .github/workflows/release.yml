@@ -9,7 +9,7 @@ on:
         description: 'Sony N.NN version for packaging (no publication)'
         type: string
         required: true
-        default: '2.30'
+        default: '2.31'
 
 permissions: {}
 
@@ -17,6 +17,7 @@ env:
   M1: tools/firmware_analysis/m1_v221_ui_bt
   M2: tools/firmware_analysis/m2_integration
   DSP: tools/custom_dsp
+  LOGWRAPPER: tools/logwrapper
 
 jobs:
   build-dsp-armv7:
@@ -62,6 +63,10 @@ jobs:
           make linux-test
           make armv7-hf ARM_CC=arm-linux-gnueabihf-gcc
           /usr/bin/python3 tests/verify_arm_abi.py
+      - name: Test, build and verify ARMv7-hf logwrapper
+        run: |
+          make -C "$LOGWRAPPER" host-test armv7-hf ARM_CC=arm-linux-gnueabihf-gcc
+          /usr/bin/python3 "$DSP/tests/verify_arm_abi.py" ../logwrapper/logwrapper
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dsp-armv7hf
@@ -69,6 +74,7 @@ jobs:
             tools/custom_dsp/libCustomDsp.so
             tools/custom_dsp/libCustomDspHook.so
             tools/custom_dsp/tests/test_custom_dsp_arm
+            tools/logwrapper/logwrapper
           if-no-files-found: error
 
   test-installer-tools:
@@ -116,15 +122,18 @@ jobs:
           [[ "$version" =~ ^[0-9]\.[0-9]{2}$ ]] || { echo 'Expected version N.NN'; exit 1; }
           root="nw-a40-custom-dsp-$version"
           stage="release-stage/$root"
-          mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" release-assets
+          mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" "$stage/$LOGWRAPPER" release-assets
           printf '%s\n' "$version" > "$stage/$M2/VERSION"
           cp "$M1/patch_v221_bt_ui.py" "$stage/$M1/"
           cp "$M2"/{README.md,deploy_m2_adb.py,patch_m2_dsp_ui.py,release_leak_scan.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
           cp "$M2"/launchers/{install_custom_dsp,rollback_custom_dsp,status_custom_dsp,run_custom_dsp}.bat "$stage/$M2/launchers/"
-          install -m 755 release-dsp/libCustomDsp.so release-dsp/libCustomDspHook.so "$stage/$DSP/"
-          install -m 755 release-dsp/tests/test_custom_dsp_arm "$stage/$DSP/tests/"
+          install -m 755 "release-dsp/$DSP/libCustomDsp.so" "release-dsp/$DSP/libCustomDspHook.so" "$stage/$DSP/"
+          install -m 755 "release-dsp/$DSP/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
+          install -m 755 "release-dsp/$LOGWRAPPER/logwrapper" "$stage/$LOGWRAPPER/"
           cp "$DSP/README.md" "$stage/$DSP/"
+          (cd "$stage" && sha256sum "$DSP/libCustomDsp.so" "$DSP/libCustomDspHook.so" \
+            "$DSP/tests/test_custom_dsp_arm" "$LOGWRAPPER/logwrapper" > SHA256SUMS.txt)
           python3 -B "$M2/release_leak_scan.py" --target release-stage
           zipfile="$root-win-portable.zip"
           tarfile="$root-linux-macos.tar.gz"

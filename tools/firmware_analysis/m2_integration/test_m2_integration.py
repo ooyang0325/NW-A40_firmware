@@ -21,7 +21,7 @@ import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
 from typing import List
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 M2_DIR = Path(__file__).resolve().parent
 REPO_ROOT = M2_DIR.parents[2]
@@ -190,6 +190,29 @@ class TestWrapperScript(unittest.TestCase):
         res = self._run_wrapper(["BtCommonService", "BtTransmitterService", "sub_sm"])
         self.assertTrue(res["LD_PRELOAD"].endswith("/system/vendor/sony/lib/libCustomDspHook.so"))
         self.assertTrue(res["CUSTOM_DSP_CONFIG"].endswith("/data/custom_dsp/custom_dsp.ini"))
+
+    def test_bt_transmitter_promotes_all_mtkbt_pids_even_if_chrt_fails(self) -> None:
+        busybox = self.sandbox / "busybox"
+        busybox.write_text(
+            "#!/bin/sh\n"
+            "case \"$*\" in\n"
+            "  'pidof mtkbt') echo '123 456';;\n"
+            "  'chrt -f -p 45 '*) echo \"$*\" >> \"$CUSTOM_DSP_ROOT/rt.txt\"; exit 1;;\n"
+            "esac\n",
+            encoding="utf-8", newline="\n",
+        )
+        busybox.chmod(0o755)
+        env = {"PATH": str(self.sandbox) + os.pathsep + os.environ["PATH"]}
+        self.hook_lib.unlink()
+        args = ["BtCommonService", "BtTransmitterService", "sub_sm"]
+        self.assertEqual(self._run_wrapper(args, env)["ARGS"], " ".join(args))
+        expected = ["chrt -f -p 45 123", "chrt -f -p 45 456"]
+        result = self.sandbox / "rt.txt"
+        for _ in range(100):
+            if result.exists() and result.read_text().splitlines() == expected:
+                break
+            time.sleep(0.02)
+        self.assertEqual(result.read_text().splitlines(), expected)
 
     def test_only_media_player_launch_path_exports_xhr_flags(self) -> None:
         for args in (["appmgrservice", "sub_sm"], ["HgrmMediaPlayerApp"]):
@@ -467,7 +490,7 @@ class TestDeployM2Adb(unittest.TestCase):
         proc = subprocess.run([sys.executable, str(DEPLOY_PY), "--help"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
         for flag in ("--install", "--uninstall", "--rollback", "--status", "--test-arm",
-                     "--force-config", "--skip-preflight", "--version"):
+                     "--force-config", "--skip-preflight", "--version", "--logwrapper"):
             self.assertIn(flag, proc.stdout)
 
     def test_force_config_requires_install(self) -> None:
@@ -528,7 +551,7 @@ class TestDeployM2Adb(unittest.TestCase):
                         self.assertEqual(arm.call_count, int(fault == "runtime"))
 
     def run_install(self, existing=(), force_config=False, has_contents=True,
-                    reinstall=False, rollback=False, actual_version="2.30",
+                    reinstall=False, rollback=False, actual_version=None,
                     remount_error="", sync_error="", fail_verification=False) -> List[str]:
         expected_hashes = {
             deploy_m2_adb.DEVICE_CORE_SO: deploy_m2_adb.sha256_file(CUSTOM_DSP_DIR / "libCustomDsp.so"),
@@ -625,8 +648,9 @@ class TestDeployM2Adb(unittest.TestCase):
             patcher.assert_called_once_with(original)
         self.assertEqual(rc, 0)
         self.assertEqual(files[prop_backup], original_prop)
-        self.assertEqual(files[prop].count(f"ro.sony.version={actual_version}".encode()), 2)
-        self.assertEqual(files[prop].count(f"ro.sony.swid=03.01.E.{actual_version}.00".encode()), 2)
+        stamped_version = actual_version if actual_version is not None else "2.31"
+        self.assertEqual(files[prop].count(f"ro.sony.version={stamped_version}".encode()), 2)
+        self.assertEqual(files[prop].count(f"ro.sony.swid=03.01.E.{stamped_version}.00".encode()), 2)
         self.assertIn(b"keep=" + (b"2.29" if reinstall else b"2.20"), files[prop])
         self.assertEqual(modes[prop], "600 0 0")
         if rollback:
@@ -634,6 +658,86 @@ class TestDeployM2Adb(unittest.TestCase):
             self.assertEqual(files[prop], original_prop)
             self.assertEqual(modes[prop], modes[prop_backup])
         return calls
+
+    def test_explicit_missing_logwrapper_fails_before_adb_preflight(self) -> None:
+        adb = Mock(spec=deploy_m2_adb.AdbClient)
+        with self.assertRaisesRegex(FileNotFoundError, "missing-logwrapper"):
+            deploy_m2_adb.cmd_install(adb, logwrapper=M2_DIR / "missing-logwrapper")
+        self.assertFalse(adb.mock_calls)
+
+    def test_logwrapper_install_reinstall_rollback_and_status(self) -> None:
+        for path, mounts in (("/bin/logwrapper", "/ ro,relatime\n/system rw"),
+                             ("/system/bin/logwrapper", "/ ro\n/system rw")):
+            with self.subTest(path=path):
+                adb = Mock(spec=deploy_m2_adb.AdbClient)
+                stock = b"stock-logwrapper"
+                files = {path: stock}
+                backup = f"{path}.real"
+                adb.remote_sha256.side_effect = lambda name: (
+                    hashlib.sha256(files[name]).hexdigest() if name in files else None)
+                adb.push.side_effect = lambda local, remote: files.update({remote: local.read_bytes()})
+
+                def shell(script, check=True):
+                    if "readlink -f" in script:
+                        return path
+                    if "then echo present; else echo missing" in script:
+                        return "missing"
+                    if "/proc/mounts" in script:
+                        return mounts
+                    if "VmRSS:" in script:
+                        return "360 KiB across 2 processes"
+                    actions = re.findall(r"busybox (ln|cp -p|mv) '([^']+)' '([^']+)'", script)
+                    for op, src, dest in actions:
+                        if op == "ln":
+                            self.assertNotIn(dest, files)
+                        files[dest] = files.pop(src) if op == "mv" else files[src]
+                    return ""
+
+                adb.shell.side_effect = shell
+                with TemporaryDirectory(prefix=".logwrapper-test-", dir=M2_DIR) as scratch:
+                    binary = Path(scratch) / "logwrapper"
+                    binary.write_bytes(b"custom v1")
+                    deploy_m2_adb._deploy_logwrapper(adb, binary)
+                    self.assertEqual(files[path], binary.read_bytes())
+                    calls = [call.args[0] for call in adb.shell.call_args_list]
+                    preflight = next(i for i, call in enumerate(calls) if "exit 42" in call)
+                    replace = next(i for i, call in enumerate(calls) if "busybox mv" in call)
+                    self.assertLess(preflight, replace)
+                    self.assertTrue(any("chmod 0755" in call for call in calls[preflight + 1:replace]))
+                    self.assertEqual("mount -o remount,rw /" in calls, path.startswith("/bin/"))
+                    self.assertEqual("sync && mount -o remount,ro /" in calls, path.startswith("/bin/"))
+                    self.assertEqual(deploy_m2_adb._logwrapper_status(adb),
+                                     "custom (stock backup present); RSS 360 KiB across 2 processes")
+                    binary.write_bytes(b"custom v2")
+                    deploy_m2_adb._deploy_logwrapper(adb, binary)
+                    self.assertEqual(files[path], binary.read_bytes())
+                    self.assertEqual(files[backup], stock)
+                    deploy_m2_adb.cmd_uninstall(adb)
+                    self.assertEqual(files[path], stock)
+                    self.assertTrue(deploy_m2_adb._logwrapper_status(adb).startswith("stock;"))
+
+    def test_failed_logwrapper_preflight_does_not_replace_stock(self) -> None:
+        adb = Mock(spec=deploy_m2_adb.AdbClient)
+        binary = M2_DIR / "VERSION"
+        digest = deploy_m2_adb.sha256_file(binary)
+        adb.remote_sha256.side_effect = lambda path: (
+            digest if path.startswith("/tmp/") else
+            None if path.endswith(".real") else "a" * 64
+        )
+
+        def shell(script, check=True):
+            if "readlink -f" in script:
+                return "/bin/logwrapper"
+            if "exit 42" in script:
+                raise deploy_m2_adb.AdbError("candidate failed")
+            return ""
+
+        adb.shell.side_effect = shell
+        with self.assertRaisesRegex(deploy_m2_adb.AdbError, "candidate failed"):
+            deploy_m2_adb._deploy_logwrapper(adb, binary)
+        calls = [call.args[0] for call in adb.shell.call_args_list]
+        self.assertFalse(any("remount" in call or "busybox mv" in call for call in calls))
+        self.assertIn("busybox rm -rf '/tmp/", adb.shell.call_args.args[0])
 
     def test_version_reinstall_keeps_first_backup_and_rollback_restores_exact_bytes(self) -> None:
         self.run_install(reinstall=True, rollback=True, actual_version="2.31")
@@ -870,6 +974,14 @@ class TestReleaseLeakScan(unittest.TestCase):
     def test_clean_source_and_dsp_elf_pass(self):
         self.assert_scan("README.md", b"Open source\n", 0)
         self.assert_scan("libCustomDsp.so", b"\x7fELF" + b"\0" * (1048576 + 1), 0)
+
+    def test_only_custom_arm_logwrapper_is_allowlisted(self):
+        arm_elf = b"\x7fELF\x01\x01" + b"\0" * 12 + b"\x28\x00"
+        self.assert_scan("logwrapper", arm_elf, 0)
+        self.assert_scan("logwrapper", b"not an executable", 1)
+        self.assert_scan("logwrapper", arm_elf[:-2] + b"\x3e\x00", 1)
+        self.assert_scan("logwrapper", arm_elf + b"libglibc_bridge.so", 1)
+        self.assert_scan("logwrapper.real", arm_elf, 1)
 
     def test_known_leaks_fail(self):
         cases = {

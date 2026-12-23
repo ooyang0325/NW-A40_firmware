@@ -7,6 +7,7 @@ from elftools.elf.elffile import ELFFile
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
+LOGWRAPPER = "../logwrapper/logwrapper"
 ALLOWED = {"GLIBC_2.4", "GLIBC_2.7", "GLIBC_2.15"}
 LEGACY_OWNERS = {
     "pthread_mutex_init": "libpthread.so.0",
@@ -54,6 +55,14 @@ def verify(relative):
         if symbols is None or symbol_versions is None or dynamic is None:
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
+        if relative == LOGWRAPPER:
+            if needed != {"libc.so.6"} or set(versions) != needed or set(versions["libc.so.6"]) != {"GLIBC_2.4"}:
+                raise ValueError(f"{relative}: expected only libc.so.6 with GLIBC_2.4")
+            for tag in dynamic.iter_tags():
+                if (tag.entry.d_tag == "DT_BIND_NOW"
+                        or tag.entry.d_tag == "DT_FLAGS" and tag.entry.d_val & 8
+                        or tag.entry.d_tag == "DT_FLAGS_1" and tag.entry.d_val & 1):
+                    raise ValueError(f"{relative}: unexpected BIND_NOW")
         if relative == "libCustomDspHook.so":
             if any(name.startswith("GLIBC_") and name != "GLIBC_2.4"
                    for names in versions.values() for name in names):
@@ -67,6 +76,7 @@ def verify(relative):
             hooks = {
                 "snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData",
                 "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb",
+                "SRConv_RateConvert",
             }
             if not hooks <= exported:
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")
@@ -95,7 +105,7 @@ def verify(relative):
 
 if __name__ == "__main__":
     try:
-        for filename in FILES:
+        for filename in sys.argv[1:] or FILES:
             verify(filename)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)

@@ -5,7 +5,7 @@ PYTHON = python
 CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -pedantic
 ARMFLAGS = -O3 -fno-math-errno -fno-trapping-math -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fPIC -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
 CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c
-SHIM = alsa_hook_shim.c
+SHIM = alsa_hook_shim.c srconv_neon.c
 ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
 ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1
 ARM_STUB_LINKS = $(addsuffix .so,stubs/libpthread stubs/libdl stubs/librt)
@@ -25,7 +25,7 @@ linux-test:
 armv7-hf: $(ARM_STUB_LINKS)
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -lm $(ARM_LIBS) -o libCustomDsp.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared $(SHIM) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
-	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c -L. -lCustomDsp -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
 
 stubs/libpthread.so: stubs/libpthread.so.0
 stubs/libdl.so: stubs/libdl.so.2

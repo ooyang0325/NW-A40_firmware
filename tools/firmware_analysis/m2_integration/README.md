@@ -1,10 +1,11 @@
-# Milestone 2 (v2.30) On-Device Integration — Sony NW-A40 (MrWalkman A50-Port)
+# Milestone 2 (v2.31) On-Device Integration — Sony NW-A40 (MrWalkman A50-Port)
 
 This directory integrates the native ARMv7-hf DSP engine with the Walkman player. Open **Settings → Sound → Sound Settings → Custom DSP**, or swipe up from **Now Playing** and tap **Custom DSP** in the Sound Adjustment header. Tap **DSP / BYP** in Now Playing to compare active and bypassed playback.
 
 ## Architecture
 
 - **Per-service wrapper:** `SoundServiceFw` and `BtTransmitterService` receive the DSP `LD_PRELOAD`. The `appmgrservice` parent starts `HgrmMediaPlayerApp` without preload and exports the local QML XHR flags for compatibility. Sony's Qt 5.3.2 library predates those flags; upstream Qt 5.3.2 implements local GET/PUT without them.
+- **Bluetooth scheduling:** The `BtTransmitterService` launch wrapper makes one background attempt to give running `mtkbt` processes `SCHED_FIFO` priority 45. An absent process or permissions failure does not delay service launch.
 - **Player patch:** The DSP badge loads inside the active normal/Simple Mode Now Playing pages, not their shared player shells. The detailed audio settings list has one native-height row; the outer Sound settings list is unchanged. The effect screens share a 90-pixel header with a 54-pixel shortcut centered above the two-pixel divider. Both entries open the same full-screen panel. The patcher fingerprints the original resources, verifies zlib integrity, and does not change ELF size or offsets. Sony binaries are pulled locally at installation; none are part of the source distribution.
 - **Bluetooth Information:** While visible, the page reads the transmitter's `/tmp/v221_bt_info.json` asynchronously every 1.5 seconds, retaining Sony's information rows. It displays the negotiated codec when known and falls back to native playback status when no snapshot is available. The file reports source PCM rate and channel count, not the over-the-air LDAC bitrate; no Sony SDK or QML plugin is needed.
 - **v2.21 LDAC HQ & Translations:** `--install` restores the stock LDAC quality table (`0` = HQ 990 kbps) in `libBtTransmitterService.so` and `libBtMw.so` when v2.20's forced 660 kbps bytes are present (backing up modified `.so` files to `.real`), and patches the 13 `HgrmMediaPlayerApp_*.qm` translation files (backed up under `/system/vendor/sony/translations/.m2_backup/`) to display `LDAC HQ (990kbps)` / `LDAC HQ 990` / `LDAC HQ`. `--rollback` restores all backups cleanly.
@@ -25,7 +26,7 @@ The badge and artwork bounds below use `(x, y, width, height)` in **Now Playing 
 | `hagodaemon_dsp_wrapper.sh` | POSIX `/system/bin/sh` wrapper with service filter, kill-switch, and boot-guard |
 | `custom_dsp.ini` | Safe flat/bypass-ready default configuration template |
 | `deploy_m2_adb.py` | ADB deployment, ARM test runner, status probe, and rollback tool |
-| `VERSION` | Default Sony-format version stamp (`2.30`) |
+| `VERSION` | Default Sony-format version stamp (`2.31`) |
 | `patch_m2_dsp_ui.py` | Offline fixed-slot RCC patcher |
 | `launchers/*.bat` | Windows install, rollback, and status launchers |
 | `release_leak_scan.py` | Release policy scanner for a staging directory, ZIP, or `.tar.gz` |
@@ -55,6 +56,14 @@ Extract the entire release archive. Install Python 3 and [ADB platform-tools](ht
    `LD_BIND_NOW=1` test with the new DSP libraries in `/tmp`. No `/system` writes
    occur unless those gates pass or you explicitly use `--skip-preflight`.
 
+   When `tools/logwrapper/logwrapper` is present, the installer also smoke-tests
+   it in `/tmp` with `LD_BIND_NOW=1`, verifies SHA-256, and atomically replaces
+   the executable used by `/bin/logwrapper`. It follows a `/system/bin/logwrapper`
+   alias if present and backs up the resolved executable once as `logwrapper.real`.
+   If the default binary is absent, this step is skipped. Use `--logwrapper PATH`
+   to require a specific ARMv7 build. If the device's `/bin` is RAM-backed, changes
+   there do not survive a reboot.
+
 3. **Verify live status & `/proc/<pid>/maps`**:
    ```powershell
    python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
@@ -63,7 +72,8 @@ Extract the entire release archive. Install Python 3 and [ADB platform-tools](ht
    The same command reports `BtTransmitterService` PID/maps, v2.21 LDAC HQ
    and `.qm` translation status, the player DSP + BT Info patch, installed QML
    assets, and the version on disk. A different running version is shown until
-   you reboot.
+   you reboot. It also reports logwrapper stock/custom status and total RSS
+   for running logwrapper processes when available.
 
 ### Firmware version
 
@@ -73,7 +83,7 @@ Sony properties were `ro.sony.version=2.20` and
 The player's Unit Information page binds to `DeviceInfoViewModel.softwareVersion`.
 The installer updates every copy of these two properties, leaving the rest of
 the file unchanged; it does not flash a Sony firmware image. The installed
-version defaults to `VERSION`. To override it, add `--version 2.30` (Sony
+version defaults to `VERSION`. To override it, add `--version 2.31` (Sony
 `N.NN` format) to `--install`.
 
 The original file is saved once as `/system/build.prop.real`. The deployer
@@ -94,13 +104,14 @@ retains the backup.
   ```powershell
   python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --rollback
   ```
-  This restores both original binaries and the original version properties,
+  This restores the original binaries (including logwrapper when backed up)
+  and the original version properties,
   deletes the installed QML assets, and preserves both DSP INIs and your
   presets. Reboot after rollback.
 
 ## Release workflow
 
-Run **NW-A40 Safe Release** manually with `version: 2.30` to build,
+Run **NW-A40 Safe Release** manually with `version: 2.31` to build,
 package, and scan without publishing. To publish, push a `vN.NN` tag. The
 publish job verifies the checksums, attests both archives, and uses the
 `release` environment. Configure required reviewers and restrict deployment

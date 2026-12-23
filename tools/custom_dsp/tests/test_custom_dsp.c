@@ -1,4 +1,5 @@
 #include "../dsp_internal.h"
+#include "../srconv_neon.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -603,6 +604,191 @@ static int shelf_high_q(void) {
     return 0;
 }
 
+static int32_t srconv_load(const void *src, void *planes, int32_t channels, int32_t n)
+{
+    const float *pcm = src;
+    float *const *dst = planes;
+    int32_t i, ch;
+    for (i = 0; i < n; ++i)
+        for (ch = 0; ch < channels; ++ch)
+            dst[ch][i] = pcm[i * channels + ch];
+    return n;
+}
+
+static int32_t srconv_store(const void *planes, void *dst, int32_t channels, int32_t n)
+{
+    float *const *src = planes;
+    float *pcm = dst;
+    int32_t i, ch;
+    for (i = 0; i < n; ++i)
+        for (ch = 0; ch < channels; ++ch)
+            pcm[i * channels + ch] = src[ch][i];
+    return n;
+}
+
+static float sony_scalar_reference(const float *pcm, const float *h, int chs, int taps)
+{
+    int block, j;
+    float result = 0;
+    for (block = 0; block < taps; block += 8) {
+        volatile float first = pcm[-(block + 1) * chs] * h[block + 1];
+        float accum = fmaf(pcm[-block * chs], h[block], first);
+        for (j = 2; j < 8; ++j)
+            accum = fmaf(pcm[-(block + j) * chs], h[block + j], accum);
+        result += accum;
+    }
+    return result;
+}
+
+static int srconv_equivalence(void)
+{
+    static const int ratios[][4] = {
+        {44100,48000,160,147}, {48000,44100,147,160},
+        {44100,96000,320,147}, {96000,44100,147,320}
+    };
+    static const int chunks[] = {33,29,17,1};
+    static const int nominal_taps[] = {7,8,11,17};
+    enum { PHASES = 320, ROW = 24, MAX_INPUT = 33, MAX_OUTPUT = 80, TOTAL = 80 };
+    float forward[PHASES][ROW], reverse[PHASES][ROW];
+    const float *fp[PHASES], *rp[PHASES];
+    float pcm[2 * (ROW + TOTAL)], actual[2][2 * MAX_OUTPUT];
+    size_t r, t, b;
+    int chs, p, k, i, ch, neon;
+    double max_error = 0;
+
+    for (r = 0; r < sizeof ratios / sizeof ratios[0]; ++r)
+    for (t = 0; t < sizeof nominal_taps / sizeof nominal_taps[0]; ++t)
+    for (chs = 1; chs <= 2; ++chs) {
+        float delay[2][2][ROW + MAX_INPUT], filtered[2][2][MAX_OUTPUT];
+        struct srconv_state s[2] = {{0}};
+        int taps = (nominal_taps[t] + 7) & ~7;
+        int up = ratios[r][2], down = ratios[r][3];
+        int cursor = up - 1, start = 0;
+        for (i = 0; i < (ROW + TOTAL) * chs; ++i)
+            pcm[i] = (float)(sin(0.39 * i) * 0.71 + cos(0.57 * i) * 0.13);
+        for (p = 0; p < up; ++p) {
+            fp[p] = forward[p];
+            rp[p] = reverse[p];
+            for (k = 0; k < taps; ++k) {
+                float h = k < nominal_taps[t] ? (float)(0.1 * cos(0.91 * k + 0.13 * p)) : 0;
+                forward[p][k] = reverse[up - 1 - p][taps - 1 - k] = h;
+            }
+        }
+        for (neon = 0; neon <= 1; ++neon) {
+            s[neon].has_handle = s[neon].initialized = 1;
+            s[neon].channels = chs;
+            s[neon].input_rate = ratios[r][0]; s[neon].output_rate = ratios[r][1];
+            s[neon].up = up; s[neon].down = down; s[neon].phase = cursor;
+            s[neon].max_frames = MAX_INPUT; s[neon].half_length = taps * up / 2;
+            s[neon].taps = s[neon].history = taps;
+            s[neon].load = srconv_load; s[neon].store = srconv_store;
+            s[neon].forward = fp; s[neon].reverse = rp; s[neon].neon = neon;
+            for (ch = 0; ch < chs; ++ch) {
+                s[neon].delay[ch] = delay[neon][ch];
+                s[neon].input[ch] = delay[neon][ch] + taps;
+                s[neon].output[ch] = filtered[neon][ch];
+                for (i = 0; i < taps; ++i)
+                    delay[neon][ch][i] = pcm[(ROW - taps + i) * chs + ch];
+            }
+        }
+        for (b = 0; b < sizeof chunks / sizeof chunks[0]; ++b) {
+            int n = chunks[b], count = 0, pos;
+            const float *input = pcm + (ROW + start) * chs;
+            int err = (n <= taps / 2 && cursor > (start + n) * up) ? -106 : 0;
+            for (neon = 0; neon <= 1; ++neon) {
+                int32_t produced = -1;
+                CHECK(SRConv_RateConvert(input, actual[neon], n, &produced, &s[neon]) == err);
+                if (err)
+                    CHECK(produced == -1);
+                else {
+                    if (neon)
+                        CHECK(produced == count);
+                    count = produced;
+                }
+            }
+            if (err)
+                continue;
+            for (pos = 0; cursor < (start + n) * up; cursor += down, ++pos) {
+                CHECK(pos < count);
+                for (ch = 0; ch < chs; ++ch) {
+                    float ref = sony_scalar_reference(pcm + (ROW + cursor / up) * chs + ch,
+                                                      forward[cursor % up], chs, taps);
+                    double error = fabs((double)actual[1][pos * chs + ch] - ref);
+                    CHECK(actual[0][pos * chs + ch] == ref);
+                    CHECK(error < 1e-6);
+                    if (error > max_error)
+                        max_error = error;
+                }
+            }
+            CHECK(pos == count);
+            start += n;
+            for (neon = 0; neon <= 1; ++neon) {
+                CHECK(s[neon].phase == cursor - start * up);
+                for (ch = 0; ch < chs; ++ch)
+                    for (i = 0; i < taps; ++i)
+                        CHECK(delay[neon][ch][i] == pcm[(ROW + start - taps + i) * chs + ch]);
+            }
+        }
+    }
+    printf("SRConv max absolute error: %.9g\n", max_error);
+    return 0;
+}
+
+static int32_t srconv_loaded(const void *src, void *planes, int32_t channels, int32_t n)
+{
+    (void)src; (void)planes; (void)channels;
+    return n;
+}
+
+static int srconv_split_phase(void)
+{
+    /* ARM binary outputs for this fixture, for the scalar and NEON modes. */
+    static const uint32_t expected[2][2][3] = {
+        {{0xbd9a2a4f,0x3fbb9b03,0x3d6bc839}, {0x3ee22599,0xbed246e2,0x3eb8c585}},
+        {{0xbf0531ba,0x3f0e4346,0xbe729562}, {0xbebcbd32,0x3f0b6dc8,0xbee469fa}}
+    };
+    float delay[2][40], output[2][3], table[3][9], pcm[6];
+    const float *rows[3] = {table[0],table[1],table[2]};
+    struct srconv_state s = {0};
+    int32_t produced = -1;
+    int ch, i, neon;
+    CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == -110);
+    s.has_handle = 1;
+    CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == -111);
+    s.initialized = 1;
+    s.max_frames = 2;
+    CHECK(SRConv_RateConvert(NULL, pcm, 3, &produced, &s) == -113);
+    CHECK(produced == -1);
+    s.input_rate = 32000; s.output_rate = 48000;
+    s.up = 3; s.down = 2; s.channels = 2; s.mode = 2;
+    s.taps = 8; s.half_length = 23; s.history = 32;
+    s.load = srconv_loaded; s.store = srconv_store;
+    s.forward = rows; s.reverse = rows;
+    for (ch = 0; ch < 3; ++ch)
+        for (i = 0; i < 9; ++i)
+            table[ch][i] = (float)(((ch * 7 + i * 13) % 31 - 15) * 0.027);
+    for (ch = 0; ch < 2; ++ch) {
+        s.delay[ch] = delay[ch];
+        s.output[ch] = output[ch];
+    }
+    for (neon = 0; neon <= 1; ++neon) {
+        s.neon = neon;
+        s.phase = 1;
+        for (ch = 0; ch < 2; ++ch)
+            for (i = 0; i < 40; ++i)
+                delay[ch][i] = (float)(((i * 19 + ch * 17) % 47 - 23) * 0.041);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == 0);
+        CHECK(produced == 3 && s.phase == 1 && s.input_units == 6);
+        for (ch = 0; ch < 2; ++ch)
+            for (i = 0; i < 3; ++i) {
+                uint32_t bits;
+                memcpy(&bits, pcm + 2 * i + ch, sizeof bits);
+                CHECK(bits == expected[neon][ch][i]);
+            }
+    }
+    return 0;
+}
+
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=presets();
@@ -612,6 +798,8 @@ int main(void) {
     if (!result) result=limiter_transparency_and_clamp();
     if (!result) result=shelf_high_q();
     if (!result) result=peq16_bs2b_limiter_stress();
+    if (!result) result=srconv_equivalence();
+    if (!result) result=srconv_split_phase();
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();
 #endif

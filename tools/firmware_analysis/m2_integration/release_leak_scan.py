@@ -15,9 +15,9 @@ FORBIDDEN_EXTENSIONS = {".upg", ".img", ".ko", ".exe", ".msi", ".cab", ".dcfg", 
 FORBIDDEN_NAMES = {
     "hgrmmediaplayerapp", "libsoundservicefw.so", "libbttransmitterservice.so",
     "libbtmw.so", "libeffectctrldmp.so", "libfraunhoferaac.so", "hagodaemon.real",
-    "system.img", "boot.img",
+    "system.img", "boot.img", "logwrapper.real",
 }
-ELF_ALLOWLIST = {"libCustomDsp.so", "libCustomDspHook.so", "test_custom_dsp_arm"}
+ELF_ALLOWLIST = {"libCustomDsp.so", "libCustomDspHook.so", "test_custom_dsp_arm", "logwrapper"}
 SONY_MARKERS = (b"pst::services", b"Sony Corporation", b"HgrmMediaPlayerApp")
 ARCHIVE_SUFFIXES = {".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".rar", ".tgz"}
 
@@ -49,6 +49,8 @@ def _member_name(name, seen, is_dir=False):
 def _scan_file(name, basename, size, stream):
     magic = stream.read(4)
     if magic != b"\x7fELF":
+        if basename == "logwrapper":
+            raise ScanError(f"{name!r}: logwrapper is not an ELF")
         if size > MAX_FILE_SIZE:
             raise ScanError(f"{name!r}: file exceeds {MAX_FILE_SIZE} bytes")
         if magic.startswith((b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b", b"MZ")):
@@ -56,11 +58,17 @@ def _scan_file(name, basename, size, stream):
         return
     if basename not in ELF_ALLOWLIST:
         raise ScanError(f"{name!r}: ELF is not on the DSP allowlist")
-    tail_size = max(map(len, SONY_MARKERS)) - 1
+    markers = SONY_MARKERS
+    if basename == "logwrapper":
+        header = magic + stream.read(16)
+        if len(header) != 20 or header[4:6] != b"\x01\x01" or header[18:20] != b"\x28\x00":
+            raise ScanError(f"{name!r}: logwrapper is not little-endian ARM ELF32")
+        markers += (b"libglibc_bridge.so", b"libc++.so.1")
+    tail_size = max(map(len, markers)) - 1
     tail = b""
     for chunk in iter(lambda: stream.read(65536), b""):
         block = tail + chunk
-        if any(marker in block for marker in SONY_MARKERS):
+        if any(marker in block for marker in markers):
             raise ScanError(f"{name!r}: Sony proprietary marker in allowlisted ELF")
         tail = block[-tail_size:]
 

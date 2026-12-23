@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Milestone 2 (v2.30) ADB deployment & verification tool for Sony NW-A40."""
+"""Milestone 2 ADB deployment & verification tool for Sony NW-A40."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ import patch_v221_bt_ui as v221_bt  # noqa: E402
 
 DEFAULT_ADB = REPO_ROOT / "tools" / "platform-tools" / "adb.exe"
 CUSTOM_DSP_DIR = REPO_ROOT / "tools" / "custom_dsp"
+LOGWRAPPER = REPO_ROOT / "tools" / "logwrapper" / "logwrapper"
 VERSION_FILE = SCRIPT_DIR / "VERSION"
 VERSION_FORMAT = r"[0-9]\.[0-9]{2}"
 DEVICE_VERSION = "/system/build.prop"
@@ -146,6 +147,114 @@ def _require_files(paths: Iterable[Path]) -> None:
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
         raise FileNotFoundError("Missing required local artifact(s):\n  " + "\n  ".join(missing))
+
+
+def _logwrapper_path(adb: AdbClient) -> str:
+    path = adb.shell("busybox readlink -f /bin/logwrapper", check=False)
+    if path and path not in ("/bin/logwrapper", "/system/bin/logwrapper"):
+        raise AdbError(f"Unexpected /bin/logwrapper target: {path!r}")
+    return path
+
+
+def _deploy_logwrapper(adb: AdbClient, local: Optional[Path] = None) -> None:
+    """Install a tested candidate, or restore stock when local is None."""
+    path = _logwrapper_path(adb)
+    if not path:
+        if local is not None:
+            raise AdbError("Cannot resolve /bin/logwrapper on the device")
+        return
+    backup = f"{path}.real"
+    current = adb.remote_sha256(path)
+    stock = adb.remote_sha256(backup)
+    if local is None:
+        if not stock:
+            adb.shell(f"[ ! -e '{backup}' ] && [ ! -L '{backup}' ]")
+            return
+        if stock == current:
+            return
+    if local is not None and not current:
+        raise AdbError(f"Cannot verify existing {path}; leaving it untouched")
+
+    work = f"/tmp/nw-a40-logwrapper-{uuid4().hex}"
+    staged = f"{path}.custom-dsp-{uuid4().hex}"
+    digest = stock if local is None else sha256_file(local)
+    if local is not None and digest == current:
+        if not stock:
+            raise AdbError(f"{path} already matches the candidate but has no stock backup")
+        return
+    if local is not None:
+        adb.shell(f"umask 077 && mkdir '{work}'")
+    try:
+        source = backup
+        if local is not None:
+            source = f"{work}/logwrapper"
+            adb.push(local, source)
+            if adb.remote_sha256(source) != digest:
+                raise AdbError("Staged logwrapper failed SHA-256 verification")
+            adb.shell(f"chmod 0755 '{source}' && "
+                      f"{{ LD_BIND_NOW=1 '{source}' /system/bin/sh -c 'exit 42'; "
+                      '[ "$?" = 42 ]; }')
+
+        # /system is managed by the caller; only remount a read-only /bin or rootfs.
+        mount = adb.shell(
+            "busybox awk '$2 == \"/\" || $2 == \"/bin\" || $2 == \"/system\" "
+            "{print $2, $4}' /proc/mounts"
+        )
+        mounts = dict(line.split() for line in mount.splitlines())
+        mountpoint = next((point for point in ("/system", "/bin", "/")
+                           if point in mounts and path.startswith(point.rstrip("/") + "/")), "")
+        if not mountpoint:
+            raise AdbError(f"Cannot determine mount for {path}")
+        remount = "ro" in mounts[mountpoint].split(",")
+        if remount:
+            adb.shell(f"mount -o remount,rw {mountpoint}")
+        try:
+            if stock is None:
+                # Link atomically without overwriting an existing backup.
+                adb.shell(f"[ ! -L '{path}' ] && [ -f '{path}' ] && [ -x '{path}' ] && "
+                          f"[ ! -e '{backup}' ] && [ ! -L '{backup}' ] && "
+                          f"busybox ln '{path}' '{backup}'")
+                stock = current
+            adb.shell(f"[ ! -L '{backup}' ] && [ -f '{backup}' ] && [ -x '{backup}' ]")
+            if adb.remote_sha256(backup) != stock:
+                raise AdbError(f"Could not verify the stock backup: {backup}")
+            adb.shell(f"busybox cp -p '{source}' '{staged}'")
+            if local is not None:
+                adb.shell(f"chown 0:0 '{staged}' && chmod 0755 '{staged}'")
+            if adb.remote_sha256(staged) != digest:
+                raise AdbError("Replacement logwrapper failed SHA-256 verification")
+            adb.shell(f"[ ! -L '{path}' ] && {{ [ ! -e '{path}' ] || [ -f '{path}' ]; }} && "
+                      f"busybox mv '{staged}' '{path}'")
+            if adb.remote_sha256(path) != digest:
+                raise AdbError(f"Could not verify {path} after replacement")
+            action = "Installed custom" if local is not None else "Restored stock"
+            print(f"{action} logwrapper at {path}.")
+        finally:
+            adb.shell(f"busybox rm -f '{staged}'", check=False)
+            if remount:
+                adb.shell(f"sync && mount -o remount,ro {mountpoint}")
+    finally:
+        if local is not None:
+            adb.shell(f"busybox rm -rf '{work}'", check=False)
+
+
+def _logwrapper_status(adb: AdbClient) -> str:
+    try:
+        path = _logwrapper_path(adb)
+    except AdbError:
+        return "unexpected device path"
+    current = adb.remote_sha256(path) if path else None
+    if not current:
+        return "not found"
+    stock = adb.remote_sha256(f"{path}.real")
+    state = "custom (stock backup present)" if stock and stock != current else "stock"
+    rss = adb.shell(
+        'for pid in $(busybox pidof logwrapper 2>/dev/null); do '
+        'busybox grep "^VmRSS:" "/proc/$pid/status" 2>/dev/null; done | '
+        "busybox awk '{n++; sum += $2} END {if (n) print sum \" KiB across \" n \" processes\"}'",
+        check=False,
+    )
+    return f"{state}; RSS {rss}" if rss else state
 
 
 def cmd_test_arm(adb: AdbClient) -> int:
@@ -390,10 +499,17 @@ def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
 
 
 def cmd_install(adb: AdbClient, *, force_config: bool = False,
-                skip_preflight: bool = False, version: Optional[str] = None) -> int:
+                skip_preflight: bool = False, version: Optional[str] = None,
+                logwrapper: Optional[Path] = None) -> int:
     version = VERSION_FILE.read_text(encoding="ascii").strip() if version is None else version
     if not re.fullmatch(VERSION_FORMAT, version):
-        raise ValueError("Version must use Sony's N.NN format (for example 2.30)")
+        raise ValueError("Version must use Sony's N.NN format (for example 2.31)")
+    if logwrapper is not None:
+        _require_files([logwrapper])
+    elif LOGWRAPPER.is_file():
+        logwrapper = LOGWRAPPER
+    else:
+        print(f"[install] Optional ARMv7 logwrapper not found at {LOGWRAPPER}; skipping.")
     if skip_preflight:
         print("[install] WARNING: skipping the device and ARM runtime pre-flight checks.")
     else:
@@ -414,7 +530,7 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
         player.write_bytes(patched)
         so_patches, qm_patches = _prepare_v221_bt_patches(adb, directory)
         return _install(adb, player, original_hash, force_config, build_prop, version,
-                        original_version_hash, metadata, so_patches, qm_patches)
+                        original_version_hash, metadata, so_patches, qm_patches, logwrapper)
 
 
 def strip_exfat_single_thread(text: str) -> str:
@@ -454,7 +570,8 @@ def _prepare_exfatfuse_patch(adb: AdbClient, scratch: Path):
 
 def _install(adb: AdbClient, player: Path, original_hash: str, force_config: bool,
              build_prop: Path, version: str, original_version_hash: str, metadata: str,
-             so_patches: Sequence = (), qm_patches: Sequence = ()) -> int:
+             so_patches: Sequence = (), qm_patches: Sequence = (),
+             logwrapper: Optional[Path] = None) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
@@ -478,6 +595,8 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
     adb.remount_system(rw=True)
     verified = False
     try:
+        if logwrapper is not None:
+            _deploy_logwrapper(adb, logwrapper)
         if (adb.remote_sha256(DEVICE_VERSION) != original_version_hash
                 or _version_metadata(adb, DEVICE_VERSION) != metadata):
             raise AdbError("Device build.prop changed before backup")
@@ -620,6 +739,7 @@ def cmd_uninstall(adb: AdbClient) -> int:
     print("[uninstall] Remounting /system rw...")
     adb.remount_system(rw=True)
     try:
+        _deploy_logwrapper(adb)
         if _version_backup_present(adb):
             metadata = _version_metadata(adb, DEVICE_VERSION_REAL)
             digest = adb.remote_sha256(DEVICE_VERSION_REAL)
@@ -814,6 +934,7 @@ def cmd_status(adb: AdbClient) -> int:
     print(f"  hagodaemon header      : {info.get('wrapper', 'unknown')}")
     print(f"  libCustomDsp.so        : {info.get('core', 'unknown')}")
     print(f"  libCustomDspHook.so    : {info.get('hook', 'unknown')}")
+    print(f"  logwrapper            : {_logwrapper_status(adb)}")
     print(f"  custom_dsp_sysopt.sh   : {info.get('sysopt', 'unknown')}")
     exfat_raw = info.get("exfat_conf", "")
     if not exfat_raw or exfat_raw == "missing":
@@ -863,6 +984,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--skip-preflight", action="store_true",
                         help="With --install, explicitly bypass device and ARM runtime checks")
     parser.add_argument("--version", help="With --install, override VERSION using Sony N.NN format")
+    parser.add_argument("--logwrapper", type=Path,
+                        help="With --install, require this ARMv7 logwrapper instead of the default")
     return parser
 
 
@@ -875,6 +998,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parser.error("--skip-preflight requires --install")
     if args.version is not None and not args.install:
         parser.error("--version requires --install")
+    if args.logwrapper is not None and not args.install:
+        parser.error("--logwrapper requires --install")
     default_adb = DEFAULT_ADB if DEFAULT_ADB.is_file() else Path(shutil.which("adb") or "adb")
     adb = AdbClient(adb_path=args.adb or default_adb, serial=args.serial)
 
@@ -883,7 +1008,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return cmd_test_arm(adb)
         if args.install:
             return cmd_install(adb, force_config=args.force_config,
-                               skip_preflight=args.skip_preflight, version=args.version)
+                               skip_preflight=args.skip_preflight, version=args.version,
+                               logwrapper=args.logwrapper)
         if args.uninstall or args.rollback:
             return cmd_uninstall(adb)
         if args.status:
