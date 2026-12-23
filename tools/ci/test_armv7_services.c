@@ -160,7 +160,7 @@ int main(void)
     set_rules(received, rules);
     CHECK(memcmp(received, rules, sizeof(rules)) == 0);
     CHECK(config_path && (config = fopen(config_path, "w")));
-    CHECK(fputs("[DSP]\nusb_to_bt=0\nbypass=on\n", config) >= 0);
+    CHECK(fputs("[DSP]\nusb_to_bt=0\n", config) >= 0);
     CHECK(fclose(config) == 0);
     rules[UAC_HOST] = 1;
     set_rules(received, rules);
