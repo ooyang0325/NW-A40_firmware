@@ -648,7 +648,8 @@ class TestDeployM2Adb(unittest.TestCase):
             patcher.assert_called_once_with(original)
         self.assertEqual(rc, 0)
         self.assertEqual(files[prop_backup], original_prop)
-        stamped_version = actual_version if actual_version is not None else "2.31"
+        stamped_version = (actual_version if actual_version is not None
+                           else deploy_m2_adb.default_firmware_version())
         self.assertEqual(files[prop].count(f"ro.sony.version={stamped_version}".encode()), 2)
         self.assertEqual(files[prop].count(f"ro.sony.swid=03.01.E.{stamped_version}.00".encode()), 2)
         self.assertIn(b"keep=" + (b"2.29" if reinstall else b"2.20"), files[prop])
