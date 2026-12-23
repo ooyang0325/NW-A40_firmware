@@ -95,7 +95,10 @@ def verify(relative):
                 "snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData",
                 "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb",
                 "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
+                "_ZN3pst8services5sound16SoundServiceImpl15SetParamsFilterERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
                 "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE",
+                "_ZN3pst8services5sound17FilterChainMgrDmp9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
+                "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE",
                 "SRConv_RateConvert",
             }
             if not hooks <= exported:

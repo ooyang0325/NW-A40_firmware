@@ -477,7 +477,11 @@ FocusScope {
             var items = []
             if (sysClearAudio) items.push("ClearAudio+")
             if (sysEqOn) items.push(sysEqType !== "Off" ? sysEqType : "EQ")
-            if (sysDsee !== "Off") items.push(sysDsee)
+            if (sysDsee !== "Off") {
+                items.push((src !== null && src.sample_rate > 0)
+                    ? (sysDsee + " (→ " + panel.fmtRate(src.sample_rate) + ")")
+                    : sysDsee)
+            }
             if (sysDcPhase !== "Off") items.push("DC Phase: " + sysDcPhase)
             if (sysVinyl !== "Off") items.push("Vinyl: " + sysVinyl)
             if (sysDynNorm) items.push("Dyn. Norm")

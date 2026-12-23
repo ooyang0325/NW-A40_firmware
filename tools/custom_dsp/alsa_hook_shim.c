@@ -71,7 +71,10 @@ typedef struct {
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
 #define CHAIN_MAX_JSON (1024+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
 #define SYS_SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
+#define SYS_SET_PARAMS_FILTER "_ZN3pst8services5sound16SoundServiceImpl15SetParamsFilterERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_DMP_SET_PARAMS "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
+#define SYS_FILTER_MGR_SET_PARAMS "_ZN3pst8services5sound17FilterChainMgrDmp9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
+#define SYS_FILTER_CHAIN_SET_PARAM "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
 #define SYS_STRING_C_STR "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE5c_strEv"
 
 typedef const char *(*sys_c_str_fn)(const void *);
@@ -134,6 +137,21 @@ int sony_set_params(void *self,const void *string) {
 int sony_dmp_set_params(void *,const void *) __asm__(SYS_DMP_SET_PARAMS);
 int sony_dmp_set_params(void *self,const void *string) {
     return observe_set_params(self,string,SYS_DMP_SET_PARAMS);
+}
+
+int sony_set_params_filter(void *,const void *) __asm__(SYS_SET_PARAMS_FILTER);
+int sony_set_params_filter(void *self,const void *string) {
+    return observe_set_params(self,string,SYS_SET_PARAMS_FILTER);
+}
+
+int sony_filter_mgr_set_params(void *,const void *) __asm__(SYS_FILTER_MGR_SET_PARAMS);
+int sony_filter_mgr_set_params(void *self,const void *string) {
+    return observe_set_params(self,string,SYS_FILTER_MGR_SET_PARAMS);
+}
+
+int sony_filter_chain_set_param(void *,const void *) __asm__(SYS_FILTER_CHAIN_SET_PARAM);
+int sony_filter_chain_set_param(void *self,const void *string) {
+    return observe_set_params(self,string,SYS_FILTER_CHAIN_SET_PARAM);
 }
 
 typedef struct {
