@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Per-service LD_PRELOAD wrapper for Sony NW-A40 (MrWalkman A50-port)
 # Replaces /system/vendor/sony/bin/hagodaemon -> hagodaemon.real
-# Injects libCustomDspHook.so only into SoundServiceFw and BtTransmitterService.
+# Injects libCustomDspHook.so into SoundServiceFw, BtTransmitterService, and FuncMgrServiceFw.
 
 HAGO_ROOT="${CUSTOM_DSP_ROOT:-}"
 REAL_BIN="${HAGO_ROOT}/system/vendor/sony/bin/hagodaemon.real"
@@ -28,6 +28,9 @@ for arg in "$@"; do
         BtTransmitterService)
             dsp_service=bt
             ;;
+        FuncMgrServiceFw)
+            dsp_service=funcmgr
+            ;;
         appmgrservice|HgrmMediaPlayerApp)
             is_app_manager=1
             ;;
@@ -50,6 +53,9 @@ if [ "$dsp_service" = bt ]; then
             busybox chrt -f -p 45 "$pid" || true
         done
     ) </dev/null >/dev/null 2>&1 &
+elif [ "$dsp_service" = funcmgr ]; then
+    BOOTCOUNT_FILE="${STATE_DIR}/bootcount_funcmgr"
+    SERVICE_DISABLED="${STATE_DIR}/disabled_funcmgr"
 fi
 
 # Kill-switch checks

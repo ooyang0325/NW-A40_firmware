@@ -17,6 +17,7 @@ FocusScope {
     readonly property string preset: config.value("preset", "none") || "none"
     readonly property real balance: Number(config.value("balance", "0")) || 0
     readonly property real preamp: Number(config.value("manual_preamp", "0")) || 0
+    readonly property bool usbToBt: !/^(0|false|off|no)$/i.test(config.value("usb_to_bt", "1"))
 
     function goBack() {
         if (showingChain)
@@ -324,6 +325,23 @@ FocusScope {
                 }
             }
 
+            Loader {
+                width: controls.width
+                property var rowData: { return { title: "Routing" } }
+                sourceComponent: category
+            }
+
+            DspButton {
+                width: controls.width
+                text: "USB DAC -> BT TX"
+                detail: "Route PC USB audio to Bluetooth (LDAC/aptX)"
+                switchRow: true
+                selected: panel.usbToBt
+                enabled: panel.canEdit
+                Accessible.name: text + (selected ? ", On" : ", Off")
+                onClicked: config.update("usb_to_bt", panel.usbToBt ? "0" : "1")
+            }
+
             Repeater {
                 model: [
                     { title: "L/R Balance", key: "balance", low: -12, high: 12 },
@@ -449,8 +467,14 @@ FocusScope {
             if (!isLive)
                 return "Idle (Config Preview)"
             var r = live.route || "3.5mm Wired"
-            if (live.bt_codec && r.indexOf("Bluetooth") >= 0 && r.indexOf(live.bt_codec) < 0)
-                return r + " (" + live.bt_codec + ")"
+            var btCodec = live.bt_codec || ""
+            if (live.usb_in) {
+                if (r.indexOf("Bluetooth") >= 0)
+                    return btCodec ? ("USB DAC -> Bluetooth (" + btCodec + ")") : "USB DAC -> Bluetooth"
+                return r === "USB DAC" ? "USB DAC -> 3.5mm Wired" : ("USB DAC -> " + r)
+            }
+            if (btCodec && r.indexOf("Bluetooth") >= 0 && r.indexOf(btCodec) < 0)
+                return r + " (" + btCodec + ")"
             return r
         }
         readonly property var tuningInfo: panel.cfgTuningInfo(

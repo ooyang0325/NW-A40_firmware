@@ -61,6 +61,7 @@ void dsp_config_init(dsp_config *c) {
     memset(c,0,sizeof(*c)); dsp_eq_init(&c->eq); c->limiter=1;
     c->crossfeed.cutoff_hz=700; c->crossfeed.feed_db=4.5;
     c->replaygain.mode=DSP_RG_TRACK; c->replaygain.prevent_clipping=1;
+    c->usb_to_bt=1;
 }
 
 int dsp_config_validate(const dsp_config *c) {
@@ -70,7 +71,8 @@ int dsp_config_validate(const dsp_config *c) {
         c->replaygain.fallback_db < -60 || c->replaygain.fallback_db>60 || c->replaygain.mode<DSP_RG_OFF ||
         c->replaygain.mode>DSP_RG_ALBUM || c->tuning<DSP_TUNING_OFF || c->tuning>DSP_TUNING_DMPZ1 ||
         c->resampler<DSP_RESAMPLER_NEON || c->resampler>DSP_RESAMPLER_SOXR_VHQ ||
-        c->resampler_phase<DSP_RESAMPLER_LINEAR || c->resampler_phase>DSP_RESAMPLER_MIN_PHASE) return DSP_ERROR;
+        c->resampler_phase<DSP_RESAMPLER_LINEAR || c->resampler_phase>DSP_RESAMPLER_MIN_PHASE ||
+        (c->usb_to_bt!=0 && c->usb_to_bt!=1)) return DSP_ERROR;
     if (!isfinite(c->eq.preamp_db) || !isfinite(c->manual_preamp_db) || !isfinite(c->balance) || !isfinite(c->replaygain.fallback_db)) return DSP_ERROR;
     if (c->crossfeed.preset<DSP_CROSS_OFF || c->crossfeed.preset>DSP_CROSS_CUSTOM) return DSP_ERROR;
     if (c->crossfeed.preset==DSP_CROSS_CUSTOM && (c->crossfeed.cutoff_hz<=0 || c->crossfeed.feed_db<0 || c->crossfeed.feed_db>30 || !isfinite(c->crossfeed.cutoff_hz) || !isfinite(c->crossfeed.feed_db))) return DSP_ERROR;
@@ -170,7 +172,8 @@ int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
     return a->crossfeed.preset==b->crossfeed.preset && a->crossfeed.cutoff_hz==b->crossfeed.cutoff_hz && a->crossfeed.feed_db==b->crossfeed.feed_db &&
         a->replaygain.mode==b->replaygain.mode && a->replaygain.prevent_clipping==b->replaygain.prevent_clipping && a->replaygain.fallback_db==b->replaygain.fallback_db &&
         a->manual_preamp_db==b->manual_preamp_db && a->balance==b->balance && a->limiter==b->limiter && a->bypass==b->bypass &&
-        a->tuning==b->tuning && a->resampler==b->resampler && a->resampler_phase==b->resampler_phase;
+        a->tuning==b->tuning && a->resampler==b->resampler && a->resampler_phase==b->resampler_phase &&
+        a->usb_to_bt==b->usb_to_bt;
 }
 
 static int dsp_config_write_locked(dsp_engine *e, const dsp_config *c, int force) {

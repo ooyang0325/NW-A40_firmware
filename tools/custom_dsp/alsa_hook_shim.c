@@ -70,6 +70,7 @@ typedef struct {
 #define CHAIN_WIRED_FILE "/tmp/custom_dsp_chain.json"
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
 #define SONY_EQ10_FILE "/tmp/custom_dsp_sony_eq10.state"
+#define USB_CAPTURE_STATUS "/proc/asound/card4/pcm0c/sub0/status"
 #define CHAIN_MAX_JSON (1152+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
 #define SYS_SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_SET_PARAMS_FILTER "_ZN3pst8services5sound16SoundServiceImpl15SetParamsFilterERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
@@ -80,6 +81,7 @@ typedef struct {
 #define SONY_LOAD_GAIN "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE"
 #define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
 #define SONY_UPDATE_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb"
+#define CONNMGR_SET_RULES "_ZN3pst8services8funcarch7connmgr14ConnMgrService20SetDeviceHandleRulesERNS1_17DeviceHandleRulesE"
 
 typedef const char *(*sys_c_str_fn)(const void *);
 typedef int (*sys_set_params_fn)(void *,const void *);
@@ -87,6 +89,8 @@ typedef int (*sony_load_gain_fn)(void *,const void *,int *);
 typedef int (*sony_set_eq10_fn)(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t);
 typedef int (*sony_update_eq10_fn)(void *,int,int);
 typedef short (*sony_hqeq_fn)(int,uint32_t *,uint32_t,uint32_t);
+typedef void (*connmgr_set_rules_fn)(void *,uint32_t *);
+enum { CONNMGR_RULE_COUNT=12, CONNMGR_A2DP_SINK=5, CONNMGR_UAC_HOST=7 };
 static pthread_once_t once=PTHREAD_ONCE_INIT;
 static pthread_once_t sys_string_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t sys_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -94,7 +98,7 @@ static dsp_sys_state g_sys_state;
 static sys_c_str_fn sys_c_str;
 static dsp_engine *wired_report_engine;
 static void init(void);
-static void report_wired(dsp_engine *wired_engine);
+static void report_wired(dsp_engine *wired_engine, int usb_in);
 static int write_atomic(const char *file, const char *tmp, const char *text, size_t len);
 
 typedef struct {
@@ -193,6 +197,55 @@ static void resolve_sound_service_sym(void *target, const char *symbol) {
     memcpy(target,&fn,sizeof(fn));
 }
 
+static connmgr_set_rules_fn resolve_connmgr_sym(void **handle) {
+    static const char *const paths[]={
+        "libConnMgrService.so",
+        "/system/vendor/sony/lib/libConnMgrService.so"
+    };
+    connmgr_set_rules_fn real=NULL;
+    size_t i;
+    for (i=0;i<sizeof(paths)/sizeof(*paths);++i) {
+        *handle=dlopen(paths[i],RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+        if (!*handle) continue;
+        symbol_fn(&real,*handle,CONNMGR_SET_RULES,NULL);
+        if (real) return real;
+        dlclose(*handle);
+        *handle=NULL;
+    }
+    symbol_fn(&real,RTLD_NEXT,CONNMGR_SET_RULES,NULL);
+    return real;
+}
+
+static int usb_to_bt_enabled(void) {
+    const char *path=getenv("CUSTOM_DSP_CONFIG");
+    int enabled=1;
+    if ((!path || !*path || dsp_read_usb_to_bt(path,&enabled)!=DSP_OK) &&
+        dsp_read_usb_to_bt(DSP_CONTENTS_DIR "/custom_dsp.ini",&enabled)!=DSP_OK)
+        (void)dsp_read_usb_to_bt(DSP_DATA_DIR "/custom_dsp.ini",&enabled);
+    return enabled;
+}
+
+void sony_set_device_handle_rules(void *,uint32_t *) __asm__(CONNMGR_SET_RULES);
+void sony_set_device_handle_rules(void *self,uint32_t *rules) {
+    int saved_errno=errno;
+    void *handle;
+    connmgr_set_rules_fn real=resolve_connmgr_sym(&handle);
+    uint32_t patched[CONNMGR_RULE_COUNT];
+    if (real && rules && rules[CONNMGR_UAC_HOST]==1 && rules[CONNMGR_A2DP_SINK]==0 &&
+        usb_to_bt_enabled()) {
+        memcpy(patched,rules,sizeof(patched));
+        patched[CONNMGR_A2DP_SINK]=1;
+        rules=patched;
+    }
+    errno=saved_errno;
+    if (real) real(self,rules);
+    if (handle) {
+        saved_errno=errno;
+        dlclose(handle);
+        errno=saved_errno;
+    }
+}
+
 static int observe_set_params(void *self, const void *string, const char *symbol) {
     sys_set_params_fn real;
     int saved_errno=errno, result;
@@ -205,7 +258,7 @@ static int observe_set_params(void *self, const void *string, const char *symbol
     errno=saved_errno;
     result=real ? real(self,string) : 0;
     saved_errno=errno;
-    report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+    report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE),-1);
     errno=saved_errno;
     return result;
 }
@@ -274,7 +327,7 @@ int sony_eq10_update_proc_cond(void *self,int a,int b) {
         int gains[DSP_SONY_EQ10_BANDS];
         memcpy(gains,obj+0x158,sizeof(gains));
         capture_sony_eq10_state(1,obj[0x129]!=0,gains);
-        report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+        report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE),-1);
     }
     errno=saved_errno;
     return result;
@@ -378,6 +431,11 @@ static int read_snapshot(const char *path, char *out, size_t capacity) {
     if (used==capacity || !used || memchr(out,0,used)) return 0;
     out[used]=0;
     return 1;
+}
+
+static int usb_capture_running(void) {
+    char status[512];
+    return read_snapshot(USB_CAPTURE_STATUS,status,sizeof(status)) && strstr(status,"RUNNING")!=NULL;
 }
 
 static int copy_wired_sys_report(char *json, int len, size_t capacity) {
@@ -511,6 +569,7 @@ static void *bt_info_loop(void *unused) {
         if (!signal.sys.seen)
             memcpy(signal.sys.eq10_steps,eq10.steps,sizeof(eq10.steps));
         signal.bt_codec=k;
+        signal.usb_in=usb_capture_running();
         publish_chain(CHAIN_BT_FILE,CHAIN_BT_FILE ".tmp",
                       __atomic_load_n(&bt_report_engine,__ATOMIC_ACQUIRE),&signal,&previous_chain);
         if (active!=previous || r!=rate || c!=channels || k!=codec || f!=flag ||
@@ -783,12 +842,15 @@ static void resolve_alsa(void) {
 
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
-static void report_wired(dsp_engine *wired_engine) {
+static void report_wired(dsp_engine *wired_engine, int usb_in) {
     static chain_report previous;
     static pthread_mutex_t report_lock=PTHREAD_MUTEX_INITIALIZER;
+    static int usb_in_cached;
     dsp_chain_signal signal={0};
     int settings;
     pthread_mutex_lock(&report_lock);
+    if (usb_in>=0) usb_in_cached=usb_in;
+    signal.usb_in=usb_in_cached;
     read_pcm(&wired_pcm,&signal);
     read_sys_state(&signal.sys);
     srconv_get_chain_stats(&signal.src_in_rate,&signal.src_out_rate,&signal.src_last_ms,&settings);
@@ -798,6 +860,11 @@ static void report_wired(dsp_engine *wired_engine) {
     pthread_mutex_unlock(&report_lock);
 }
 
+static void report_wired_tick(dsp_engine *wired_engine) {
+    /* Direct reports from Sony hooks reuse this worker's sample. */
+    report_wired(wired_engine,usb_capture_running());
+}
+
 static void init(void) {
     const char *enable_hotkey;
     dsp_config c;
@@ -805,7 +872,7 @@ static void init(void) {
     if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
-    watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler,report_wired);
+    watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler,report_wired_tick);
     if (watcher) (void)dsp_config_poll(watcher);
     pthread_mutex_lock(&sys_lock);
     update_sony_eq10(engine);

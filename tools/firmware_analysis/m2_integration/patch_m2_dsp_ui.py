@@ -50,6 +50,28 @@ SLOTS = (
          None, True),
 )
 
+@dataclass(frozen=True)
+class BytePatch:
+    name: str
+    offset: int
+    context_offset: int
+    context: bytes
+    original: bytes
+    patched: bytes
+
+
+BYTE_PATCHES = (
+    # Allow entering USB DAC (ToDac) while Bluetooth audio is connected.
+    BytePatch(
+        "ToDac BT unlock",
+        0x2A3CB4,
+        0x2A3CAE,
+        bytes.fromhex("04003100a700"),
+        bytes.fromhex("1d01"),
+        bytes.fromhex("0400"),
+    ),
+)
+
 ENTRY_URL = f'"{UI_URL}CustomDspSettingsEntry.qml"'
 ENTRY = (
     'Item { width: 480; height: 84\n'
@@ -171,6 +193,21 @@ def patch_player(data):
         if decode_slot(output, slot) != raw:
             raise ValueError(f"{slot.name}: RCC verification failed")
         states.append("original")
+    for bp in BYTE_PATCHES:
+        end = bp.offset + len(bp.original)
+        ctx_end = bp.context_offset + len(bp.context)
+        if bp.context_offset < 0 or end > len(data) or ctx_end > len(data):
+            raise ValueError(f"{bp.name}: truncated player binary")
+        if data[bp.context_offset:ctx_end] != bp.context:
+            raise ValueError(f"{bp.name}: unexpected context bytes at 0x{bp.context_offset:x}")
+        current = bytes(data[bp.offset:end])
+        if current == bp.patched:
+            states.append("patched")
+        elif current == bp.original:
+            output[bp.offset:end] = bp.patched
+            states.append("original")
+        else:
+            raise ValueError(f"{bp.name}: unexpected bytes {current.hex()} at 0x{bp.offset:x}")
     if len(set(states)) != 1:
         raise ValueError("player has a partial Custom DSP patch; start from its original backup")
     if len(output) != len(data):
@@ -194,6 +231,8 @@ def main():
     for slot in SLOTS:
         actual = struct.unpack_from(">I", data, slot.offset)[0]
         print(f"{slot.name}: {actual}/{slot.size} RCC bytes ({'zlib' if slot.compressed else 'raw'})")
+    for bp in BYTE_PATCHES:
+        print(f"{bp.name}: {bp.patched.hex()} @ 0x{bp.offset:x}")
     print(f"Verified {len(data)} bytes; ELF offsets unchanged.")
 
 

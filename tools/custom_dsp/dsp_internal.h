@@ -56,6 +56,7 @@ const dsp_filter *dsp_tuning_filters(dsp_tuning_mode mode, int *count);
 int dsp_cross_design(double *a, double *b, const dsp_crossfeed *config, unsigned int rate);
 void dsp_tag_value(dsp_replaygain_tags *tags, const char *key, const char *value);
 int dsp_config_text(const char *path, char **text);
+int dsp_read_usb_to_bt(const char *path, int *enabled);
 int dsp_preset_name_valid(const char *name);
 int dsp_config_equal(const dsp_config *a, const dsp_config *b);
 int dsp_config_write(dsp_engine *engine, const dsp_config *config);

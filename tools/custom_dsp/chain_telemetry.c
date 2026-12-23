@@ -384,7 +384,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
                            "%s%s%d.%d",i ? "," : "",step<0 ? "-" : "",abs(step)/2,(step%2) ? 5 : 0);
     }
     len=snprintf(out,size,
-        "{\"active\":%s,\"updated_ms\":%lld,\"route\":\"%s\",\"bt_codec\":\"%s\","
+        "{\"active\":%s,\"updated_ms\":%lld,\"route\":\"%s\",\"bt_codec\":\"%s\",\"usb_in\":%s,"
         "\"sample_rate\":%u,\"format\":\"%s\",\"channels\":%u,\"bit_perfect\":%s,"
         "\"dsp_path\":\"%s\",\"src_active\":%s,\"src_in_rate\":%d,\"src_out_rate\":%d,"
         "\"src_engine\":\"%s\",\"src_phase\":\"%s\",\"bypass\":%s,\"eq_enabled\":%s,"
@@ -398,6 +398,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         "\"sys_effects_disabled\":%s,\"sys_last_param\":\"%s\"}\n",
         json_bool(active),s->last_audio_ms,routes[active ? s->route : DSP_CHAIN_IDLE],
         active && s->route==DSP_CHAIN_BT ? codec_name(s->bt_codec) : "",
+        json_bool(s->usb_in),
         s->sample_rate,format_name(s->format),s->channels,json_bool(perfect),paths[s->path],
         json_bool(src_active),s->src_in_rate,s->src_out_rate,engines[s->src_engine],
         s->src_phase==DSP_RESAMPLER_MIN_PHASE ? "Min Phase" : "Linear",

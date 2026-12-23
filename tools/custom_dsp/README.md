@@ -20,7 +20,9 @@ monotonic; an idle route means no frames were accepted in the preceding three
 seconds. Wired SRC telemetry reports the rates and backend of the last successful
 conversion, including fallback from libsoxr to the original converter.
 
-Both snapshots include the last observed Sony DSP settings under `sys_*`.
+Both snapshots include `usb_in`, which is true when the USB DAC capture stream
+is running. The telemetry workers sample the capture status outside the audio
+callbacks. Both snapshots also include the last observed Sony DSP settings under `sys_*`.
 The shim mirrors Sony's 10-band EQ independently of custom PEQ and Walkman
 tuning, and sends neutral gains to Sony's EQ while Custom DSP is active.
 The wired engine picks up changes on its next buffer with a 50 ms crossfade;
@@ -148,6 +150,12 @@ wrapper preloads `libCustomDspHook.so` in `SoundServiceFw` and
 `BtTransmitterService` only, with separate boot counters; the hook's `RUNPATH`
 locates the adjacent core.
 
+For USB DAC to Bluetooth A2DP, preload the hook in `FuncMgrServiceFw` as well.
+When `usb_to_bt` is enabled, the mode-switch hook allows Bluetooth output
+alongside USB DAC input and leaves the original rules untouched. The mode
+switch does not start a DSP engine or worker in `FuncMgrServiceFw`; audio
+processing stays in the Bluetooth transmitter.
+
 ## Config and hotkeys
 
 `dsp_config_watch(path, engine)` polls mtime/size in a low-frequency Linux
@@ -171,6 +179,7 @@ auto_preamp=on
 tuning=off
 resampler=neon
 resampler_phase=linear
+usb_to_bt=1
 preamp=-2
 manual_preamp=0
 balance=0
@@ -182,6 +191,11 @@ fallback_gain=0
 Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1.2
 Filter 2: ON HSC Fc 8000 Hz Gain -2 dB Q 0.71
 ```
+
+For mode switches, `usb_to_bt` is read from the first readable INI: the
+`CUSTOM_DSP_CONFIG` override, `/contents/WALKMAN/DSP/custom_dsp.ini`, or
+`/data/custom_dsp/custom_dsp.ini`. The default is `1` when no file or key is
+present. Set `usb_to_bt=0` to keep Sony's original routing rules.
 
 Crossfeed presets: `off`, `default` (700 Hz / 4.5 dB), `chu_moy`
 (700 Hz / 6 dB), `jan_meier` (650 Hz / 9.5 dB), or `custom` with `cutoff`

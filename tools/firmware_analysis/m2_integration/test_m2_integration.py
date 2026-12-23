@@ -254,6 +254,35 @@ class TestWrapperScript(unittest.TestCase):
         res = self._run_wrapper(["SoundServiceFw", "sub_sm"])
         self.assertEqual(res["LD_PRELOAD"], "")
 
+    def test_funcmgr_service_injects_preload_with_independent_bootcount(self) -> None:
+        contents_ini = self.sandbox / "contents" / "WALKMAN" / "DSP" / "custom_dsp.ini"
+        contents_ini.write_text("[DSP]\nusb_to_bt=1\n", encoding="utf-8")
+        sysopt = self.sandbox / "system" / "vendor" / "sony" / "bin" / "custom_dsp_sysopt.sh"
+        sysopt.write_text("#!/bin/sh\necho ran > \"$CUSTOM_DSP_ROOT/sysopt.txt\"\n", encoding="utf-8", newline="\n")
+        sysopt.chmod(0o755)
+        busybox = self.sandbox / "busybox"
+        busybox.write_text("#!/bin/sh\necho \"$*\" >> \"$CUSTOM_DSP_ROOT/bb.txt\"\n", encoding="utf-8", newline="\n")
+        busybox.chmod(0o755)
+        env = {"PATH": str(self.sandbox) + os.pathsep + os.environ["PATH"]}
+
+        res = self._run_wrapper(["FuncMgrServiceFw", "sub_sm"], env)
+        self.assertEqual(res["LD_PRELOAD"], self.hook_lib.relative_to(M2_DIR).as_posix())
+        self.assertEqual(res["CUSTOM_DSP_CONFIG"], contents_ini.relative_to(M2_DIR).as_posix())
+        self.assertEqual((self.sandbox / "data" / "custom_dsp" / "bootcount_funcmgr").read_text(encoding="utf-8").strip(), "1")
+        self.assertFalse((self.sandbox / "data" / "custom_dsp" / "bootcount").exists())
+        self.assertFalse((self.sandbox / "data" / "custom_dsp" / "bootcount_bt").exists())
+        time.sleep(0.05)
+        self.assertFalse((self.sandbox / "sysopt.txt").exists())
+        self.assertFalse((self.sandbox / "bb.txt").exists())
+
+        # 3-strike bootcount auto-disables only funcmgr
+        (self.sandbox / "data" / "custom_dsp" / "bootcount_funcmgr").write_text("3\n", encoding="utf-8", newline="\n")
+        res = self._run_wrapper(["FuncMgrServiceFw", "sub_sm"])
+        self.assertEqual(res["LD_PRELOAD"], "")
+        self.assertTrue((self.sandbox / "data" / "custom_dsp" / "disabled_funcmgr").is_file())
+        self.assertFalse((self.sandbox / "data" / "custom_dsp" / "disabled").exists())
+        self.assertNotEqual(self._run_wrapper(["SoundServiceFw", "sub_sm"])["LD_PRELOAD"], "")
+
     def test_bootcount_auto_disable_after_3_failures(self) -> None:
         bc_file = self.sandbox / "data" / "custom_dsp" / "bootcount"
         bc_file.write_text("3\n", encoding="utf-8", newline="\n")
@@ -283,6 +312,7 @@ class TestCustomDspIni(unittest.TestCase):
             "limiter=off",
             "crossfeed=off",
             "replaygain=off",
+            "usb_to_bt=1",
         ):
             self.assertIn(expected, text)
 
@@ -356,7 +386,7 @@ class TestDspUiPatcher(unittest.TestCase):
             slots.append(ui_patcher.Slot(name, offset, len(body),
                                        hashlib.sha256(source).hexdigest(),
                                        hashlib.sha256(expected).hexdigest(), compressed))
-        with patch.object(ui_patcher, "SLOTS", slots):
+        with patch.object(ui_patcher, "SLOTS", slots), patch.object(ui_patcher, "BYTE_PATCHES", ()):
             output = ui_patcher.patch_player(fixture)
             self.assertEqual(len(output), len(fixture))
             self.assertEqual(ui_patcher.patch_player(output), output)
@@ -372,6 +402,51 @@ class TestDspUiPatcher(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "zlib"):
                 ui_patcher.patch_player(broken)
 
+    def test_todac_bt_unlock_byte_patch(self) -> None:
+        bp = ui_patcher.BYTE_PATCHES[0]
+        self.assertEqual(bp.offset, 0x2A3CB4)
+        self.assertEqual(bp.context_offset, 0x2A3CAE)
+        local_bp = ui_patcher.BytePatch(
+            bp.name, 0x46, 0x40, bp.context, bp.original, bp.patched
+        )
+        fixture = bytearray(b"\0" * 128)
+        fixture[:20] = b"\x7fELF\x01\x01\x01" + b"\0" * 11 + b"\x28\0"
+        fixture[0x40:0x46] = bp.context
+        fixture[0x46:0x48] = bp.original
+
+        with patch.object(ui_patcher, "SLOTS", ()), patch.object(ui_patcher, "BYTE_PATCHES", (local_bp,)):
+            patched = ui_patcher.patch_player(fixture)
+            self.assertEqual(patched[0x46:0x48], bp.patched)
+            # Idempotent when already patched
+            self.assertEqual(ui_patcher.patch_player(patched), patched)
+
+            bad_ctx = bytearray(fixture)
+            bad_ctx[0x40] ^= 0xFF
+            with self.assertRaisesRegex(ValueError, "context"):
+                ui_patcher.patch_player(bad_ctx)
+
+            bad_op = bytearray(fixture)
+            bad_op[0x46:0x48] = b"\xaa\xbb"
+            with self.assertRaisesRegex(ValueError, "unexpected bytes"):
+                ui_patcher.patch_player(bad_op)
+
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                ui_patcher.patch_player(fixture[:0x47])
+
+    def test_custom_dsp_panel_qml_es5_and_usb_to_bt(self) -> None:
+        qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
+        for needle in (
+            "property bool usbToBt",
+            "usb_to_bt",
+            "USB DAC -> BT TX",
+            "live.usb_in",
+            "USB DAC -> Bluetooth (",
+            "USB DAC -> 3.5mm Wired",
+        ):
+            self.assertIn(needle, qml)
+        # Strict Qt 5.3 / 5.6 ES5 check: no let, const, arrow functions, or template literals
+        self.assertIsNone(re.search(r"\b(let|const)\b|=>|`", qml))
+
     def test_device_player_uses_screen_local_loaders_and_one_sound_entry(self) -> None:
         original = (REPO_ROOT / "extracted" / "mrw_a50_port" / "rootfs_system" /
                     "vendor" / "sony" / "bin" / "HgrmMediaPlayerApp")
@@ -380,6 +455,7 @@ class TestDspUiPatcher(unittest.TestCase):
         stock = original.read_bytes()
         patched = ui_patcher.patch_player(stock)
         self.assertEqual(len(patched), 9_055_736)
+        self.assertEqual(patched[0x2A3CAE:0x2A3CB6], bytes.fromhex("04003100a7000400"))
         self.assertEqual(ui_patcher.patch_player(patched), patched)
         for slot in ui_patcher.SLOTS:
             with self.subTest(slot=slot.name):
@@ -1304,8 +1380,8 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler=neon$")
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
-    def test_version_is_243(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.43")
+    def test_version_is_250(self) -> None:
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.50")
 
     def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
         qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")

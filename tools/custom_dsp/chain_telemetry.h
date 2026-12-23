@@ -26,6 +26,7 @@ typedef struct {
     dsp_chain_route route;
     dsp_chain_path path;
     uint32_t bt_codec;
+    int usb_in;
     unsigned int sample_rate, channels;
     int format;
     long long last_audio_ms, src_last_ms;

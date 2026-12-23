@@ -150,6 +150,40 @@ static int autoeq(void) {
     return 0;
 }
 
+static int usb_to_bt_ini(void) {
+    static const char *const values[]={"usb_to_bt = 0\n", "usb_to_bt = 1\n",
+        "USB_TO_BT = FaLsE ; disable\n", "usb_to_bt = true\n",
+        "usb_to_bt = off\n", "usb_to_bt = ON # enable\n"};
+    static const char *const mode_ini[]={
+        "[dsp]\ntuning=invalid\npreset=unused.txt\nusb_to_bt: OFF ; disable\n",
+        "[dsp]\n# usb_to_bt=0\n"
+    };
+    const char *path="custom_dsp_usb_to_bt_test.ini";
+    dsp_config c;
+    FILE *f;
+    int enabled, result;
+    size_t i;
+    dsp_config_init(&c);
+    CHECK(dsp_parse_ini("bypass=off\n",&c)==DSP_OK && c.usb_to_bt==1);
+    for (i=0;i<sizeof(values)/sizeof(*values);++i) {
+        CHECK(dsp_parse_ini(values[i],&c)==DSP_OK && c.usb_to_bt==(int)(i%2));
+        CHECK(dsp_config_validate(&c)==DSP_OK);
+    }
+    c.usb_to_bt=2;
+    CHECK(dsp_config_validate(&c)==DSP_ERROR);
+
+    for (i=0;i<sizeof(mode_ini)/sizeof(*mode_ini);++i) {
+        f=fopen(path,"wb");
+        CHECK(f);
+        CHECK(fputs(mode_ini[i],f)>=0);
+        CHECK(fclose(f)==0);
+        result=dsp_read_usb_to_bt(path,&enabled);
+        CHECK(remove(path)==0);
+        CHECK(result==DSP_OK && enabled==(int)i);
+    }
+    return 0;
+}
+
 static int tuning(void) {
     static const char *const keys[]={"TuNiNg=OfF", "tuning=WM1a", "tuning=wM1Z", "tuning=DmPz1"};
     static const double bass_db[]={0.0, 0.8, 1.3, 1.0};
@@ -948,7 +982,7 @@ static int32_t srconv_loaded(const void *src, void *planes, int32_t channels, in
 static int chain_json(void)
 {
     const char *expected=
-        "{\"active\":true,\"updated_ms\":10001,\"route\":\"USB DAC\",\"bt_codec\":\"\","
+        "{\"active\":true,\"updated_ms\":10001,\"route\":\"USB DAC\",\"bt_codec\":\"\",\"usb_in\":false,"
         "\"sample_rate\":48000,\"format\":\"S24_LE\",\"channels\":2,\"bit_perfect\":false,"
         "\"dsp_path\":\"64-bit Biquad\",\"src_active\":true,\"src_in_rate\":32000,\"src_out_rate\":48000,"
         "\"src_engine\":\"libsoxr HQ\",\"src_phase\":\"Min Phase\",\"bypass\":false,\"eq_enabled\":true,"
@@ -1000,8 +1034,10 @@ static int chain_json(void)
     s.format=DSP_S16_LE;
     s.bt_codec=7;
     s.src_last_ms=0;
+    s.usb_in=1;
     CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
-    CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\""));
+    CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\"") &&
+          strstr(json,"\"usb_in\":true"));
     dsp_destroy(e);
     return 0;
 }
@@ -1258,6 +1294,7 @@ static void srconv_bench(void)
 
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
+    if (!result) result=usb_to_bt_ini();
     if (!result) result=presets();
     if (!result) result=tuning();
     if (!result) result=sony_eq10();

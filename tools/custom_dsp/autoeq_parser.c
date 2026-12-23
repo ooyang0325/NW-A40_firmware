@@ -138,6 +138,37 @@ int dsp_preset_name_valid(const char *name) {
     return 1;
 }
 
+static char *ini_content(char *line) {
+    char *p=trim(line), *comment;
+    if (!*p || *p=='#' || *p==';' || *p=='[') return NULL;
+    if ((comment=strchr(p,'#'))!=NULL) *comment=0;
+    if ((comment=strchr(p,';'))!=NULL) *comment=0;
+    return p;
+}
+
+static char *ini_value(char *line, char **key) {
+    char *v=strchr(line,'=');
+    if (!v) v=strchr(line,':');
+    if (!v) return NULL;
+    *v++=0;
+    *key=trim(line);
+    return trim(v);
+}
+
+int dsp_read_usb_to_bt(const char *path, int *enabled) {
+    char *text, *line, *next;
+    if (dsp_config_text(path,&text)!=DSP_OK) return DSP_ERROR;
+    *enabled=1;
+    for (line=text; line && *line; line=next) {
+        char *key, *v, *p;
+        next=strchr(line,'\n'); if (next) *next++=0;
+        p=ini_content(line);
+        if (p && (v=ini_value(p,&key)) && keyeq(key,"usb_to_bt")) *enabled=onoff(v);
+    }
+    free(text);
+    return DSP_OK;
+}
+
 static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq_option) {
     char *copy, *line, *next, *p, *v, *key;
     int found = 0, filters_seen=0, bad=0, eq=-1;
@@ -146,16 +177,13 @@ static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq
     strcpy(copy,text); line = copy;
     while (line && *line) {
         next = strchr(line,'\n'); if (next) *next++ = 0;
-        p = trim(line); if (!*p || *p == '#' || *p == ';' || *p == '[') { line = next; continue; }
-        if ((v = strchr(p,'#')) != NULL) *v = 0;
-        if ((v = strchr(p,';')) != NULL) *v = 0;
+        p = ini_content(line); if (!p) { line = next; continue; }
         if (strstr(p,"Filter ") == p || strstr(p,"filter ") == p || strstr(p,"FILTER ") == p) {
             if (!filters_seen) { config->eq.count=0; config->eq.enabled=0; filters_seen=1; }
             if (filter_line(p,config)) ++found; else bad=1;
             line = next; continue;
         }
-        v = strchr(p,'='); if (!v) v = strchr(p,':'); if (!v) { line = next; continue; }
-        *v++ = 0; key = trim(p); v = trim(v);
+        v = ini_value(p,&key); if (!v) { line = next; continue; }
         if (keyeq(key,"preamp")) { config->eq.preamp_db = atof(v); ++found; }
         else if (keyeq(key,"manual_preamp")) { config->manual_preamp_db = atof(v); ++found; }
         else if (keyeq(key,"auto_preamp")) { config->eq.auto_preamp = onoff(v); ++found; }
@@ -186,6 +214,7 @@ static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq
             ++found;
         }
         else if (keyeq(key,"bypass")) { config->bypass = onoff(v); ++found; }
+        else if (keyeq(key,"usb_to_bt")) { config->usb_to_bt = onoff(v); ++found; }
         else if (keyeq(key,"limiter")) { config->limiter = onoff(v); ++found; }
         else if (keyeq(key,"balance")) { config->balance = atof(v); ++found; }
         else if (keyeq(key,"crossfeed")) {
