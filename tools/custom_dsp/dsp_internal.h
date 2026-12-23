@@ -17,7 +17,7 @@
 #define DSP_CONTENTS_DIR "/contents/WALKMAN/DSP"
 #define DSP_DATA_DIR "/data/custom_dsp"
 #define DSP_MAX_TUNING_BANDS 4
-#define DSP_MAX_ACTIVE_BANDS (DSP_MAX_BANDS + DSP_MAX_TUNING_BANDS)
+#define DSP_MAX_TOTAL_BANDS (DSP_MAX_BANDS + DSP_MAX_TUNING_BANDS + DSP_SONY_EQ10_BANDS)
 
 typedef struct {
     double b0, b1, b2, a1, a2;
@@ -32,15 +32,15 @@ typedef struct { float d1[2], d2[2]; } dsp_biquad_state_f32;
 typedef struct { double a, b; } dsp_bs2b_state;
 
 typedef struct {
-    dsp_biquad bands[DSP_MAX_ACTIVE_BANDS];
-    dsp_biquad_state state[DSP_MAX_ACTIVE_BANDS][2];
+    dsp_biquad bands[DSP_MAX_TOTAL_BANDS];
+    dsp_biquad_state state[DSP_MAX_TOTAL_BANDS][2];
 #if DSP_HAVE_NEON
-    dsp_biquad_state_f32 state_f[DSP_MAX_ACTIVE_BANDS];
+    dsp_biquad_state_f32 state_f[DSP_MAX_TOTAL_BANDS];
     int double_count;
     int neon_state;
 #endif
     int active_count;
-    double tuning_headroom_db;
+    double fixed_headroom_db;
     double gain[2];
     dsp_bs2b_state cross[2];
     double cross_a, cross_b;
@@ -62,6 +62,7 @@ int dsp_config_write(dsp_engine *engine, const dsp_config *config);
 int dsp_parse_config_with_preset(const char *path, dsp_config *config, char *preset);
 int dsp_config_write_preset(dsp_engine *engine, const dsp_config *config, const char *preset);
 int dsp_chain_config(dsp_engine *engine, dsp_config *config, char *preset, double *gain);
+int dsp_pcm_is_active(dsp_engine *engine);
 int dsp_cross_parameters(const dsp_crossfeed *config, double *cutoff, double *feed);
 dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, int presets,
                                          void (*on_reload)(const dsp_config *),

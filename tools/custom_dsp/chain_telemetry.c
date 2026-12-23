@@ -5,6 +5,7 @@
 #include "dsp_internal.h"
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -34,7 +35,7 @@ enum sys_module {
     SYS_DSEE_AI, SYS_DSEE_CUSTOM, SYS_DSEE_LEGACY, SYS_DC, SYS_NORM, SYS_VINYL,
     SYS_VPT, SYS_DISABLE, SYS_REENABLE
 };
-enum sys_key { SYS_BARE, SYS_MODE, SYS_TYPE, SYS_IGNORE };
+enum sys_key { SYS_BARE, SYS_MODE, SYS_TYPE, SYS_BAND, SYS_VALUE, SYS_IGNORE };
 
 static const char *const sys_eq[]={"Off","10-Band EQ","6-Band EQ","Tone Control"};
 static const char *const sys_dc[]={"On","Type A Low","Type A Std","Type A High",
@@ -64,6 +65,26 @@ static void sys_select_mode(dsp_sys_mode *mode, int toggle, int selected) {
     if (toggle) mode->enabled=toggle;
 }
 
+int dsp_sys_eq10_enabled(const dsp_sys_state *state) {
+    return state->eq.enabled>0 && state->eq.selected==1 && !state->effects_disabled;
+}
+
+static int parse_eq10_step(const char *token, size_t len, int *step) {
+    int sign=1, n=0;
+    if (len && (*token=='-' || *token=='+')) {
+        sign=*token++=='-' ? -1 : 1;
+        --len;
+    }
+    if (!len || len>2) return 0;
+    while (len--) {
+        if (*token<'0' || *token>'9') return 0;
+        n=n*10+(*token++-'0');
+    }
+    if (n>DSP_SONY_EQ10_MAX_STEP) return 0;
+    *step=sign*n;
+    return 1;
+}
+
 void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
     static const char *const modules[]={NULL,"sourcedirect","clearaudioplus","eq10band",
         "eq6band","eqtone","selectusingeq","dseeai","dseehxcustom","dseehxlegacy",
@@ -72,7 +93,7 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
     static const char *const hx_names[]={"standard","female","male","percussion","strings"};
     static const char *const vinyl_names[]={"standard","arm","turntable","surface"};
     static const char *const vpt_names[]={"studio","club","concert","matrix"};
-    int module=SYS_NONE;
+    int module=SYS_NONE, band=-1, step=0, have_step=0;
     enum sys_key key=SYS_BARE;
     size_t i;
     if (!state) return;
@@ -104,12 +125,31 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
         }
         if (next<=SYS_REENABLE || token_is(tok,len,"filter")) {
             module=next<=SYS_REENABLE ? next : SYS_NONE;
+            band=-1;
+            have_step=0;
             key=SYS_BARE;
             if (module==SYS_DISABLE || module==SYS_REENABLE)
                 state->effects_disabled=module==SYS_DISABLE;
             continue;
         }
         if (module==SYS_NONE) continue;
+        if (module==SYS_EQ10) {
+            if (token_is(tok,len,"band")) { key=SYS_BAND; continue; }
+            if (token_is(tok,len,"value")) { key=SYS_VALUE; continue; }
+            if (key==SYS_BAND || key==SYS_VALUE) {
+                if (key==SYS_BAND)
+                    band=len==1 && *tok>='0' && *tok<='9' ? *tok-'0' : -1;
+                else
+                    have_step=parse_eq10_step(tok,len,&step);
+                if (band>=0 && have_step) {
+                    state->eq10_steps[band]=step;
+                    band=-1;
+                    have_step=0;
+                }
+                key=SYS_BARE;
+                continue;
+            }
+        }
         if (token_is(tok,len,"mode")) { key=SYS_MODE; continue; }
         if (token_is(tok,len,"type") || token_is(tok,len,"filtertype") ||
             token_is(tok,len,"preset")) { key=SYS_TYPE; continue; }
@@ -191,6 +231,23 @@ static int take_bool(const char **input, const char *key) {
         (take_literal(input,"true") || take_literal(input,"false"));
 }
 
+static int take_eq10_db(const char **input) {
+    int i;
+    if (!take_literal(input,",\"sys_eq10_db\":[")) return 0;
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        int ten;
+        (void)take_literal(input,"-");
+        ten=take_literal(input,"10");
+        if (!ten) {
+            if (**input<'0' || **input>'9') return 0;
+            ++*input;
+        }
+        if (!take_literal(input,".0") && (ten || !take_literal(input,".5"))) return 0;
+        if (!take_literal(input,i+1==DSP_SONY_EQ10_BANDS ? "]" : ",")) return 0;
+    }
+    return 1;
+}
+
 static int take_label(const char **input, const char *key, const char *const *labels,
                       size_t count, const char *extra) {
     size_t i;
@@ -214,6 +271,7 @@ const char *dsp_sys_observed_json_tail(const char *json) {
         !take_bool(&p,",\"sys_direct_source\":") || !take_bool(&p,",\"sys_clearaudio\":") ||
         !take_bool(&p,",\"sys_eq_enabled\":") ||
         !take_label(&p,",\"sys_eq_type\":\"",sys_eq,sizeof(sys_eq)/sizeof(*sys_eq),NULL) ||
+        !take_eq10_db(&p) ||
         !take_label(&p,",\"sys_dsee\":\"",sys_dsee_hx,sizeof(sys_dsee_hx)/sizeof(*sys_dsee_hx),"DSEE AI") ||
         !take_label(&p,",\"sys_dc_phase\":\"",sys_dc,sizeof(sys_dc)/sizeof(*sys_dc),"Off") ||
         !take_bool(&p,",\"sys_dyn_norm\":") ||
@@ -291,10 +349,11 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     dsp_config c;
     char preset[DSP_PRESET_NAME_MAX+1], escaped[6*DSP_PRESET_NAME_MAX+1];
     char last_param[2*DSP_SYS_PARAM_MAX+1];
+    char eq10_db[DSP_SONY_EQ10_BANDS*6+1], *eq10_end=eq10_db;
     char preamp[32], manual[32], effective[32], cutoff_text[32], feed_text[32], balance[32];
     double gain=1, cutoff=0, feed=0;
     const char *decimal=localeconv()->decimal_point;
-    int active, src_active, perfect, tuning_bands, len;
+    int active, src_active, perfect, tuning_bands, len, i;
     if (!out || !size || !s || (unsigned int)s->route>=sizeof(routes)/sizeof(*routes) ||
         (unsigned int)s->path>=sizeof(paths)/sizeof(*paths) ||
         (unsigned int)s->src_engine>=sizeof(engines)/sizeof(*engines)) return DSP_ERROR;
@@ -317,6 +376,13 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     number(cutoff_text,cutoff,decimal);
     number(feed_text,feed,decimal);
     number(balance,c.balance,decimal);
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        int step=s->sys.eq10_steps[i];
+        if (step>DSP_SONY_EQ10_MAX_STEP) step=DSP_SONY_EQ10_MAX_STEP;
+        if (step< -DSP_SONY_EQ10_MAX_STEP) step=-DSP_SONY_EQ10_MAX_STEP;
+        eq10_end+=snprintf(eq10_end,(size_t)(eq10_db+sizeof(eq10_db)-eq10_end),
+                           "%s%s%d.%d",i ? "," : "",step<0 ? "-" : "",abs(step)/2,(step%2) ? 5 : 0);
+    }
     len=snprintf(out,size,
         "{\"active\":%s,\"updated_ms\":%lld,\"route\":\"%s\",\"bt_codec\":\"%s\","
         "\"sample_rate\":%u,\"format\":\"%s\",\"channels\":%u,\"bit_perfect\":%s,"
@@ -327,7 +393,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         "\"crossfeed\":\"%s\",\"crossfeed_cutoff_hz\":%s,\"crossfeed_feed_db\":%s,"
         "\"replaygain\":\"%s\",\"balance_db\":%s,\"limiter\":%s,"
         "\"sys_seen\":%s,\"sys_direct_source\":%s,\"sys_clearaudio\":%s,"
-        "\"sys_eq_enabled\":%s,\"sys_eq_type\":\"%s\",\"sys_dsee\":\"%s\","
+        "\"sys_eq_enabled\":%s,\"sys_eq_type\":\"%s\",\"sys_eq10_db\":[%s],\"sys_dsee\":\"%s\","
         "\"sys_dc_phase\":\"%s\",\"sys_dyn_norm\":%s,\"sys_vinyl\":\"%s\",\"sys_vpt\":\"%s\","
         "\"sys_effects_disabled\":%s,\"sys_last_param\":\"%s\"}\n",
         json_bool(active),s->last_audio_ms,routes[active ? s->route : DSP_CHAIN_IDLE],
@@ -339,7 +405,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         json_bool(c.eq.auto_preamp),preamp,manual,effective,crossfeed[c.crossfeed.preset],cutoff_text,
         feed_text,replaygain[c.replaygain.mode],balance,json_bool(c.limiter),
         json_bool(s->sys.seen),json_bool(s->sys.direct_source),json_bool(s->sys.clearaudio),
-        json_bool(s->sys.eq.enabled>0),sys_eq[s->sys.eq.selected],
+        json_bool(s->sys.eq.enabled>0),sys_eq[s->sys.eq.selected],eq10_db,
         s->sys.dsee==SYS_DSEE_AI ? "DSEE AI" : s->sys.dsee>0 ?
             sys_dsee_hx[1+s->sys.dsee_hx_mode[s->sys.dsee-SYS_DSEE_CUSTOM]] : "Off",
         sys_mode_name(s->sys.dc_phase,sys_dc,sizeof(sys_dc)/sizeof(*sys_dc)),

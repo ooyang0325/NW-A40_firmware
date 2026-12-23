@@ -6,16 +6,24 @@
 #endif
 
 #define DSP_SLOTS 4
+#define DSP_NO_SLOT DSP_SLOTS
+#define SLOT_STATE(pub, active, prev) ((pub) | ((active)<<2) | ((prev)<<4))
+#define SLOT_PUBLISHED(state) ((state)&3)
+#define SLOT_ACTIVE(state) (((state)>>2)&3)
+#define SLOT_PREVIOUS(state) ((state)>>4)
 
 struct dsp_slot {
     dsp_config config;
     dsp_runtime runtime;
+    unsigned int rate;
+    double eq_headroom_db;
 };
 
 struct dsp_engine {
     unsigned int rate;
-    int published, active, previous, control_lock;
+    int slot_state, control_lock;
     int direct, native_dsd;
+    double sony_eq10_db[DSP_SONY_EQ10_BANDS];
     struct dsp_slot slots[DSP_SLOTS];
     char preset[DSP_PRESET_NAME_MAX+1];
     dsp_replaygain_tags tags;
@@ -25,6 +33,14 @@ struct dsp_engine {
 
 static int read_int(const int *v) { return __sync_fetch_and_add((int *)v,0); }
 static void write_int(int *v, int n) { __sync_lock_test_and_set(v,n); }
+
+static int published_slot(const dsp_engine *e) { return SLOT_PUBLISHED(read_int(&e->slot_state)); }
+
+static void release_previous(dsp_engine *e) {
+    int state;
+    do { state=read_int(&e->slot_state); }
+    while (!__sync_bool_compare_and_swap(&e->slot_state,state,SLOT_STATE(SLOT_PUBLISHED(state),SLOT_ACTIVE(state),DSP_NO_SLOT)));
+}
 
 double dsp_db_to_linear(double db) { return pow(10.0,db/20.0); }
 double dsp_linear_to_db(double linear) { return linear>0 ? 20.0*log10(linear) : -120.0; }
@@ -88,6 +104,7 @@ static int append_filter(dsp_runtime *r, const dsp_filter *f, unsigned int rate)
 }
 
 static void runtime_init(dsp_engine *e, struct dsp_slot *s, const dsp_config *c) {
+    static const double sony_freq[DSP_SONY_EQ10_BANDS]={31,62,125,250,500,1000,2000,4000,8000,16000};
     int i, tuning_count;
     const dsp_filter *tuning_bands=dsp_tuning_filters(c->tuning,&tuning_count);
     dsp_runtime *r=&s->runtime;
@@ -101,8 +118,14 @@ static void runtime_init(dsp_engine *e, struct dsp_slot *s, const dsp_config *c)
     for (i=0;i<tuning_count;++i) {
         /* Sum section maxima for a conservative cascade bound, including DC/Nyquist. */
         if (append_filter(r,&tuning_bands[i],e->rate) && tuning_bands[i].gain_db>0)
-            r->tuning_headroom_db+=tuning_bands[i].gain_db;
+            r->fixed_headroom_db+=tuning_bands[i].gain_db;
     }
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        dsp_filter f={1,DSP_PEAK,sony_freq[i],e->sony_eq10_db[i],1.414};
+        if (f.gain_db!=0 && append_filter(r,&f,e->rate) && f.gain_db>0)
+            r->fixed_headroom_db+=f.gain_db;
+    }
+    s->rate=e->rate;
     r->gain[0]=r->gain[1]=1;
     if (c->balance>0) r->gain[0]=dsp_db_to_linear(-c->balance);
     if (c->balance<0) r->gain[1]=dsp_db_to_linear(c->balance);
@@ -123,7 +146,7 @@ static int runtime_set(dsp_engine *e, struct dsp_slot *s, const dsp_config *c) {
 static void update_gain(dsp_engine *e, struct dsp_slot *s) {
     const dsp_config *c=&s->config;
     double g=dsp_db_to_linear(c->manual_preamp_db+(c->eq.enabled ? c->eq.preamp_db : 0));
-    if (c->eq.auto_preamp) g*=dsp_db_to_linear(dsp_eq_auto_preamp(&c->eq,e->rate)-s->runtime.tuning_headroom_db);
+    if (c->eq.auto_preamp) g*=dsp_db_to_linear(s->eq_headroom_db-s->runtime.fixed_headroom_db);
     g*=dsp_replaygain_gain(&c->replaygain,&e->tags);
     s->runtime.gain[0]=g*(c->balance>0 ? dsp_db_to_linear(-c->balance) : 1.0);
     s->runtime.gain[1]=g*(c->balance<0 ? dsp_db_to_linear(c->balance) : 1.0);
@@ -132,13 +155,18 @@ static void update_gain(dsp_engine *e, struct dsp_slot *s) {
 static void lock(dsp_engine *e) { while (__sync_lock_test_and_set(&e->control_lock,1)) {} }
 static void unlock(dsp_engine *e) { __sync_lock_release(&e->control_lock); }
 
-int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
+static int eq_equal(const dsp_eq *a, const dsp_eq *b) {
     int i;
-    if (a->eq.enabled!=b->eq.enabled || a->eq.preamp_db!=b->eq.preamp_db || a->eq.auto_preamp!=b->eq.auto_preamp || a->eq.count!=b->eq.count) return 0;
-    for (i=0;i<a->eq.count;++i) {
-        const dsp_filter *x=&a->eq.filters[i], *y=&b->eq.filters[i];
+    if (a->enabled!=b->enabled || a->preamp_db!=b->preamp_db || a->auto_preamp!=b->auto_preamp || a->count!=b->count) return 0;
+    for (i=0;i<a->count;++i) {
+        const dsp_filter *x=&a->filters[i], *y=&b->filters[i];
         if (x->enabled!=y->enabled || x->type!=y->type || x->frequency!=y->frequency || x->gain_db!=y->gain_db || x->q!=y->q) return 0;
     }
+    return 1;
+}
+
+int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
+    if (!eq_equal(&a->eq,&b->eq)) return 0;
     return a->crossfeed.preset==b->crossfeed.preset && a->crossfeed.cutoff_hz==b->crossfeed.cutoff_hz && a->crossfeed.feed_db==b->crossfeed.feed_db &&
         a->replaygain.mode==b->replaygain.mode && a->replaygain.prevent_clipping==b->replaygain.prevent_clipping && a->replaygain.fallback_db==b->replaygain.fallback_db &&
         a->manual_preamp_db==b->manual_preamp_db && a->balance==b->balance && a->limiter==b->limiter && a->bypass==b->bypass &&
@@ -146,14 +174,22 @@ int dsp_config_equal(const dsp_config *a, const dsp_config *b) {
 }
 
 static int dsp_config_write_locked(dsp_engine *e, const dsp_config *c, int force) {
-    int i, candidate=-1, active, previous, published;
+    int i, candidate=-1, state, published;
+    const struct dsp_slot *old;
     if (!e || !c || dsp_config_validate(c)!=DSP_OK) return DSP_ERROR;
-    active=read_int(&e->active); previous=read_int(&e->previous); published=read_int(&e->published);
-    if (!force && dsp_config_equal(&e->slots[published].config,c)) return DSP_OK;
-    for (i=0;i<DSP_SLOTS;++i) if (i!=active && i!=previous && i!=published) { candidate=i; break; }
+    state=read_int(&e->slot_state);
+    published=SLOT_PUBLISHED(state);
+    old=&e->slots[published];
+    if (!force && dsp_config_equal(&old->config,c)) return DSP_OK;
+    /* Audio may move these indices while we build, but cannot acquire the spare slot. */
+    for (i=0;i<DSP_SLOTS;++i)
+        if (i!=SLOT_ACTIVE(state) && i!=SLOT_PREVIOUS(state) && i!=published) { candidate=i; break; }
     if (candidate<0 || runtime_set(e,&e->slots[candidate],c)!=DSP_OK) return DSP_ERROR;
+    e->slots[candidate].eq_headroom_db=old->rate==e->rate && eq_equal(&old->config.eq,&c->eq)
+        ? old->eq_headroom_db : (c->eq.auto_preamp && c->eq.count ? dsp_eq_auto_preamp(&c->eq,e->rate) : 0);
     update_gain(e,&e->slots[candidate]);
-    write_int(&e->published,candidate);
+    do { state=read_int(&e->slot_state); }
+    while (!__sync_bool_compare_and_swap(&e->slot_state,state,SLOT_STATE(candidate,SLOT_ACTIVE(state),SLOT_PREVIOUS(state))));
     return DSP_OK;
 }
 
@@ -177,7 +213,7 @@ int dsp_chain_config(dsp_engine *e, dsp_config *c, char *preset, double *gain) {
     const struct dsp_slot *s;
     if (!e) return DSP_ERROR;
     lock(e);
-    s=&e->slots[read_int(&e->published)];
+    s=&e->slots[published_slot(e)];
     *c=s->config;
     strcpy(preset,e->preset);
     *gain=s->runtime.gain[c->balance>0 ? 1 : 0];
@@ -190,7 +226,7 @@ dsp_engine *dsp_create(unsigned int rate) {
     dsp_config c;
     if (rate<1000 || rate>768000) return NULL;
     e=(dsp_engine *)calloc(1,sizeof(*e)); if (!e) return NULL;
-    e->rate=rate; e->active=0; e->published=0; e->previous=-1; e->fade_len=rate*DSP_FADE_MS/1000;
+    e->rate=rate; e->slot_state=SLOT_STATE(0,0,DSP_NO_SLOT); e->fade_len=rate*DSP_FADE_MS/1000;
     if (!e->fade_len) e->fade_len=1;
     dsp_config_init(&c); c.bypass=1; runtime_init(e,&e->slots[0],&c); update_gain(e,&e->slots[0]);
     return e;
@@ -203,7 +239,7 @@ int dsp_set_sample_rate(dsp_engine *e, unsigned int rate) {
     if (!e || rate<1000 || rate>768000) return DSP_ERROR;
     lock(e);
     if (e->rate==rate) { unlock(e); return DSP_OK; }
-    c=e->slots[read_int(&e->published)].config;
+    c=e->slots[published_slot(e)].config;
     for (i=0;i<c.eq.count;++i) if (c.eq.filters[i].enabled && c.eq.filters[i].frequency>=rate*0.5) { unlock(e); return DSP_ERROR; }
     if (c.crossfeed.preset==DSP_CROSS_CUSTOM && c.crossfeed.cutoff_hz>=rate*0.5) { unlock(e); return DSP_ERROR; }
     e->rate=rate; e->fade_len=rate*DSP_FADE_MS/1000;
@@ -214,11 +250,37 @@ int dsp_set_sample_rate(dsp_engine *e, unsigned int rate) {
 
 int dsp_set_config(dsp_engine *e, const dsp_config *c) { return dsp_config_write(e,c); }
 
+int dsp_set_sony_eq10(dsp_engine *e, int enabled, const double gains_db[DSP_SONY_EQ10_BANDS]) {
+    double gains[DSP_SONY_EQ10_BANDS]={0}, old[DSP_SONY_EQ10_BANDS];
+    int i, result=DSP_OK;
+    if (!e || (enabled && !gains_db)) return DSP_ERROR;
+    if (enabled) for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        double db=gains_db[i];
+        if (!isfinite(db)) return DSP_ERROR;
+        if (db!=0) gains[i]=db>10 ? 10 : db< -10 ? -10 : db;
+    }
+    lock(e);
+    if (memcmp(e->sony_eq10_db,gains,sizeof(gains))!=0) {
+        const dsp_config *c=&e->slots[published_slot(e)].config;
+        memcpy(old,e->sony_eq10_db,sizeof(old));
+        memcpy(e->sony_eq10_db,gains,sizeof(gains));
+        result=dsp_config_write_locked(e,c,1);
+        if (result!=DSP_OK) memcpy(e->sony_eq10_db,old,sizeof(old));
+    }
+    unlock(e);
+    return result;
+}
+
+int dsp_pcm_is_active(dsp_engine *e) {
+    dsp_config c;
+    return dsp_get_config(e,&c)==DSP_OK && !c.bypass && !read_int(&e->direct) && !read_int(&e->native_dsd);
+}
+
 int dsp_get_config(const dsp_engine *e, dsp_config *c) {
     int p;
     if (!e || !c) return DSP_ERROR;
     lock((dsp_engine *)e);
-    p=read_int(&e->published);
+    p=published_slot(e);
     *c=e->slots[p].config; unlock((dsp_engine *)e); return DSP_OK;
 }
 
@@ -236,7 +298,7 @@ int dsp_set_replaygain_tags(dsp_engine *e, const dsp_replaygain_tags *tags) {
     if (!e) return DSP_ERROR;
     lock(e);
     if (tags) e->tags=*tags; else memset(&e->tags,0,sizeof(e->tags));
-    c=e->slots[read_int(&e->published)].config;
+    c=e->slots[published_slot(e)].config;
     result=dsp_config_write_locked(e,&c,1);
     unlock(e);
     return result;
@@ -255,7 +317,7 @@ void dsp_reset(dsp_engine *e) {
         memset(e->slots[i].runtime.cross,0,sizeof(e->slots[i].runtime.cross));
         e->slots[i].runtime.limiter_env=0.0;
     }
-    e->fade_pos=0; e->anchor_l=e->anchor_r=0; write_int(&e->previous,-1);
+    e->fade_pos=0; e->anchor_l=e->anchor_r=0; release_previous(e);
     unlock(e);
 }
 
@@ -543,7 +605,7 @@ int dsp_process_with_path(dsp_engine *e, dsp_format format, const void *input, v
     size_t i=0, size=format_size(format);
     const unsigned char *in=(const unsigned char *)input;
     unsigned char *out=(unsigned char *)output;
-    int pub, active, previous;
+    int pub, active, previous, state;
     if (!e || !size || (!input && frames) || (!output && frames)) return DSP_ERROR;
     if (!frames) return DSP_OK;
     pub=read_int(&e->native_dsd);
@@ -552,30 +614,32 @@ int dsp_process_with_path(dsp_engine *e, dsp_format format, const void *input, v
         memmove(out,in,frames*2*size);
         return DSP_OK;
     }
-    pub=read_int(&e->published); active=read_int(&e->active);
+    do {
+        state=read_int(&e->slot_state);
+        pub=SLOT_PUBLISHED(state); active=SLOT_ACTIVE(state);
+    } while (pub!=active && !__sync_bool_compare_and_swap(&e->slot_state,state,SLOT_STATE(pub,pub,active)));
+    previous=SLOT_PREVIOUS(state);
     if (pub!=active) {
-        previous=active;
-        if (read_int(&e->previous)>=0) { e->anchor_l=e->last_l-e->last_active_l; e->anchor_r=e->last_r-e->last_active_r; }
+        if (previous!=DSP_NO_SLOT) { e->anchor_l=e->last_l-e->last_active_l; e->anchor_r=e->last_r-e->last_active_r; }
         else e->anchor_l=e->anchor_r=0;
-        write_int(&e->previous,previous); write_int(&e->active,pub); e->fade_pos=0; active=pub;
+        previous=active; e->fade_pos=0; active=pub;
     }
-    previous=read_int(&e->previous);
     if (slot_is_passthrough(&e->slots[active]) &&
-        (previous<0 || (e->anchor_l==0 && e->anchor_r==0 && slot_is_passthrough(&e->slots[previous])))) {
+        (previous==DSP_NO_SLOT || (e->anchor_l==0 && e->anchor_r==0 && slot_is_passthrough(&e->slots[previous])))) {
         /* There is nothing to fade, so preserve unused PCM container bits as well. */
-        if (previous>=0) write_int(&e->previous,-1);
+        if (previous!=DSP_NO_SLOT) release_previous(e);
         if (path) *path=DSP_CHAIN_PERFECT;
         memmove(out,in,frames*2*size);
         return DSP_OK;
     }
     if (path) *path=DSP_CHAIN_DOUBLE;
 #if DSP_HAVE_NEON
-    if (previous>=0) {
+    if (previous!=DSP_NO_SLOT) {
         sync_filter_state(&e->slots[active].runtime,0);
         sync_filter_state(&e->slots[previous].runtime,0);
     }
 #endif
-    while (previous>=0 && i<frames) {
+    while (previous!=DSP_NO_SLOT && i<frames) {
         double l, rr, a, b, oldl, oldr;
         double pos=(double)e->fade_pos/e->fade_len;
         double x=0.5-0.5*cos(DSP_PI*pos);
@@ -586,7 +650,7 @@ int dsp_process_with_path(dsp_engine *e, dsp_format format, const void *input, v
         oldl+=e->anchor_l*(1.0-x); oldr+=e->anchor_r*(1.0-x);
         l=oldl*(1.0-x)+a*x; rr=oldr*(1.0-x)+b*x;
         ++e->fade_pos;
-        if (e->fade_pos>=e->fade_len) { l=a; rr=b; previous=-1; write_int(&e->previous,-1); }
+        if (e->fade_pos>=e->fade_len) { l=a; rr=b; previous=DSP_NO_SLOT; release_previous(e); }
         e->last_l=l; e->last_r=rr;
         if (isnan(l)) l=0;
         if (isnan(rr)) rr=0;
@@ -595,7 +659,8 @@ int dsp_process_with_path(dsp_engine *e, dsp_format format, const void *input, v
     }
     if (i<frames) {
         size_t rem=frames-i;
-        if (e->slots[active].config.bypass) {
+        if (slot_is_passthrough(&e->slots[active])) {
+            if (path && i==0) *path=DSP_CHAIN_PERFECT;
             memmove(out,in,rem*2*size);
         } else {
 #if DSP_HAVE_NEON

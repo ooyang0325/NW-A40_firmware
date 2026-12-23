@@ -8,6 +8,7 @@ typedef enum { DSP_CHAIN_IDLE, DSP_CHAIN_WIRED, DSP_CHAIN_USB, DSP_CHAIN_BT } ds
 typedef enum { DSP_CHAIN_DOUBLE, DSP_CHAIN_NEON, DSP_CHAIN_PERFECT, DSP_CHAIN_DSD_PATH } dsp_chain_path;
 
 enum { DSP_SYS_PARAM_MAX=96 };
+enum { DSP_SONY_EQ10_MAX_STEP=20 };
 typedef struct {
     int enabled, selected;
 } dsp_sys_mode;
@@ -15,6 +16,7 @@ typedef struct {
 typedef struct {
     int seen, direct_source, clearaudio, dyn_norm, effects_disabled;
     dsp_sys_mode eq, dc_phase, vinyl, vpt;
+    int eq10_steps[DSP_SONY_EQ10_BANDS];
     int dsee;
     int dsee_hx_mode[2];
     char last_param[DSP_SYS_PARAM_MAX+1];
@@ -34,6 +36,7 @@ typedef struct {
 } dsp_chain_signal;
 
 void dsp_sys_parse_param(dsp_sys_state *state, const char *param);
+int dsp_sys_eq10_enabled(const dsp_sys_state *state);
 const char *dsp_sys_observed_json_tail(const char *json);
 long long dsp_chain_now_ms(void);
 int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,

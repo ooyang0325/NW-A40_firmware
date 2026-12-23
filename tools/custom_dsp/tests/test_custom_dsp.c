@@ -76,6 +76,70 @@ static int band_balance(void) {
     dsp_destroy(e); return 0;
 }
 
+static int sony_eq10(void) {
+    static const int bands[]={1,5,8};
+    static const double frequencies[]={62,1000,8000};
+    static const double requested[]={3,-4,12}, expected[]={3,-4,10};
+    double gains[DSP_SONY_EQ10_BANDS]={0}, signature;
+    uint32_t bits[]={0x7fc12345,0x80000000,0x00000001,0x3f800000}, copy[4];
+    dsp_config c;
+    dsp_engine *e=dsp_create(RATE);
+    int i;
+    CHECK(e);
+    dsp_config_init(&c);
+    c.limiter=0;
+    c.eq.auto_preamp=0;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    CHECK(dsp_set_sony_eq10(e,1,gains)==DSP_OK);
+    CHECK(dsp_process(e,DSP_FLOAT_LE,bits,copy,2)==DSP_OK && memcmp(bits,copy,sizeof(bits))==0);
+    {
+        float in[256], out[256];
+        double delta=0;
+        gains[5]=6;
+        CHECK(dsp_set_sony_eq10(e,1,gains)==DSP_OK);
+        for (i=0;i<128;++i) in[2*i]=in[2*i+1]=(float)(0.5*sin(2*DSP_PI*1000*i/RATE));
+        CHECK(dsp_process(e,DSP_FLOAT_LE,in,out,128)==DSP_OK);
+        for (i=0;i<256;++i) if (fabs(in[i]-out[i])>delta) delta=fabs(in[i]-out[i]);
+        CHECK(delta>0.001 && delta<0.01);
+    }
+    for (i=0;i<3;++i) {
+        memset(gains,0,sizeof(gains));
+        gains[bands[i]]=requested[i];
+        CHECK(dsp_set_sony_eq10(e,1,gains)==DSP_OK);
+        CHECK(fabs(dsp_linear_to_db(gain_at(e,frequencies[i]))-expected[i])<0.01);
+    }
+    CHECK(dsp_set_direct_source(e,1)==DSP_OK);
+    CHECK(dsp_process(e,DSP_FLOAT_LE,bits,copy,2)==DSP_OK && memcmp(bits,copy,sizeof(bits))==0);
+    CHECK(dsp_set_direct_source(e,0)==DSP_OK);
+    CHECK(dsp_set_sony_eq10(e,0,gains)==DSP_OK);
+    CHECK(fabs(gain_at(e,8000)-1)<1e-6);
+    CHECK(dsp_process(e,DSP_FLOAT_LE,bits,copy,2)==DSP_OK && memcmp(bits,copy,sizeof(bits))==0);
+
+    c.tuning=DSP_TUNING_WM1Z;
+    c.eq.count=DSP_MAX_BANDS;
+    for (i=0;i<c.eq.count;++i) c.eq.filters[i].gain_db=0.25;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    signature=gain_at(e,1000);
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) gains[i]=0.5;
+    gains[5]=3;
+    CHECK(dsp_set_sony_eq10(e,1,gains)==DSP_OK);
+    CHECK(dsp_linear_to_db(gain_at(e,1000)/signature)>3.0);
+    CHECK(dsp_linear_to_db(gain_at(e,1000)/signature)<3.3);
+    c.eq.enabled=0;
+    c.tuning=DSP_TUNING_OFF;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    CHECK(dsp_linear_to_db(gain_at(e,1000))>3.0);
+    memset(gains,0,sizeof(gains));
+    gains[5]=6;
+    CHECK(dsp_set_sony_eq10(e,1,gains)==DSP_OK);
+    c.eq.auto_preamp=1;
+    CHECK(dsp_set_config(e,&c)==DSP_OK);
+    CHECK(fabs(gain_at(e,1000)-1)<1e-6);
+    CHECK(fabs(dsp_linear_to_db(gain_at(e,8000))+6)<0.1);
+    dsp_destroy(e);
+    return 0;
+}
+
 static int autoeq(void) {
     dsp_config c; const char *text="Preamp: -7.2 dB\nFilter 1: ON PK Fc 100 Hz Gain 3 dB Q 1.2\nFilter 2: ON LSC Fc 200 Hz Gain -2 dB Q 0.71\nFilter 3: ON HP Fc 8000 Hz Gain 0 dB Q 0.707\n";
     dsp_config_init(&c); CHECK(dsp_parse_autoeq(text,&c)==DSP_OK); CHECK(c.eq.count==3); CHECK(c.eq.preamp_db==-7.2);
@@ -893,7 +957,8 @@ static int chain_json(void)
         "\"crossfeed\":\"Jan Meier\",\"crossfeed_cutoff_hz\":650,\"crossfeed_feed_db\":9.5,"
         "\"replaygain\":\"Track\",\"balance_db\":0,\"limiter\":true,"
         "\"sys_seen\":false,\"sys_direct_source\":false,\"sys_clearaudio\":false,"
-        "\"sys_eq_enabled\":false,\"sys_eq_type\":\"Off\",\"sys_dsee\":\"Off\","
+        "\"sys_eq_enabled\":false,\"sys_eq_type\":\"Off\","
+        "\"sys_eq10_db\":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],\"sys_dsee\":\"Off\","
         "\"sys_dc_phase\":\"Off\",\"sys_dyn_norm\":false,\"sys_vinyl\":\"Off\",\"sys_vpt\":\"Off\","
         "\"sys_effects_disabled\":false,\"sys_last_param\":\"\"}\n";
     dsp_chain_signal s={0};
@@ -948,6 +1013,9 @@ static int sony_system_dsp(void) {
         {"CLEARAUDIOPLUS = 1", "\"sys_clearaudio\":true"},
         {"clearaudioplus:off", "\"sys_clearaudio\":false"},
         {"eq10band:mode=on", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"10-Band EQ\""},
+        {"eq10band,band=1,value=6", "\"sys_eq10_db\":[0.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]"},
+        {"eq10band,value=-3,band=8;eq10band,band=1,value=21;eq10band,band=10,value=0",
+            "\"sys_eq10_db\":[0.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,-1.5,0.0]"},
         {"eq10band:gain=0", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"10-Band EQ\""},
         {"selectusingeq=eq6band", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"6-Band EQ\""},
         {"eqtone:on", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"Tone Control\""},
@@ -1192,6 +1260,7 @@ int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=presets();
     if (!result) result=tuning();
+    if (!result) result=sony_eq10();
     if (!result) result=hold_hotkey();
     if (!result) result=unity_passthrough();
     if (!result) result=s24_in_s32();

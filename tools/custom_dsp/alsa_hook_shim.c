@@ -69,23 +69,77 @@ typedef struct {
 
 #define CHAIN_WIRED_FILE "/tmp/custom_dsp_chain.json"
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
-#define CHAIN_MAX_JSON (1024+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
+#define SONY_EQ10_FILE "/tmp/custom_dsp_sony_eq10.state"
+#define CHAIN_MAX_JSON (1152+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
 #define SYS_SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_SET_PARAMS_FILTER "_ZN3pst8services5sound16SoundServiceImpl15SetParamsFilterERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_DMP_SET_PARAMS "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
 #define SYS_FILTER_MGR_SET_PARAMS "_ZN3pst8services5sound17FilterChainMgrDmp9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_FILTER_CHAIN_SET_PARAM "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
 #define SYS_STRING_C_STR "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE5c_strEv"
+#define SONY_LOAD_GAIN "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE"
+#define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
 
 typedef const char *(*sys_c_str_fn)(const void *);
 typedef int (*sys_set_params_fn)(void *,const void *);
+typedef int (*sony_load_gain_fn)(void *,const void *,int *);
+typedef int (*sony_set_eq10_fn)(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t);
+typedef short (*sony_hqeq_fn)(int,uint32_t *,uint32_t,uint32_t);
+static pthread_once_t once=PTHREAD_ONCE_INIT;
 static pthread_once_t sys_string_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t sys_lock=PTHREAD_MUTEX_INITIALIZER;
 static dsp_sys_state g_sys_state;
 static sys_c_str_fn sys_c_str;
 static dsp_engine *wired_report_engine;
+static void init(void);
 static void report_wired(dsp_engine *wired_engine);
+static int write_atomic(const char *file, const char *tmp, const char *text, size_t len);
 
+typedef struct {
+    int enabled, direct, steps[DSP_SONY_EQ10_BANDS];
+} sony_eq10_state;
+
+static void apply_sony_eq10(dsp_engine *e, const sony_eq10_state *state) {
+    double gains[DSP_SONY_EQ10_BANDS];
+    int i;
+    if (!e) return;
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) gains[i]=state->steps[i]*0.5;
+    (void)dsp_set_sony_eq10(e,state->enabled && !state->direct,gains);
+}
+
+/* Called with sys_lock, so older callbacks cannot publish over newer state. */
+static void update_sony_eq10(dsp_engine *e) {
+    static char previous[96];
+    char text[sizeof(previous)];
+    sony_eq10_state state;
+    int i, len;
+    if (!g_sys_state.seen) return;
+    state.enabled=dsp_sys_eq10_enabled(&g_sys_state);
+    state.direct=g_sys_state.direct_source;
+    memcpy(state.steps,g_sys_state.eq10_steps,sizeof(state.steps));
+    apply_sony_eq10(e,&state);
+    len=snprintf(text,sizeof(text),"enabled=%d direct=%d steps=",state.enabled,state.direct);
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i)
+        len+=snprintf(text+len,sizeof(text)-(size_t)len,"%d%c",state.steps[i],
+                      i+1==DSP_SONY_EQ10_BANDS ? '\n' : ',');
+    if (strcmp(text,previous)!=0 && write_atomic(SONY_EQ10_FILE,SONY_EQ10_FILE ".tmp",text,(size_t)len))
+        memcpy(previous,text,(size_t)len+1);
+}
+
+static void capture_sony_eq10(const int *gains) {
+    int i;
+    if (!gains) return;
+    pthread_mutex_lock(&sys_lock);
+    g_sys_state.seen=1;
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        int step=gains[i];
+        if (step>DSP_SONY_EQ10_MAX_STEP) step=DSP_SONY_EQ10_MAX_STEP;
+        if (step< -DSP_SONY_EQ10_MAX_STEP) step=-DSP_SONY_EQ10_MAX_STEP;
+        g_sys_state.eq10_steps[i]=step;
+    }
+    update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+    pthread_mutex_unlock(&sys_lock);
+}
 static void resolve_sys_string(void) {
     symbol_fn(&sys_c_str,RTLD_DEFAULT,SYS_STRING_C_STR,NULL);
 }
@@ -119,6 +173,7 @@ static int observe_set_params(void *self, const void *string, const char *symbol
     const char *param=sys_param_string(string);
     pthread_mutex_lock(&sys_lock);
     dsp_sys_parse_param(&g_sys_state,param);
+    update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
     pthread_mutex_unlock(&sys_lock);
     symbol_fn(&real,RTLD_NEXT,symbol,NULL);
     errno=saved_errno;
@@ -154,6 +209,58 @@ int sony_filter_chain_set_param(void *self,const void *string) {
     return observe_set_params(self,string,SYS_FILTER_CHAIN_SET_PARAM);
 }
 
+int sony_eq10_load_gain(void *,const void *,int *) __asm__(SONY_LOAD_GAIN);
+int sony_eq10_load_gain(void *self,const void *keys,int *gains) {
+    sony_load_gain_fn real;
+    int saved_errno=errno, result;
+    symbol_fn(&real,RTLD_NEXT,SONY_LOAD_GAIN,NULL);
+    errno=saved_errno;
+    result=real ? real(self,keys,gains) : -ENOSYS;
+    saved_errno=errno;
+    if (result==0) capture_sony_eq10(gains);
+    errno=saved_errno;
+    return result;
+}
+
+int sony_eq10_set_effect(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t)
+    __asm__(SONY_SET_EQ10);
+int sony_eq10_set_effect(void *self,const int *gains,uint32_t step,const void *table,
+                         const void *track,void *cfg,uint32_t size) {
+    sony_set_eq10_fn real;
+    int saved_errno=errno;
+    capture_sony_eq10(gains);
+    symbol_fn(&real,RTLD_NEXT,SONY_SET_EQ10,NULL);
+    errno=saved_errno;
+    return real ? real(self,gains,step,table,track,cfg,size) : -ENOSYS;
+}
+
+short EffectSetParamHQEQ_10bandEQ(int handle,uint32_t *cfg,uint32_t size,uint32_t mode) {
+    uint32_t local[0x6c/sizeof(uint32_t)], *copy=local;
+    sony_hqeq_fn real;
+    int saved_errno=errno;
+    short result;
+    symbol_fn(&real,RTLD_NEXT,"EffectSetParamHQEQ_10bandEQ",NULL);
+    if (!real) { errno=saved_errno; return -ENOSYS; }
+    if (cfg && size>=sizeof(local)) {
+        pthread_once(&once,init);
+        if (dsp_pcm_is_active(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE))) {
+            if (size>sizeof(local)) copy=malloc(size);
+            if (copy) {
+                memcpy(copy,cfg,size);
+                memset(copy+0xd,0,DSP_SONY_EQ10_BANDS*sizeof(*copy));
+                errno=saved_errno;
+                result=real(handle,copy,size,mode);
+                saved_errno=errno;
+                if (copy!=local) free(copy);
+                errno=saved_errno;
+                return result;
+            }
+        }
+    }
+    errno=saved_errno;
+    return real(handle,cfg,size,mode);
+}
+
 typedef struct {
     char json[CHAIN_MAX_JSON];
     long long published_ms;
@@ -178,48 +285,61 @@ static void read_pcm(const chain_pcm *p, dsp_chain_signal *s) {
     s->path=__atomic_load_n(&p->path,__ATOMIC_RELAXED);
 }
 
-static void write_chain(const char *file, const char *tmp, const char *json, int len,
-                        long long now, chain_report *previous) {
+static int write_atomic(const char *file, const char *tmp, const char *text, size_t len) {
     int fd, ok;
     size_t written=0;
+    (void)unlink(tmp);
+    fd=open(tmp,O_WRONLY|O_CREAT|O_EXCL,0644);
+    if (fd<0) return 0;
+    while (written<len) {
+        ssize_t n=write(fd,text+written,len-written);
+        if (n<0 && errno==EINTR) continue;
+        if (n<=0) break;
+        written+=(size_t)n;
+    }
+    ok=written==len && fchmod(fd,0644)==0;
+    if (close(fd)!=0) ok=0;
+    if (ok && rename(tmp,file)==0) return 1;
+    unlink(tmp);
+    return 0;
+}
+
+static void write_chain(const char *file, const char *tmp, const char *json, int len,
+                        long long now, chain_report *previous) {
     if (len<0 || strcmp(previous->json,json)==0) return;
     /* Refresh the audio timestamp at most once a second unless other fields change. */
     if (now-previous->published_ms<1000 && previous->json[0] &&
         strncmp(previous->json,json,sizeof("{\"active\":"))==0 &&
         strcmp(strstr(previous->json,",\"route\":"),strstr(json,",\"route\":"))==0) return;
-    (void)unlink(tmp);
-    fd=open(tmp,O_WRONLY|O_CREAT|O_EXCL,0644);
-    if (fd<0) return;
-    while (written<(size_t)len) {
-        ssize_t n=write(fd,json+written,(size_t)len-written);
-        if (n<0 && errno==EINTR) continue;
-        if (n<=0) break;
-        written+=(size_t)n;
-    }
-    ok=written==(size_t)len && fchmod(fd,0644)==0;
-    if (close(fd)!=0) ok=0;
-    if (ok && rename(tmp,file)==0) {
+    if (write_atomic(file,tmp,json,(size_t)len)) {
         memcpy(previous->json,json,(size_t)len+1);
         previous->published_ms=now;
-    } else unlink(tmp);
+    }
 }
 
-static int copy_wired_sys_report(char *json, int len, size_t capacity) {
-    char wired[CHAIN_MAX_JSON];
-    const char *tail;
-    char *dest;
-    size_t used=0, prefix, suffix;
-    int fd=open(CHAIN_WIRED_FILE,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
-    if (fd<0) return len;
-    while (used<sizeof(wired)-1) {
-        ssize_t n=read(fd,wired+used,sizeof(wired)-1-used);
+static int read_snapshot(const char *path, char *out, size_t capacity) {
+    size_t used=0;
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd<0) return 0;
+    while (used<capacity) {
+        ssize_t n=read(fd,out+used,capacity-used);
         if (n<0 && errno==EINTR) continue;
         if (n<0) { used=0; break; }
         if (!n) break;
         used+=(size_t)n;
     }
     close(fd);
-    wired[used]=0;
+    if (used==capacity || !used || memchr(out,0,used)) return 0;
+    out[used]=0;
+    return 1;
+}
+
+static int copy_wired_sys_report(char *json, int len, size_t capacity) {
+    char wired[CHAIN_MAX_JSON];
+    const char *tail;
+    char *dest;
+    size_t prefix, suffix;
+    if (!read_snapshot(CHAIN_WIRED_FILE,wired,sizeof(wired))) return len;
     tail=dsp_sys_observed_json_tail(wired);
     dest=strstr(json,",\"sys_seen\":false");
     if (!tail || !dest) return len;
@@ -238,6 +358,27 @@ static void publish_chain(const char *file, const char *tmp, dsp_engine *engine,
     if (len>=0 && signal->route==DSP_CHAIN_BT && !signal->sys.seen)
         len=copy_wired_sys_report(json,len,sizeof(json));
     write_chain(file,tmp,json,len,now,previous);
+}
+
+static int read_sony_eq10(sony_eq10_state *state, const char *text) {
+    int i;
+    if (strncmp(text,"enabled=",8)!=0 || (text[8]!='0' && text[8]!='1') ||
+        strncmp(text+9," direct=",8)!=0 || (text[17]!='0' && text[17]!='1') ||
+        strncmp(text+18," steps=",7)!=0) return 0;
+    state->enabled=text[8]=='1';
+    state->direct=text[17]=='1';
+    text+=25;
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        int step, negative=*text=='-';
+        if (negative) ++text;
+        if (*text<'0' || *text>'9') return 0;
+        step=*text++-'0';
+        if (*text>='0' && *text<='9') step=10*step+(*text++-'0');
+        if (step>DSP_SONY_EQ10_MAX_STEP ||
+            *text++!=(i+1==DSP_SONY_EQ10_BANDS ? '\n' : ',')) return 0;
+        state->steps[i]=negative ? -step : step;
+    }
+    return *text==0;
 }
 
 typedef void (*bt_notify_fn)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
@@ -289,6 +430,8 @@ static void publish_bt_info(int active, uint32_t rate, uint32_t channels,
 
 static void *bt_info_loop(void *unused) {
     static chain_report previous_chain;
+    char eq10_text[96];
+    sony_eq10_state eq10={0};
     struct sched_param p={0};
     uint32_t last_packets=0, rate=0, channels=0, codec=0, flag=0;
     int quiet=2, previous=-1, ticks=2;
@@ -319,6 +462,8 @@ static void *bt_info_loop(void *unused) {
         pthread_mutex_unlock(&bt_info_lock);
         read_pcm(&bt_pcm,&signal);
         read_sys_state(&signal.sys);
+        if (!signal.sys.seen)
+            memcpy(signal.sys.eq10_steps,eq10.steps,sizeof(eq10.steps));
         signal.bt_codec=k;
         publish_chain(CHAIN_BT_FILE,CHAIN_BT_FILE ".tmp",
                       __atomic_load_n(&bt_report_engine,__ATOMIC_ACQUIRE),&signal,&previous_chain);
@@ -332,7 +477,17 @@ static void *bt_info_loop(void *unused) {
             flag=f;
             ticks=0;
         }
-        sleep(1);
+        for (int i=0;i<4;++i) {
+            sony_eq10_state next={0};
+            if (!read_snapshot(SONY_EQ10_FILE,eq10_text,sizeof(eq10_text)) || !read_sony_eq10(&next,eq10_text))
+                memset(&next,0,sizeof(next));
+            if (next.enabled!=eq10.enabled || next.direct!=eq10.direct ||
+                memcmp(next.steps,eq10.steps,sizeof(next.steps))!=0) {
+                eq10=next;
+                apply_sony_eq10(__atomic_load_n(&bt_report_engine,__ATOMIC_ACQUIRE),&eq10);
+            }
+            usleep(250000);
+        }
         if (ticks<2) ++ticks;
     }
     return NULL;
@@ -388,6 +543,7 @@ static void init_a2dp(void) {
     (void)dsp_config_poll(watcher);
 #ifdef __linux__
     __atomic_store_n(&bt_report_engine,a2dp_engine,__ATOMIC_RELEASE);
+    pthread_once(&bt_report_once,start_bt_info);
 #endif
 }
 
@@ -441,6 +597,7 @@ int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint
     result=status ? status(sample_rate,channels,codec_flag) : 1;
 #ifdef __linux__
     if (result==0) {
+        pthread_once(&a2dp_once,init_a2dp);
         pthread_mutex_lock(&bt_info_lock);
         bt_info_rate=sample_rate;
         bt_info_channels=channels;
@@ -532,7 +689,6 @@ typedef void (*hw_free_fn)(void *);
 typedef const char *(*pcm_name_fn)(void *);
 typedef const char *(*pcm_format_name_fn)(int);
 
-static pthread_once_t once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t hook_lock = PTHREAD_MUTEX_INITIALIZER;
 static dsp_engine *engine;
 static dsp_config_watcher *watcher;
@@ -603,9 +759,12 @@ static void init(void) {
     if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
-    __atomic_store_n(&wired_report_engine,engine,__ATOMIC_RELEASE);
     watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler,report_wired);
     if (watcher) (void)dsp_config_poll(watcher);
+    pthread_mutex_lock(&sys_lock);
+    update_sony_eq10(engine);
+    __atomic_store_n(&wired_report_engine,engine,__ATOMIC_RELEASE);
+    pthread_mutex_unlock(&sys_lock);
     enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");
     if (enable_hotkey && strcmp(enable_hotkey,"1")==0)
         hotkey=dsp_hotkey_start(hotkey_toggle,NULL);

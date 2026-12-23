@@ -9,6 +9,7 @@ FocusScope {
     property bool choosingPreset: false
     property bool showingChain: false
     property var chainData: null
+    property var sysDspData: null
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     readonly property bool canEdit: config.ready
@@ -55,16 +56,17 @@ FocusScope {
         fetchJson("file:///tmp/custom_dsp_chain.json", function(wired) {
             fetchJson("file:///tmp/custom_dsp_chain_bt.json", function(bt) {
                 var chosen = null
-                var wiredActive = wired && wired.active === true
-                var btActive = bt && bt.active === true
-                if (wiredActive && btActive) {
+                var wiredLive = wired && wired.active === true
+                var btLive = bt && bt.active === true
+                if (wiredLive && btLive) {
                     chosen = (Number(bt.updated_ms) || 0) > (Number(wired.updated_ms) || 0) ? bt : wired
-                } else if (wiredActive) {
+                } else if (wiredLive) {
                     chosen = wired
-                } else if (btActive) {
+                } else if (btLive) {
                     chosen = bt
                 }
                 chainData = chosen
+                sysDspData = btLive && chosen === bt && !bt.sys_seen && wired && wired.sys_seen ? wired : chosen
             })
         })
     }
@@ -462,23 +464,36 @@ FocusScope {
         readonly property bool limiterOn: isLive ? !!live.limiter : config.isOn("limiter", false)
         readonly property var sysDspInfo: {
             var src = live
-            var sysSeen = src !== null && !!src.sys_seen
-            var sysDirect = src !== null && !!src.sys_direct_source
-            var sysDisabled = src !== null && !!src.sys_effects_disabled
-            var sysClearAudio = src !== null && !!src.sys_clearaudio
-            var sysEqOn = src !== null && !!src.sys_eq_enabled
-            var sysEqType = (src !== null && src.sys_eq_type) ? src.sys_eq_type : "Off"
-            var sysDsee = (src !== null && src.sys_dsee) ? src.sys_dsee : "Off"
-            var sysDcPhase = (src !== null && src.sys_dc_phase) ? src.sys_dc_phase : "Off"
-            var sysDynNorm = src !== null && !!src.sys_dyn_norm
-            var sysVinyl = (src !== null && src.sys_vinyl) ? src.sys_vinyl : "Off"
-            var sysVpt = (src !== null && src.sys_vpt) ? src.sys_vpt : "Off"
+            var sys = panel.sysDspData || {}
+            var sysSeen = !!sys.sys_seen
+            var sysDirect = !!sys.sys_direct_source
+            var sysDisabled = !!sys.sys_effects_disabled
+            var sysClearAudio = !!sys.sys_clearaudio
+            var sysEqOn = !!sys.sys_eq_enabled
+            var sysEqType = sys.sys_eq_type || "Off"
+            var sysEq10 = sys.sys_eq10_db || []
+            var sysDsee = sys.sys_dsee || "Off"
+            var sysDcPhase = sys.sys_dc_phase || "Off"
+            var sysDynNorm = !!sys.sys_dyn_norm
+            var sysVinyl = sys.sys_vinyl || "Off"
+            var sysVpt = sys.sys_vpt || "Off"
 
             var items = []
             if (sysClearAudio) items.push("ClearAudio+")
-            if (sysEqOn) items.push(sysEqType !== "Off" ? sysEqType : "EQ")
+            if (sysEqOn) {
+                var eqLabel = sysEqType !== "Off" ? sysEqType : "EQ"
+                if (sysEqType === "10-Band EQ") {
+                    for (var i = 0; i < sysEq10.length; ++i) {
+                        if (sysEq10[i] !== 0) {
+                            eqLabel = "10-Band EQ (dB, Wired+BT)"
+                            break
+                        }
+                    }
+                }
+                items.push(eqLabel)
+            }
             if (sysDsee !== "Off") {
-                items.push((src !== null && src.sample_rate > 0)
+                items.push((src !== null && src.sample_rate >= 88200)
                     ? (sysDsee + " (→ " + panel.fmtRate(src.sample_rate) + ")")
                     : sysDsee)
             }

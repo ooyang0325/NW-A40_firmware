@@ -21,9 +21,12 @@ seconds. Wired SRC telemetry reports the rates and backend of the last successfu
 conversion, including fallback from libsoxr to the original converter.
 
 Both snapshots include the last observed Sony DSP settings under `sys_*`.
-The shim observes `SetParams` calls even when idle, without changing Sony DSP
-settings or taking a telemetry lock in the audio path. Bluetooth uses the
-wired service's reported settings when it hasn't seen a local `SetParams`.
+The shim mirrors Sony's 10-band EQ independently of custom PEQ and Walkman
+tuning, and sends neutral gains to Sony's EQ while Custom DSP is active.
+The wired engine picks up changes on its next buffer with a 50 ms crossfade;
+the Bluetooth worker syncs gains every 250 ms without packet-path file reads.
+`sys_eq10_db` lists the ten Sony slider gains in dB. Bluetooth uses the wired
+service's reported settings when it hasn't seen a local `SetParams`.
 `sys_seen` distinguishes observed settings from defaults; `sys_last_param`
 contains up to 96 printable ASCII characters for on-device verification.
 

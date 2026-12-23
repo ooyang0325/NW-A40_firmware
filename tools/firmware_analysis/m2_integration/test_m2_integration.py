@@ -1304,8 +1304,8 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler=neon$")
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
-    def test_version_is_242(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.42")
+    def test_version_is_243(self) -> None:
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.43")
 
     def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
         qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
@@ -1325,6 +1325,10 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
             "sys_direct_source",
             "sys_clearaudio",
             "sys_eq_enabled",
+            "sys_eq10_db",
+            "10-Band EQ (dB, Wired+BT)",
+            "src !== null && src.sample_rate >= 88200",
+            "!bt.sys_seen && wired && wired.sys_seen ? wired : chosen",
             "sys_dsee",
             "sys_dc_phase",
             "sys_dyn_norm",

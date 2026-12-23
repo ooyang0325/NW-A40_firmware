@@ -8,7 +8,7 @@ from elftools.elf.elffile import ELFFile
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
 LOGWRAPPER = "../logwrapper/logwrapper"
-ALLOWED = {"GLIBC_2.4", "GLIBC_2.7", "GLIBC_2.15"}
+ALLOWED = {"GLIBC_2.4"}
 LEGACY_OWNERS = {
     "pthread_mutex_init": "libpthread.so.0",
     "pthread_mutex_destroy": "libpthread.so.0",
@@ -82,9 +82,6 @@ def verify(relative):
                         or tag.entry.d_tag == "DT_FLAGS_1" and tag.entry.d_val & 1):
                     raise ValueError(f"{relative}: unexpected BIND_NOW")
         if relative == "libCustomDspHook.so":
-            if any(name.startswith("GLIBC_") and name != "GLIBC_2.4"
-                   for names in versions.values() for name in names):
-                raise ValueError(f"{relative}: shim requires a GLIBC version newer than 2.4")
             exported = {
                 symbol.name for symbol in symbols.iter_symbols()
                 if symbol["st_shndx"] != "SHN_UNDEF"
@@ -99,6 +96,9 @@ def verify(relative):
                 "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE",
                 "_ZN3pst8services5sound17FilterChainMgrDmp9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
                 "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE",
+                "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE",
+                "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj",
+                "EffectSetParamHQEQ_10bandEQ",
                 "SRConv_RateConvert",
             }
             if not hooks <= exported:

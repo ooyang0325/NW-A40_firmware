@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 #define DSP_MAX_BANDS 16
+#define DSP_SONY_EQ10_BANDS 10
 #define DSP_MAX_FILTERS 64
 #define DSP_FADE_MS 50
 
@@ -79,6 +80,7 @@ dsp_engine *dsp_create(unsigned int sample_rate);
 void dsp_destroy(dsp_engine *engine);
 int dsp_set_sample_rate(dsp_engine *engine, unsigned int sample_rate);
 int dsp_set_config(dsp_engine *engine, const dsp_config *config);
+int dsp_set_sony_eq10(dsp_engine *engine, int enabled, const double gains_db[DSP_SONY_EQ10_BANDS]);
 int dsp_get_config(const dsp_engine *engine, dsp_config *config);
 int dsp_set_bypass(dsp_engine *engine, int bypass);
 int dsp_set_direct_source(dsp_engine *engine, int direct);
