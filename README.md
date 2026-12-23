@@ -1,7 +1,7 @@
 # Sony NW-A40 Custom DSP & Firmware Enhancement Suite
 
 [![CI/CD](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.31-gold)](#milestone-roadmap)
+[![Release](https://img.shields.io/badge/Version-v2.40-gold)](#milestone-roadmap)
 [![Target](https://img.shields.io/badge/Target-Sony%20NW--A40%20(MT8590%20ARMv7--hf)-blue)](#target-hardware)
 [![ABI](https://img.shields.io/badge/ABI-Linux%203.10.26%20%7C%20glibc%202.15%20%7C%20NEON-green)](#system-architecture--dsp-pipeline)
 [![Zero Proprietary Binaries](https://img.shields.io/badge/Repo%20Policy-100%25%20Open--Source%20%7C%20Zero%20Sony%20Binaries-orange)](#legal--open-source-compliance)
@@ -51,7 +51,7 @@
       <br />
       <b>5. 裝置資訊版本更新</b>
       <br />
-      <sub>設定 → 裝置資訊系統軟體版本更新（v2.30 UI 展示畫面，v2.31 同樣顯示對應版本）</sub>
+      <sub>設定 → 裝置資訊系統軟體版本更新（v2.30 UI 展示畫面，v2.40 同樣顯示對應版本）</sub>
     </td>
   </tr>
 </table>
@@ -76,8 +76,8 @@
 
 | 模組 | 技術規格與功能 | 狀態 |
 | :--- | :--- | :---: |
-| **原生 ARMv7-hf NEON DSP**<br>(`libCustomDsp.so` + `libCustomDspHook.so`) | • **全輸出路徑覆蓋**：3.5mm 有線（S-Master HX）+ Bluetooth A2DP（LDAC / aptX HD / aptX / AAC / SBC）+ USB DAC（16/24/32-bit PCM、DSD Bit-Perfect 直通）<br>• **高精度運算**：16 段 64-bit Biquad PEQ（`PK` / `LSC` / `HSC` / `LP` / `HP`）、NEON `float32x2_t` 藍牙快速路徑，以及 PLT 攔截之 ARMv7 NEON `float32x4_t` `SRConv_RateConvert` 升頻（**1.60× 加速**、**-37.5% CPU 時間**）<br>• **完整調音工具**：AutoEQ `.txt` 解析與切換、Auto-Preamp、bs2b Crossfeed、ReplayGain（FLAC / ID3v2 / Ogg / M4A）、L/R 平衡<br>• **零失真保護**：0 dBFS 以下 0.0000% THD 立體聲峰值包絡 Limiter、50 ms 無縫 Crossfade、Unity/Bypass **Bit-Perfect 直通** | ✅ 實機驗證 |
-| **原廠 Walkman 原生 QML UI**<br>（Zero Qt5 ARM SDK） | • **三處原生入口**：播放頁（標準／簡易模式）一鍵 `DSP/BYP` 微標、播放頁上滑音效調整頁 54 px 捷徑、音效設定清單入口<br>• **480×800 全螢幕觸控面板**：金色滑動開關、非閃爍非同步 INI 寫入、`250 ms` 即時熱重載 | ✅ 完成整合 |
+| **原生 ARMv7-hf NEON DSP**<br>(`libCustomDsp.so` + `libCustomDspHook.so`) | • **全輸出路徑覆蓋**：3.5mm 有線（S-Master HX）+ Bluetooth A2DP（LDAC / aptX HD / aptX / AAC / SBC）+ USB DAC（16/24/32-bit PCM、DSD Bit-Perfect 直通）<br>• **高精度重取樣與運算**：16 段 64-bit Biquad PEQ（`PK` / `LSC` / `HSC` / `LP` / `HP`）、NEON `float32x2_t` 藍牙快速路徑；`SRConv_RateConvert` 支援 **ARMv7 NEON（1.59×–1.60× 加速）** 與靜態連結之 **`libsoxr 0.1.3`（HQ 20-bit / VHQ 28-bit，線性／最小相位即時熱切換）**<br>• **旗艦調音與完整工具**：獨立串聯 **WM1A / WM1Z / DMP-Z1** Sound Signature 調音級（可與 AutoEQ `.txt` 預設疊加且自動計算 `auto_preamp` 餘裕）、bs2b Crossfeed、ReplayGain（FLAC / ID3v2 / Ogg / M4A）、L/R 平衡<br>• **零失真保護**：0 dBFS 以下 0.0000% THD 立體聲峰值包絡 Limiter、50 ms 無縫 Crossfade、Unity/Bypass **Bit-Perfect 直通** | ✅ 實機驗證 |
+| **原廠 Walkman 原生 QML UI**<br>（Zero Qt5 ARM SDK） | • **三處原生入口**：播放頁（標準／簡易模式）一鍵 `DSP/BYP` 微標、播放頁上滑音效調整頁 54 px 捷徑、音效設定清單入口<br>• **480×800 全螢幕觸控面板**：金色滑動開關、Sound Signature（Off / WM1A / WM1Z / DMP-Z1）、Resampler（NEON / HQ / VHQ）、Phase（Linear / Min）、AutoEQ、bs2b、ReplayGain，非閃爍非同步 INI 寫入、`250 ms` 即時熱重載 | ✅ 完成整合 |
 | **v2.21 藍牙增強** | • **LDAC HQ 990 kbps**：修正 `libBtTransmitterService.so` 與 `libBtMw.so` 品質表（`0` = 990 kbps）<br>• **13 語系 UI 與即時資訊**：修補 13 語系 `LDAC HQ 990` 標籤；`BtInfomation.qml` 非同步讀取 `/tmp/v221_bt_info.json` 即時顯示連線編碼與取樣率／聲道 | ✅ 完成整合 |
 | **即時系統、記憶體減負與儲存優化**<br>(`tools/logwrapper/` + `custom_dsp_sysopt.sh` + `exfatfuse.conf`) | • **零依賴靜態 `/system/bin/logwrapper`（v2.31）**：以 `3,824 B` 純 ARM EABI `-static -nostdlib` 執行檔取代 Sony 動態版（`9,804 B`、經 `/etc/ld.so.preload` → `/lib/libc_stubs.so` 載入 12 個 `.so`），無 `PT_INTERP`、**0 `.so` 依賴**並繞過 `ld.so.preload`，於 28–29 個常駐行程省下 **5.27 MB 實體 PSS（-93.9%）**，完整保留 `/dev/log/{main,radio}` `writev`、PTY 轉發、`AID_LOG` (1003) 降權與 `-d` SIGSEGV 模式<br>• **即時排程隔離**：`SoundServiceFw` `SCHED_FIFO/50`、`btif_rxd` `SCHED_FIFO/55`、`printk=3`；`hagodaemon_dsp_wrapper.sh` 於 `BtTransmitterService` 啟動時自動將 `mtkbt` 由 `SCHED_OTHER/0` 提升至 **`SCHED_FIFO/45`**，確保藍牙重連維持即時優先權<br>• **多執行緒 exFAT**：移除 `exfatfuse.conf` `-s` 單執行緒限制（`29.4 MB/s` **+40.7%**、雙 16 MB 併發 `29.1 MB/s`） | ✅ 實機實測 |
 | **三層防磚與安全釋出** | • **Pre-flight 預檢**：`LD_BIND_NOW=1` 符號驗證、`test_custom_dsp_arm` 實機單元測試與靜態 `logwrapper` 冒煙測試通過後才寫入 `/system`<br>• **服務隔離與 3-Strike 保護**：僅對 `SoundServiceFw` 與 `BtTransmitterService` 分別注入 `LD_PRELOAD`，各自維護獨立 3-strike `bootcount` 自動降級<br>• **緊急停用與一鍵回滾**：`/contents/custom_dsp_off` 免 ADB 救援開關；`--rollback` 完整還原 `.real` 二進位檔（含 `logwrapper.real`）、13 語系翻譯、`exfatfuse.conf` 與原始版本號<br>• **供應鏈安全**：SHA-pinned GitHub Actions、`release_leak_scan.py` 與 SLSA Build Provenance | ✅ 完成整合 |
@@ -160,14 +160,16 @@ flowchart LR
 
 所有數據均於 **Sony NW-A40 實機**（MediaTek MT8590 雙核 Cortex-A7、Linux 3.10.26）執行同機 A/B 實測取得：
 
-### 1. v2.30 & v2.31 音訊、排程與記憶體 A/B 實測
+### 1. v2.30 / v2.31 / v2.40 音訊、重取樣、排程與記憶體 A/B 實測
 
-| 測試項目 | Baseline (原廠動態 / 標量) | Optimized (v2.30 / v2.31) | 實測改善 |
+| 測試項目 | Baseline (原廠動態 / 標量) | Optimized (v2.30 / v2.31 / v2.40) | 實測改善 |
 | :--- | :---: | :---: | :---: |
 | **`logwrapper` 常駐 `VmRSS` 總量**（28–29 行程，`v2.31`） | `29,128 KB`（12 個 `.so`） | **`464 KB`**（`16 KB`/行程，0 `.so`） | **-98.4%** |
 | **`logwrapper` 實體 `PSS` 總量**（28–29 行程，`v2.31`） | `5,740 KB` | **`348 KB`** | **-93.9%**（省 **5.27 MB** 實體 RAM） |
 | **`logwrapper` 私有記憶體（Private RAM）**（`v2.31`） | `5,488 KB` | **`348 KB`** | **-93.7%** |
-| **`SRConv_RateConvert` NEON 升頻**（44.1→96 kHz 立體聲 32-tap，2,000×512 frames，`v2.31`） | `1,162.80 ms`（標量 VFP） | **`726.22 ms`**（NEON `float32x4_t`） | **1.60× 加速**（CPU `-37.5%`，最大絕對誤差 `5.96e-08`） |
+| **`SRConv_RateConvert` NEON 升頻**（44.1→96 kHz 立體聲 23.22s，`v2.31`/`v2.40`） | `1,340.51 ms`（單核 `5.8%`） | **`842.22 ms`**（單核 `3.6%`，NEON `float32x4_t`） | **1.59× 加速**（最大絕對誤差 `5.96e-08`） |
+| **`libsoxr 0.1.3` HQ 20-bit 升頻**（44.1→96 kHz 立體聲 23.22s，`v2.40`） | `1,340.51 ms`（單核 `5.8%`） | **`1,208.03 ms`**（單核 `5.2%`） | **比原廠純量快 10%**（20-bit 線性／最小相位） |
+| **`libsoxr 0.1.3` VHQ 28-bit 升頻**（44.1→96 kHz 立體聲 23.22s，`v2.40`） | `1,340.51 ms`（單核 `5.8%`） | **`2,284.69 ms`**（單核 `9.8%` / 雙核 `<5%`） | 28-bit 旗艦精度輕鬆即時運行 |
 | **即時排程隔離**（`SoundServiceFw` `SCHED_FIFO/50`，`v2.30`） | `SCHED_OTHER/0` | **`SCHED_FIFO/50`** | 耗時 **-33.6%**、搶佔 **-50.0%** |
 | **多執行緒 `exfatfuse` 單檔讀取**（`v2.30`） | 單執行緒 (`-s`) | **多執行緒**（移除 `-s`） | **`29.4 MB/s`**（**+40.7%**） |
 | **多執行緒 `exfatfuse` 併發讀取**（2×16 MB，`v2.30`） | 單執行緒 (`-s`) | **多執行緒**（移除 `-s`） | **`29.1 MB/s`** |
@@ -192,7 +194,7 @@ flowchart LR
 - [x] **Milestone 1 (`v2.20` / `v2.21`) — 藍牙音效與 LDAC HQ 990 UI**：藍牙 DSP、LDAC HQ 990 kbps 品質表修正、13 語系標籤與即時 Bluetooth 資訊快照。
 - [x] **Milestone 2 (`v2.30`) — 原生 ARMv7 NEON Custom DSP + 原廠 QML 觸控 UI**：16 段 AutoEQ PEQ、bs2b、ReplayGain、USB DAC / DSD 直通、原生 480×800 觸控面板、RT 系統調校與安全釋出流水線。
 - [x] **v2.31 — 零依賴靜態 `logwrapper`、NEON `SRConv` 升頻與藍牙 RT 強化**：`3,824 B` `-static -nostdlib` `/system/bin/logwrapper`（省 `5.27 MB` PSS）、ARMv7 NEON `SRConv_RateConvert` PLT 攔截（`1.60×` 加速）、`mtkbt` 自動提升至 `SCHED_FIFO/45`。
-- [ ] **Milestone 3 (`v2.40`) — `libsoxr` 升頻與旗艦調音**：整合 `libsoxr` 高精度重取樣與 WM1 調音研究。
+- [x] **Milestone 3 (`v2.40`) — `libsoxr` 升頻與旗艦調音**：靜態整合 `libsoxr 0.1.3`（HQ 20-bit / VHQ 28-bit、線性／最小相位即時切換）與獨立串聯 WM1A / WM1Z / DMP-Z1 調音級。
 - [ ] **Milestone 4 (`v2.50`) — 延伸音訊能力**：本機 Opus/Ogg 解碼與 USB-Audio-to-BT-Transmitter + DSP（Path B 原生橋接）。
 
 ---
@@ -206,7 +208,7 @@ flowchart LR
 ### 安裝、查詢狀態與回滾
 
 ```powershell
-# 1. 安裝 v2.31（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
+# 1. 安裝 v2.40（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
 
 # 2. 重開機後，確認 SoundServiceFw / BtTransmitterService 載入狀態、LDAC HQ 與版本號
@@ -237,6 +239,9 @@ crossfeed=default
 replaygain=track
 prevent_clipping=on
 fallback_gain=0.0
+tuning=off
+resampler=neon
+resampler_phase=linear
 ```
 
 ### 免 ADB 緊急救援開關（Emergency Kill-Switch）
