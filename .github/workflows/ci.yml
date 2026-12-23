@@ -111,7 +111,7 @@ jobs:
           python3 -B tools/firmware_analysis/m2_integration/release_leak_scan.py --target dist/custom_dsp_armv7hf
 
       - name: Upload ARMv7 NEON DSP build artifacts
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nw-a40-custom-dsp-armv7hf
           path: dist/custom_dsp_armv7hf/
