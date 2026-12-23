@@ -4,7 +4,7 @@ HOST_CC = C:/msys64/ucrt64/bin/gcc.exe
 PYTHON = python
 CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -pedantic
 ARMFLAGS = -O3 -fno-math-errno -fno-trapping-math -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fPIC -U_FORTIFY_SOURCE -D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32
-CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c
+CORE = peq.c bs2b.c autoeq_parser.c rg_tag_parser.c config_reload.c hotkey_monitor.c custom_dsp.c chain_telemetry.c
 SHIM = alsa_hook_shim.c srconv_neon.c
 ARM_LIBS = -Lstubs -Wl,--no-as-needed -lpthread -ldl -lrt -Wl,--as-needed
 ARM_STUBS = stubs/libpthread.so.0 stubs/libdl.so.2 stubs/librt.so.1 stubs/libm.so.6

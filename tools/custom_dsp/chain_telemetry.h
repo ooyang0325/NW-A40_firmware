@@ -1,0 +1,28 @@
+#ifndef CHAIN_TELEMETRY_H
+#define CHAIN_TELEMETRY_H
+
+#include "custom_dsp.h"
+
+enum { DSP_CHAIN_UNKNOWN=-1, DSP_CHAIN_DSD=DSP_S24_LE+1 };
+typedef enum { DSP_CHAIN_IDLE, DSP_CHAIN_WIRED, DSP_CHAIN_USB, DSP_CHAIN_BT } dsp_chain_route;
+typedef enum { DSP_CHAIN_DOUBLE, DSP_CHAIN_NEON, DSP_CHAIN_PERFECT, DSP_CHAIN_DSD_PATH } dsp_chain_path;
+
+typedef struct {
+    dsp_chain_route route;
+    dsp_chain_path path;
+    uint32_t bt_codec;
+    unsigned int sample_rate, channels;
+    int format;
+    long long last_audio_ms, src_last_ms;
+    int src_in_rate, src_out_rate;
+    dsp_resampler_mode src_engine;
+    dsp_resampler_phase src_phase;
+} dsp_chain_signal;
+
+long long dsp_chain_now_ms(void);
+int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
+                          const dsp_chain_signal *signal, long long now_ms);
+int dsp_process_with_path(dsp_engine *engine, dsp_format format, const void *input,
+                          void *output, size_t frames, dsp_chain_path *path);
+
+#endif

@@ -1,4 +1,5 @@
 #include "srconv_neon.h"
+#include "chain_telemetry.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -15,7 +16,6 @@
 #endif
 
 #ifdef HAVE_LIBSOXR
-#include "custom_dsp.h"
 #ifndef DSP_TEST_SRCONV_STANDALONE
 #include "dsp_internal.h"
 #endif
@@ -23,6 +23,24 @@
 #include <soxr.h>
 #endif
 
+static uint64_t last_rates;
+static long long last_conversion_ms;
+static int last_settings;
+
+void srconv_get_chain_stats(int *in_rate, int *out_rate, long long *last_ms, int *settings)
+{
+    long long ms=__atomic_load_n(&last_conversion_ms,__ATOMIC_ACQUIRE);
+    uint64_t rates=__atomic_load_n(&last_rates,__ATOMIC_RELAXED);
+    if (in_rate) *in_rate=(int)(rates>>32);
+    if (out_rate) *out_rate=(int)(uint32_t)rates;
+    if (last_ms) *last_ms=ms;
+    if (settings) *settings=__atomic_load_n(&last_settings,__ATOMIC_RELAXED);
+}
+
+void srconv_get_last_stats(int *in_rate, int *out_rate, long long *last_ms)
+{
+    srconv_get_chain_stats(in_rate,out_rate,last_ms,NULL);
+}
 #if defined(__arm__)
 #define ABI_AT(field, offset) \
     typedef char srconv_abi_##field[(offsetof(struct srconv_state, field) == (offset)) ? 1 : -1]
@@ -368,7 +386,7 @@ static void advance_legacy(struct srconv_state *s, int32_t frames, int32_t loade
 /* No caller capacity argument: cap regular blocks at their ceiling rate ratio,
    and size explicit flush blocks like a max_frames input block. */
 static int try_soxr(const void *input, void *output, int32_t frames,
-                    int32_t *produced, struct srconv_state *s)
+                    int32_t *produced, struct srconv_state *s, int *settings)
 {
     struct soxr_slot *slot;
     int32_t loaded = 0;
@@ -459,6 +477,7 @@ static int try_soxr(const void *input, void *output, int32_t frames,
     if (done)
         s->store(s->output, output, s->channels, (int32_t)done);
     *produced = (int32_t)done;
+    *settings=(phase<<8)|mode;
     handled = 1;
     goto done;
 
@@ -474,9 +493,19 @@ done:
 int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
                           int32_t *produced, struct srconv_state *s)
 {
+    int32_t result;
+    int settings=DSP_RESAMPLER_NEON;
 #ifdef HAVE_LIBSOXR
-    if (try_soxr(input, output, frames, produced, s))
-        return 0;
+    if (try_soxr(input, output, frames, produced, s,&settings))
+        result=0;
+    else
 #endif
-    return rate_convert_legacy(input, output, frames, produced, s);
+        result=rate_convert_legacy(input, output, frames, produced, s);
+    if (result==0 && (frames>0 || *produced>0) && s->input_rate>0 && s->output_rate>0) {
+        uint64_t rates=((uint64_t)(uint32_t)s->input_rate<<32)|(uint32_t)s->output_rate;
+        __atomic_store_n(&last_rates,rates,__ATOMIC_RELAXED);
+        __atomic_store_n(&last_settings,settings,__ATOMIC_RELAXED);
+        __atomic_store_n(&last_conversion_ms,dsp_chain_now_ms(),__ATOMIC_RELEASE);
+    }
+    return result;
 }

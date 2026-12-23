@@ -59,8 +59,13 @@ int dsp_config_text(const char *path, char **text);
 int dsp_preset_name_valid(const char *name);
 int dsp_config_equal(const dsp_config *a, const dsp_config *b);
 int dsp_config_write(dsp_engine *engine, const dsp_config *config);
+int dsp_parse_config_with_preset(const char *path, dsp_config *config, char *preset);
+int dsp_config_write_preset(dsp_engine *engine, const dsp_config *config, const char *preset);
+int dsp_chain_config(dsp_engine *engine, dsp_config *config, char *preset, double *gain);
+int dsp_cross_parameters(const dsp_crossfeed *config, double *cutoff, double *feed);
 dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, int presets,
-                                          void (*on_reload)(const dsp_config *));
+                                         void (*on_reload)(const dsp_config *),
+                                         void (*on_tick)(dsp_engine *));
 int dsp_hook_get_resampler_mode(void);
 int dsp_hook_get_resampler_phase(void);
 

@@ -247,7 +247,7 @@ static int load_preset(const char *dir, size_t length, const char *name, dsp_con
     return result;
 }
 
-int dsp_parse_ini_file(const char *path, dsp_config *config) {
+static int parse_ini_file(const char *path, dsp_config *config, char *loaded_preset) {
     char *s, preset[DSP_PRESET_NAME_MAX+1]="";
     const char *slash, *back;
     dsp_config parsed;
@@ -267,17 +267,26 @@ int dsp_parse_ini_file(const char *path, dsp_config *config) {
             const char *other=length==sizeof(DSP_CONTENTS_DIR) &&
                 strncmp(path,DSP_CONTENTS_DIR "/",length)==0 ? DSP_DATA_DIR "/" : DSP_CONTENTS_DIR "/";
             /* A missing or malformed preset must not block other controls. */
-            (void)load_preset(other,strlen(other),preset,&parsed);
+            if (load_preset(other,strlen(other),preset,&parsed)!=DSP_OK) *preset=0;
         }
         if (eq>=0) parsed.eq.enabled=eq;
     }
     *config=parsed;
+    if (loaded_preset) strcpy(loaded_preset,preset);
     return DSP_OK;
 }
 
-int dsp_parse_config_file(const char *path, dsp_config *config) {
+int dsp_parse_ini_file(const char *path, dsp_config *config) { return parse_ini_file(path,config,NULL); }
+
+int dsp_parse_config_with_preset(const char *path, dsp_config *config, char *preset) {
     const char *ext;
     if (!path) return DSP_ERROR;
+    if (preset) *preset=0;
     ext = strrchr(path,'.');
-    return ext && (keyeq(ext,".ini") || keyeq(ext,".cfg")) ? dsp_parse_ini_file(path,config) : dsp_parse_autoeq_file(path,config);
+    return ext && (keyeq(ext,".ini") || keyeq(ext,".cfg")) ?
+        parse_ini_file(path,config,preset) : dsp_parse_autoeq_file(path,config);
+}
+
+int dsp_parse_config_file(const char *path, dsp_config *config) {
+    return dsp_parse_config_with_preset(path,config,NULL);
 }

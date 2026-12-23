@@ -7,6 +7,8 @@ FocusScope {
     signal closed()
     property var config
     property bool choosingPreset: false
+    property bool showingChain: false
+    property var chainData: null
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     readonly property bool canEdit: config.ready
@@ -15,7 +17,9 @@ FocusScope {
     readonly property real preamp: Number(config.value("manual_preamp", "0")) || 0
 
     function goBack() {
-        if (choosingPreset)
+        if (showingChain)
+            showingChain = false
+        else if (choosingPreset)
             choosingPreset = false
         else
             closed()
@@ -28,6 +32,87 @@ FocusScope {
 
     function db(value) { return (value > 0 ? "+" : "") + value.toFixed(1) + " dB" }
 
+    function fetchJson(url, done) {
+        var xhr = new XMLHttpRequest()
+        try {
+            xhr.open("GET", url, true)
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === XMLHttpRequest.DONE) {
+                    var parsed = null
+                    if (xhr.responseText) {
+                        try { parsed = JSON.parse(xhr.responseText) } catch (e) { parsed = null }
+                    }
+                    done(parsed)
+                }
+            }
+            xhr.send(null)
+        } catch (e) {
+            done(null)
+        }
+    }
+
+    function refreshChain() {
+        fetchJson("file:///tmp/custom_dsp_chain.json", function(wired) {
+            fetchJson("file:///tmp/custom_dsp_chain_bt.json", function(bt) {
+                var chosen = null
+                var wiredActive = wired && wired.active === true
+                var btActive = bt && bt.active === true
+                if (wiredActive && btActive) {
+                    chosen = (Number(bt.updated_ms) || 0) > (Number(wired.updated_ms) || 0) ? bt : wired
+                } else if (wiredActive) {
+                    chosen = wired
+                } else if (btActive) {
+                    chosen = bt
+                }
+                chainData = chosen
+            })
+        })
+    }
+
+    function fmtRate(hz) {
+        var n = Number(hz) || 0
+        if (n <= 0)
+            return "—"
+        return (n / 1000).toFixed(1) + " kHz"
+    }
+
+    function titleCase(str) {
+        if (!str)
+            return "Off"
+        return str.charAt(0).toUpperCase() + str.slice(1)
+    }
+
+    function cfgResamplerName(val) {
+        var v = (val || "neon").toLowerCase()
+        if (v === "soxr_hq") return "libsoxr HQ"
+        if (v === "soxr_vhq") return "libsoxr VHQ"
+        return "NEON"
+    }
+
+    function cfgPhaseName(val) {
+        return (val || "linear").toLowerCase() === "min_phase" ? "Min Phase" : "Linear"
+    }
+
+    function cfgTuningInfo(val, bandsOverride) {
+        var v = (val || "off").toLowerCase()
+        if (v === "wm1a") return { label: "WM1A", desc: (bandsOverride || 2) + "-band Neutral-Warm", on: true }
+        if (v === "wm1z") return { label: "WM1Z", desc: (bandsOverride || 4) + "-band OFC Warm", on: true }
+        if (v === "dmpz1" || v === "dmp-z1") return { label: "DMP-Z1", desc: (bandsOverride || 4) + "-band Reference", on: true }
+        return { label: "Off", desc: "Flat / Stock", on: false }
+    }
+
+    function cfgCrossfeedInfo(val, cutoffOverride, feedOverride) {
+        var v = (val || "off").toLowerCase()
+        if (v === "off") return { label: "Off", detail: "Off", on: false }
+        var hz = cutoffOverride || (v === "jan_meier" || v === "jan" ? 650 : 700)
+        var fd = feedOverride !== undefined && feedOverride !== null ? Number(feedOverride) :
+                 (v === "chu_moy" || v === "chu" ? 6.0 : (v === "jan_meier" || v === "jan" ? 9.5 : 4.5))
+        var name = v === "chu_moy" || v === "chu" ? "Chu Moy" :
+                   (v === "jan_meier" || v === "jan" ? "Jan Meier" :
+                   (v === "custom" ? "Custom" : "Default"))
+        return { label: name, detail: name + " · " + hz + " Hz / " + fd.toFixed(1) + " dB", on: true }
+    }
+
     Component.onCompleted: forceActiveFocus()
     Keys.onPressed: {
         if (event.key === Qt.Key_Back || event.key === Qt.Key_Escape) {
@@ -35,13 +120,32 @@ FocusScope {
             event.accepted = true
         }
     }
-    onChoosingPresetChanged: if (choosingPreset) config.refreshPresets()
+    onChoosingPresetChanged: {
+        if (choosingPreset) {
+            showingChain = false
+            config.refreshPresets()
+        }
+    }
+    onShowingChainChanged: {
+        if (showingChain) {
+            choosingPreset = false
+            refreshChain()
+        }
+    }
 
     Timer {
         interval: 2000
         running: panel.choosingPreset
         repeat: true
         onTriggered: config.refreshPresets()
+    }
+
+    Timer {
+        interval: 1000
+        running: panel.visible && panel.showingChain
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: panel.refreshChain()
     }
 
     Rectangle { anchors.fill: parent; color: "black" }
@@ -65,12 +169,44 @@ FocusScope {
         Text {
             x: 68
             anchors.verticalCenter: parent.verticalCenter
-            text: panel.choosingPreset ? "AutoEQ Preset" : "Custom DSP"
+            text: panel.showingChain ? "Signal Path" : panel.choosingPreset ? "AutoEQ Preset" : "Custom DSP"
             color: panel.sonyStyle ? panel.sonyStyle.textcolor.L1 : "#f2f2f2"
             font {
                 family: panel.fontFamily
                 pixelSize: panel.sonyStyle ? panel.sonyStyle.textsize.L : 28
                 weight: Font.Light
+            }
+        }
+        Rectangle {
+            id: signalPathBtn
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            width: 128
+            height: 40
+            radius: 4
+            color: signalPathTouch.pressed ? "#2a2410" : (panel.showingChain ? "#221d0c" : "#18181a")
+            border.width: 1
+            border.color: panel.showingChain ? "#d4af37" : "#444444"
+            Accessible.role: Accessible.Button
+            Accessible.name: "Signal Path"
+            Row {
+                anchors.centerIn: parent
+                spacing: 7
+                Rectangle {
+                    width: 7; height: 7; radius: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: panel.showingChain || (panel.chainData && panel.chainData.active) ? "#d4af37" : "#666666"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Signal Path"
+                    color: panel.showingChain ? "#d4af37" : "#e0e0e0"
+                    font { family: panel.fontFamily; pixelSize: 16; weight: Font.Light }
+                }
+            }
+            MouseArea {
+                id: signalPathTouch
+                anchors.fill: parent
+                onClicked: panel.showingChain = !panel.showingChain
             }
         }
         Rectangle {
@@ -94,7 +230,7 @@ FocusScope {
     Flickable {
         id: settings
         anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
-        visible: !panel.choosingPreset
+        visible: !panel.choosingPreset && !panel.showingChain
         contentWidth: width
         contentHeight: controls.height
         clip: true
@@ -259,7 +395,7 @@ FocusScope {
     ListView {
         id: presets
         anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
-        visible: panel.choosingPreset
+        visible: panel.choosingPreset && !panel.showingChain
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: [""].concat(config.presets)
@@ -282,6 +418,409 @@ FocusScope {
             font { family: panel.fontFamily; pixelSize: 18 }
             wrapMode: Text.WordWrap
             text: "No AutoEQ presets found. Copy .txt files to WALKMAN/DSP."
+        }
+    }
+
+    Flickable {
+        id: chainView
+        anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
+        visible: panel.showingChain
+        contentWidth: width
+        contentHeight: chainCol.height + 28
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        readonly property var live: panel.chainData
+        readonly property bool isLive: live !== null && live.active === true
+        readonly property bool isBypass: isLive ? !!live.bypass : config.isOn("bypass", false)
+        readonly property bool isBitPerfect: isLive && !!live.bit_perfect
+        readonly property bool eqOn: isLive ? !!live.eq_enabled : config.isOn("eq", false)
+        readonly property string eqPreset: isLive ? (live.preset || "none") : panel.preset
+        readonly property int eqBands: isLive ? (Number(live.eq_bands) || 0) : 0
+        readonly property string dspPath: isLive ? (live.dsp_path || (isBitPerfect ? "Bit-Perfect" : "64-bit Biquad")) : (isBypass ? "Bypassed" : "64-bit Biquad")
+        readonly property string routeLabel: {
+            if (!isLive)
+                return "Idle (Config Preview)"
+            var r = live.route || "3.5mm Wired"
+            if (live.bt_codec && r.indexOf("Bluetooth") >= 0 && r.indexOf(live.bt_codec) < 0)
+                return r + " (" + live.bt_codec + ")"
+            return r
+        }
+        readonly property var tuningInfo: panel.cfgTuningInfo(
+            isLive ? live.tuning : config.value("tuning", "off"),
+            isLive ? live.tuning_bands : 0
+        )
+        readonly property var crossfeedInfo: panel.cfgCrossfeedInfo(
+            isLive ? live.crossfeed : config.value("crossfeed", "off"),
+            isLive ? live.crossfeed_cutoff_hz : 0,
+            isLive ? live.crossfeed_feed_db : null
+        )
+        readonly property string rgLabel: panel.titleCase(isLive ? (live.replaygain || "off") : config.value("replaygain", "off"))
+        readonly property bool autoPreampOn: isLive ? !!live.auto_preamp : config.isOn("auto_preamp", true)
+        readonly property real manualPreampVal: isLive ? (Number(live.manual_preamp_db) || 0) : panel.preamp
+        readonly property real balanceVal: isLive ? (Number(live.balance_db) || 0) : panel.balance
+        readonly property bool limiterOn: isLive ? !!live.limiter : config.isOn("limiter", false)
+
+        Column {
+            id: chainCol
+            x: 16
+            y: 12
+            width: chainView.width - 32
+            spacing: 6
+
+            // 1. Output & Format
+            Rectangle {
+                width: chainCol.width
+                height: card1Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: chainView.isLive ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card1Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 6
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "1 · OUTPUT & FORMAT"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge1Text.implicitWidth + 16; height: 22; radius: 11
+                            color: chainView.isLive ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: chainView.isLive ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge1Text
+                                anchors.centerIn: parent
+                                text: !chainView.isLive ? "Idle" : (chainView.isBitPerfect ? "Bit-Perfect" : "Active DSP")
+                                color: chainView.isLive ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.routeLabel
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 20; weight: Font.Light }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.isLive
+                              ? (panel.fmtRate(chainView.live.sample_rate) + "  ·  " + (chainView.live.format || "S32_LE") + "  ·  " + (chainView.live.channels || 2) + "ch")
+                              : "Waiting for active playback stream"
+                        elide: Text.ElideRight
+                        color: chainView.isLive ? "#d4af37" : "#777777"
+                        font { family: panel.fontFamily; pixelSize: 15 }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 2. Resampler (SRC)
+            Rectangle {
+                width: chainCol.width
+                height: card2Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: (chainView.isLive && chainView.live.src_active) ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card2Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "2 · RESAMPLER (SRC)"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge2Text.implicitWidth + 16; height: 22; radius: 11
+                            property bool srcOn: chainView.isLive && !!chainView.live.src_active
+                            color: srcOn ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: srcOn ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge2Text
+                                anchors.centerIn: parent
+                                text: (chainView.isLive && chainView.live.src_active) ? "SRC Active" : "Direct"
+                                color: (chainView.isLive && chainView.live.src_active) ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: (chainView.isLive && chainView.live.src_engine ? chainView.live.src_engine : panel.cfgResamplerName(config.value("resampler", "neon"))) +
+                              "  ·  " +
+                              (chainView.isLive && chainView.live.src_phase ? chainView.live.src_phase : panel.cfgPhaseName(config.value("resampler_phase", "linear"))) + " Phase"
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 17; weight: Font.Light }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: (chainView.isLive && chainView.live.src_active)
+                              ? (panel.fmtRate(chainView.live.src_in_rate) + " → " + panel.fmtRate(chainView.live.src_out_rate))
+                              : "Direct / No SRC"
+                        color: (chainView.isLive && chainView.live.src_active) ? "#d4af37" : "#888888"
+                        font { family: panel.fontFamily; pixelSize: 15 }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 3. PEQ / AutoEQ
+            Rectangle {
+                width: chainCol.width
+                height: card3Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: (chainView.eqOn && !chainView.isBypass) ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card3Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "3 · PEQ / AUTOEQ"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge3Text.implicitWidth + 16; height: 22; radius: 11
+                            property bool activeEq: chainView.eqOn && !chainView.isBypass
+                            color: activeEq ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: activeEq ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge3Text
+                                anchors.centerIn: parent
+                                text: chainView.isBypass ? "Bypass" : (chainView.eqOn ? "ON" : "OFF")
+                                color: (chainView.eqOn && !chainView.isBypass) ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.eqPreset.toLowerCase() === "none" ? "Manual / None" : chainView.eqPreset
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 17; weight: Font.Light }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: (chainView.isLive ? (chainView.eqBands + " bands  ·  ") : "") + chainView.dspPath
+                        elide: Text.ElideRight
+                        color: "#9a9a9a"
+                        font { family: panel.fontFamily; pixelSize: 14 }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 4. Sound Signature
+            Rectangle {
+                width: chainCol.width
+                height: card4Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: (chainView.tuningInfo.on && !chainView.isBypass) ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card4Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "4 · SOUND SIGNATURE"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge4Text.implicitWidth + 16; height: 22; radius: 11
+                            property bool activeSig: chainView.tuningInfo.on && !chainView.isBypass
+                            color: activeSig ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: activeSig ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge4Text
+                                anchors.centerIn: parent
+                                text: (chainView.tuningInfo.on && !chainView.isBypass) ? chainView.tuningInfo.label : "OFF"
+                                color: (chainView.tuningInfo.on && !chainView.isBypass) ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.tuningInfo.label + "  ·  " + chainView.tuningInfo.desc
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 17; weight: Font.Light }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 5. Spatial & Gain
+            Rectangle {
+                width: chainCol.width
+                height: card5Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: ((chainView.crossfeedInfo.on || chainView.rgLabel !== "Off" || chainView.manualPreampVal !== 0 || chainView.balanceVal !== 0) && !chainView.isBypass) ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card5Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "5 · SPATIAL & GAIN"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge5Text.implicitWidth + 16; height: 22; radius: 11
+                            property bool activeSg: !chainView.isBypass && (chainView.crossfeedInfo.on || chainView.rgLabel !== "Off" || chainView.manualPreampVal !== 0 || chainView.balanceVal !== 0)
+                            color: activeSg ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: activeSg ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge5Text
+                                anchors.centerIn: parent
+                                text: (chainView.crossfeedInfo.on || chainView.rgLabel !== "Off" || chainView.manualPreampVal !== 0 || chainView.balanceVal !== 0) && !chainView.isBypass ? "Active" : "Unity"
+                                color: (chainView.crossfeedInfo.on || chainView.rgLabel !== "Off" || chainView.manualPreampVal !== 0 || chainView.balanceVal !== 0) && !chainView.isBypass ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: "bs2b Crossfeed: " + chainView.crossfeedInfo.detail
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 15; weight: Font.Light }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: "ReplayGain: " + chainView.rgLabel + "  ·  L/R Balance: " +
+                              (chainView.balanceVal === 0 ? "0.0 dB" : ((chainView.balanceVal < 0 ? "L " : "R ") + Math.abs(chainView.balanceVal).toFixed(1) + " dB"))
+                        elide: Text.ElideRight
+                        color: "#c8c8c8"
+                        font { family: panel.fontFamily; pixelSize: 14 }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.isLive
+                              ? ("Preamp: Auto " + (chainView.autoPreampOn ? panel.db(Number(chainView.live.preamp_db) || 0) : "Off") +
+                                 " · Manual " + panel.db(chainView.manualPreampVal) +
+                                 " · Eff " + panel.db(Number(chainView.live.effective_gain_db) || 0))
+                              : ("Preamp: Auto " + (chainView.autoPreampOn ? "On" : "Off") +
+                                 " · Manual " + panel.db(chainView.manualPreampVal))
+                        elide: Text.ElideRight
+                        color: "#9a9a9a"
+                        font { family: panel.fontFamily; pixelSize: 14 }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 6. Protection
+            Rectangle {
+                width: chainCol.width
+                height: card6Col.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: (chainView.limiterOn && !chainView.isBypass) ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: card6Col
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "6 · PROTECTION"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badge6Text.implicitWidth + 16; height: 22; radius: 11
+                            property bool activeLim: chainView.limiterOn && !chainView.isBypass
+                            color: activeLim ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: activeLim ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badge6Text
+                                anchors.centerIn: parent
+                                text: (chainView.limiterOn && !chainView.isBypass) ? "Limiter ON" : "Limiter OFF"
+                                color: (chainView.limiterOn && !chainView.isBypass) ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: (chainView.limiterOn ? "On · 0-THD < 0 dBFS" : "Off") + "  ·  50 ms Crossfade"
+                        elide: Text.ElideRight
+                        color: "#f2f2f2"
+                        font { family: panel.fontFamily; pixelSize: 16; weight: Font.Light }
+                    }
+                }
+            }
         }
     }
 }

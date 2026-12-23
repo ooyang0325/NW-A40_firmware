@@ -1,4 +1,5 @@
 #include "../dsp_internal.h"
+#include "../chain_telemetry.h"
 #include "../srconv_neon.h"
 #include <assert.h>
 #include <math.h>
@@ -256,6 +257,8 @@ static int presets(void) {
                             "dir/dsp-test-First Headphones.txt", "/dsp-test-First Headphones.txt",
                             "D:headphones.txt", "headphones..txt", "headphones.ini"};
     const char *inline_eq="Preamp: -1 dB\nFilter 1: ON PK Fc 750 Hz Gain 2 dB Q 1.0\n";
+    dsp_chain_signal signal={0};
+    char json[1024];
     dsp_config c;
     dsp_engine *e=dsp_create(RATE);
     dsp_config_watcher *w;
@@ -279,6 +282,7 @@ static int presets(void) {
           c.replaygain.mode==DSP_RG_ALBUM && c.balance==-2.5 && !c.limiter &&
           c.tuning==DSP_TUNING_WM1Z && c.resampler==DSP_RESAMPLER_SOXR_VHQ &&
           c.resampler_phase==DSP_RESAMPLER_MIN_PHASE);
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&signal,0)>0 && strstr(json,first));
 
     f=fopen(ini,"w"); CHECK(f); fprintf(f,"preset=%s\neq=on\n%s",second,inline_eq); fclose(f);
     CHECK(dsp_config_poll(w)!=DSP_ERROR);
@@ -290,6 +294,7 @@ static int presets(void) {
     f=fopen(ini,"w"); CHECK(f); fprintf(f,"preset=none\n%s",inline_eq); fclose(f);
     CHECK(dsp_config_poll(w)!=DSP_ERROR);
     CHECK(dsp_get_config(e,&c)==DSP_OK && c.eq.filters[0].frequency==750 && c.eq.preamp_db==-1);
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&signal,0)>0 && strstr(json,"\"preset\":\"\""));
     dsp_config_watch_destroy(w);
     dsp_destroy(e);
 
@@ -876,6 +881,62 @@ static int32_t srconv_loaded(const void *src, void *planes, int32_t channels, in
     return n;
 }
 
+static int chain_json(void)
+{
+    const char *expected=
+        "{\"active\":true,\"updated_ms\":10001,\"route\":\"USB DAC\",\"bt_codec\":\"\","
+        "\"sample_rate\":48000,\"format\":\"S24_LE\",\"channels\":2,\"bit_perfect\":false,"
+        "\"dsp_path\":\"64-bit Biquad\",\"src_active\":true,\"src_in_rate\":32000,\"src_out_rate\":48000,"
+        "\"src_engine\":\"libsoxr HQ\",\"src_phase\":\"Min Phase\",\"bypass\":false,\"eq_enabled\":true,"
+        "\"eq_bands\":1,\"preset\":\"A\\\"B\\\\C\\u000a.txt\",\"tuning\":\"WM1A\",\"tuning_bands\":2,"
+        "\"auto_preamp\":false,\"preamp_db\":-3.2,\"manual_preamp_db\":-0.8,\"effective_gain_db\":-4,"
+        "\"crossfeed\":\"Jan Meier\",\"crossfeed_cutoff_hz\":650,\"crossfeed_feed_db\":9.5,"
+        "\"replaygain\":\"Track\",\"balance_db\":0,\"limiter\":true}\n";
+    dsp_chain_signal s={0};
+    dsp_config c;
+    dsp_engine *e=dsp_create(RATE);
+    char json[1024];
+    CHECK(e);
+    dsp_config_init(&c);
+    c.eq.count=1;
+    c.eq.auto_preamp=0;
+    c.eq.preamp_db=-3.2;
+    c.manual_preamp_db=-0.8;
+    c.tuning=DSP_TUNING_WM1A;
+    c.crossfeed.preset=DSP_CROSS_JAN_MEIER;
+    CHECK(dsp_config_write_preset(e,&c,"A\"B\\C\n.txt")==DSP_OK);
+    s.route=DSP_CHAIN_USB;
+    s.format=DSP_S24_LE;
+    s.sample_rate=RATE;
+    s.channels=2;
+    s.last_audio_ms=10001;
+    s.src_last_ms=10000;
+    s.src_in_rate=32000;
+    s.src_out_rate=RATE;
+    s.src_engine=DSP_RESAMPLER_SOXR_HQ;
+    s.src_phase=DSP_RESAMPLER_MIN_PHASE;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)==(int)strlen(expected));
+    CHECK(strcmp(json,expected)==0);
+    CHECK(dsp_format_chain_json(json,32,e,&s,10100)==DSP_ERROR);
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,13001)>0);
+    CHECK(strstr(json,"\"active\":false") && strstr(json,"\"route\":\"Idle\"") &&
+          strstr(json,"\"src_active\":false"));
+    s.path=DSP_CHAIN_DSD_PATH;
+    s.format=DSP_CHAIN_DSD;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
+    CHECK(strstr(json,"\"format\":\"DSD_U32_LE\"") && strstr(json,"\"bit_perfect\":true") &&
+          strstr(json,"\"dsp_path\":\"DSD Passthrough\"") && strstr(json,"\"src_active\":false"));
+    s.route=DSP_CHAIN_BT;
+    s.path=DSP_CHAIN_NEON;
+    s.format=DSP_S16_LE;
+    s.bt_codec=7;
+    s.src_last_ms=0;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
+    CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\""));
+    dsp_destroy(e);
+    return 0;
+}
+
 static int srconv_split_phase(void)
 {
     /* ARM binary outputs for this fixture, for the scalar and NEON modes. */
@@ -887,7 +948,9 @@ static int srconv_split_phase(void)
     const float *rows[3] = {table[0],table[1],table[2]};
     struct srconv_state s = {0};
     int32_t produced = -1;
-    int ch, i, neon;
+    int ch, i, neon, input_rate, output_rate;
+    long long previous_ms, last_ms;
+    srconv_get_last_stats(NULL,NULL,&previous_ms);
     CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == -110);
     s.has_handle = 1;
     CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == -111);
@@ -895,6 +958,8 @@ static int srconv_split_phase(void)
     s.max_frames = 2;
     CHECK(SRConv_RateConvert(NULL, pcm, 3, &produced, &s) == -113);
     CHECK(produced == -1);
+    srconv_get_last_stats(NULL,NULL,&last_ms);
+    CHECK(last_ms==previous_ms);
     s.input_rate = 32000; s.output_rate = 48000;
     s.up = 3; s.down = 2; s.channels = 2; s.mode = 2;
     s.taps = 8; s.half_length = 23; s.history = 32;
@@ -914,6 +979,9 @@ static int srconv_split_phase(void)
             for (i = 0; i < 40; ++i)
                 delay[ch][i] = (float)(((i * 19 + ch * 17) % 47 - 23) * 0.041);
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &s) == 0);
+        srconv_get_last_stats(&input_rate,&output_rate,&last_ms);
+        CHECK(input_rate==32000 && output_rate==48000 && last_ms>0 &&
+              last_ms>=previous_ms && last_ms<=dsp_chain_now_ms());
         CHECK(produced == 3 && s.phase == 1 && s.input_units == 6);
         for (ch = 0; ch < 2; ++ch)
             for (i = 0; i < 3; ++i) {
@@ -1058,6 +1126,7 @@ int main(void) {
     if (!result) result=peq16_bs2b_limiter_stress();
     if (!result) result=srconv_equivalence();
     if (!result) result=srconv_split_phase();
+    if (!result) result=chain_json();
 #if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
     if (!result) result=srconv_soxr();
 #endif

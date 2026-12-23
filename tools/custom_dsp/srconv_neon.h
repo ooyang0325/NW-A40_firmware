@@ -26,6 +26,8 @@ struct srconv_state {
 
 int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
                           int32_t *produced, struct srconv_state *state);
+void srconv_get_last_stats(int *in_rate, int *out_rate, long long *last_ms);
+void srconv_get_chain_stats(int *in_rate, int *out_rate, long long *last_ms, int *settings);
 
 #if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
 /* A negative mode restores the hook's configured selection. */

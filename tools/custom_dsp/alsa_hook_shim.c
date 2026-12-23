@@ -2,6 +2,8 @@
 #define _GNU_SOURCE
 #endif
 #include "dsp_internal.h"
+#include "chain_telemetry.h"
+#include "srconv_neon.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,6 +44,7 @@ static void symbol_fn(void *target, void *lib, const char *name, const char *ver
 #ifndef __linux__
 #include "tests/mock_bt.h"
 #else
+#include <fcntl.h>
 #include <stdio.h>
 #include <sched.h>
 #include <sys/resource.h>
@@ -56,12 +59,90 @@ typedef int (*bt_send_fn)(uint16_t, uint8_t *);
 static pthread_mutex_t bt_resolve_lock=PTHREAD_MUTEX_INITIALIZER;
 
 #ifdef __linux__
+typedef struct {
+    unsigned int rate, channels;
+    int format;
+    dsp_chain_route route;
+    dsp_chain_path path;
+    long long last_ms;
+} chain_pcm;
+
+#define CHAIN_WIRED_FILE "/tmp/custom_dsp_chain.json"
+#define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
+#define CHAIN_MAX_JSON (1024+6*DSP_PRESET_NAME_MAX)
+
+typedef struct {
+    char json[CHAIN_MAX_JSON];
+    long long published_ms;
+} chain_report;
+
+static void record_pcm(chain_pcm *p, unsigned int rate, unsigned int channels, int format,
+                       dsp_chain_route route, dsp_chain_path path) {
+    __atomic_store_n(&p->rate,rate,__ATOMIC_RELAXED);
+    __atomic_store_n(&p->channels,channels,__ATOMIC_RELAXED);
+    __atomic_store_n(&p->format,format,__ATOMIC_RELAXED);
+    __atomic_store_n(&p->route,route,__ATOMIC_RELAXED);
+    __atomic_store_n(&p->path,path,__ATOMIC_RELAXED);
+    __atomic_store_n(&p->last_ms,dsp_chain_now_ms(),__ATOMIC_RELEASE);
+}
+
+static void read_pcm(const chain_pcm *p, dsp_chain_signal *s) {
+    s->last_audio_ms=__atomic_load_n(&p->last_ms,__ATOMIC_ACQUIRE);
+    s->sample_rate=__atomic_load_n(&p->rate,__ATOMIC_RELAXED);
+    s->channels=__atomic_load_n(&p->channels,__ATOMIC_RELAXED);
+    s->format=__atomic_load_n(&p->format,__ATOMIC_RELAXED);
+    s->route=__atomic_load_n(&p->route,__ATOMIC_RELAXED);
+    s->path=__atomic_load_n(&p->path,__ATOMIC_RELAXED);
+}
+
+static void write_chain(const char *file, const char *tmp, const char *json, int len,
+                        long long now, chain_report *previous) {
+    int fd, ok;
+    size_t written=0;
+    if (len<0 || strcmp(previous->json,json)==0) return;
+    /* Refresh the audio timestamp at most once a second unless other fields change. */
+    if (now-previous->published_ms<1000 && previous->json[0] &&
+        strncmp(previous->json,json,sizeof("{\"active\":"))==0 &&
+        strcmp(strstr(previous->json,",\"route\":"),strstr(json,",\"route\":"))==0) return;
+    (void)unlink(tmp);
+    fd=open(tmp,O_WRONLY|O_CREAT|O_EXCL,0644);
+    if (fd<0) return;
+    while (written<(size_t)len) {
+        ssize_t n=write(fd,json+written,(size_t)len-written);
+        if (n<0 && errno==EINTR) continue;
+        if (n<=0) break;
+        written+=(size_t)n;
+    }
+    ok=written==(size_t)len && fchmod(fd,0644)==0;
+    if (close(fd)!=0) ok=0;
+    if (ok && rename(tmp,file)==0) {
+        memcpy(previous->json,json,(size_t)len+1);
+        previous->published_ms=now;
+    } else unlink(tmp);
+}
+
+static void publish_chain(const char *file, const char *tmp, dsp_engine *engine,
+                          const dsp_chain_signal *signal, chain_report *previous) {
+    char json[1024];
+    long long now=dsp_chain_now_ms();
+    int len=dsp_format_chain_json(json,sizeof(json),engine,signal,now);
+    if (len>=0) write_chain(file,tmp,json,len,now,previous);
+    else {
+        /* A maximum-length preset name can expand past the common buffer. */
+        char large[CHAIN_MAX_JSON];
+        len=dsp_format_chain_json(large,sizeof(large),engine,signal,now);
+        write_chain(file,tmp,large,len,now,previous);
+    }
+}
+
 typedef void (*bt_notify_fn)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
 static pthread_once_t bt_report_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t bt_info_lock=PTHREAD_MUTEX_INITIALIZER;
 static bt_notify_fn real_bt_notify;
 static uint32_t bt_info_rate, bt_info_channels, bt_info_codec, bt_info_flag;
 static uint32_t bt_packets;
+static chain_pcm bt_pcm={.format=DSP_CHAIN_UNKNOWN,.route=DSP_CHAIN_BT};
+static dsp_engine *bt_report_engine;
 
 #define BT_INFO_PATH "/tmp/v221_bt_info.json"
 #define BT_NOTIFY_SYMBOL "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb"
@@ -102,6 +183,7 @@ static void publish_bt_info(int active, uint32_t rate, uint32_t channels,
 }
 
 static void *bt_info_loop(void *unused) {
+    static chain_report previous_chain;
     struct sched_param p={0};
     uint32_t last_packets=0, rate=0, channels=0, codec=0, flag=0;
     int quiet=2, previous=-1, ticks=2;
@@ -118,6 +200,7 @@ static void *bt_info_loop(void *unused) {
     for (;;) {
         uint32_t packets=__sync_fetch_and_add(&bt_packets,0);
         uint32_t r, c, k, f;
+        dsp_chain_signal signal={0};
         int active;
         if (packets!=last_packets) quiet=0;
         else if (quiet<2) ++quiet;
@@ -129,6 +212,10 @@ static void *bt_info_loop(void *unused) {
         k=bt_info_codec;
         f=bt_info_flag;
         pthread_mutex_unlock(&bt_info_lock);
+        read_pcm(&bt_pcm,&signal);
+        signal.bt_codec=k;
+        publish_chain(CHAIN_BT_FILE,CHAIN_BT_FILE ".tmp",
+                      __atomic_load_n(&bt_report_engine,__ATOMIC_ACQUIRE),&signal,&previous_chain);
         if (active!=previous || r!=rate || c!=channels || k!=codec || f!=flag ||
             (active && ticks>=2)) {
             publish_bt_info(active,r,c,k,f);
@@ -190,9 +277,12 @@ static void init_a2dp(void) {
     if (!a2dp_engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(a2dp_engine,&c)!=DSP_OK) return;
-    watcher=dsp_config_watch_hook(config_path(),a2dp_engine,0,reload_resampler);
+    watcher=dsp_config_watch_hook(config_path(),a2dp_engine,0,reload_resampler,NULL);
     /* Load the current settings before the first packet, then watch for updates. */
     (void)dsp_config_poll(watcher);
+#ifdef __linux__
+    __atomic_store_n(&bt_report_engine,a2dp_engine,__ATOMIC_RELEASE);
+#endif
 }
 
 int dsp_a2dp_write(dsp_format pcm_format, unsigned int sample_rate, const void *input, void *output, size_t frames) {
@@ -283,26 +373,40 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
         pthread_once(&a2dp_once,init_a2dp);
         if (a2dp_engine) {
             uint8_t chunk_buf[8192];
+#ifdef __linux__
+            const uint8_t *first=data;
+#endif
             while (length) {
                 uint16_t chunk_len=length>sizeof(chunk_buf) ? sizeof(chunk_buf) : length;
                 uint8_t *out_buf=data;
+                dsp_chain_path path=DSP_CHAIN_PERFECT;
                 int result;
                 pthread_mutex_lock(&a2dp_lock);
                 if (rate!=a2dp_engine_rate && dsp_set_sample_rate(a2dp_engine,rate)==DSP_OK)
                     a2dp_engine_rate=rate;
                 if (rate==a2dp_engine_rate &&
-                    dsp_process(a2dp_engine,DSP_S16_LE,data,chunk_buf,chunk_len/4)==DSP_OK)
+                    dsp_process_with_path(a2dp_engine,DSP_S16_LE,data,chunk_buf,chunk_len/4,&path)==DSP_OK)
                     out_buf=chunk_buf;
                 pthread_mutex_unlock(&a2dp_lock);
                 result=send_bt_packet(send_fn,chunk_len,out_buf);
                 if (result!=0) return result;
+#ifdef __linux__
+                if (data==first) record_pcm(&bt_pcm,rate,channels,DSP_S16_LE,DSP_CHAIN_BT,path);
+#endif
                 data+=chunk_len;
                 length-=chunk_len;
             }
             return 0;
         }
     }
-    return send_bt_packet(send_fn,length,data);
+    {
+        int result=send_bt_packet(send_fn,length,data);
+#ifdef __linux__
+        if (result==0 && data && channels && length/2u>=channels)
+            record_pcm(&bt_pcm,rate,channels,DSP_S16_LE,DSP_CHAIN_BT,DSP_CHAIN_PERFECT);
+#endif
+        return result;
+    }
 }
 #else
 int dsp_a2dp_write(dsp_format format, unsigned int rate, const void *input, void *output, size_t frames) { (void)format; (void)rate; (void)input; (void)output; (void)frames; return DSP_ERROR; }
@@ -319,6 +423,8 @@ typedef int (*hw_get_fn)(const void *, unsigned int *);
 typedef int (*hw_format_fn)(const void *, int *);
 typedef int (*hw_alloc_fn)(void **);
 typedef void (*hw_free_fn)(void *);
+typedef const char *(*pcm_name_fn)(void *);
+typedef const char *(*pcm_format_name_fn)(int);
 
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t hook_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -330,11 +436,17 @@ static hw_fn real_hw_params, current;
 static close_fn real_close;
 static hw_alloc_fn alloc;
 static hw_free_fn release;
+static pcm_name_fn pcm_name;
+static pcm_format_name_fn pcm_format_name;
 static hw_get_rate_fn get_rate;
 static hw_get_fn get_channels;
 static hw_format_fn get_format;
 static void *configured_pcm;
 static dsp_format format;
+static unsigned int wired_rate, wired_channels;
+static int wired_format=DSP_CHAIN_UNKNOWN;
+static dsp_chain_route wired_route=DSP_CHAIN_WIRED;
+static chain_pcm wired_pcm={.format=DSP_CHAIN_UNKNOWN};
 static size_t sample_size;
 static unsigned char scratch[4096*2*4];
 
@@ -353,6 +465,8 @@ static void resolve_alsa(void) {
     symbol_fn(&current,lib,"snd_pcm_hw_params_current",NULL);
     symbol_fn(&alloc,lib,"snd_pcm_hw_params_malloc",NULL);
     symbol_fn(&release,lib,"snd_pcm_hw_params_free",NULL);
+    symbol_fn(&pcm_name,lib,"snd_pcm_name",NULL);
+    symbol_fn(&pcm_format_name,lib,"snd_pcm_format_name",NULL);
     /* The older ALSA_0.9 getters return the value instead of filling an out parameter. */
     symbol_fn(&get_rate,lib,"snd_pcm_hw_params_get_rate","ALSA_0.9.0rc4");
     symbol_fn(&get_channels,lib,"snd_pcm_hw_params_get_channels","ALSA_0.9.0rc4");
@@ -361,6 +475,17 @@ static void resolve_alsa(void) {
 
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
+static void report_wired(dsp_engine *wired_engine) {
+    static chain_report previous;
+    dsp_chain_signal signal={0};
+    int settings;
+    read_pcm(&wired_pcm,&signal);
+    srconv_get_chain_stats(&signal.src_in_rate,&signal.src_out_rate,&signal.src_last_ms,&settings);
+    signal.src_engine=(dsp_resampler_mode)(settings&0xff);
+    signal.src_phase=(dsp_resampler_phase)(settings>>8);
+    publish_chain(CHAIN_WIRED_FILE,CHAIN_WIRED_FILE ".tmp",wired_engine,&signal,&previous);
+}
+
 static void init(void) {
     const char *enable_hotkey;
     dsp_config c;
@@ -368,11 +493,18 @@ static void init(void) {
     if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
-    watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler);
+    watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler,report_wired);
     if (watcher) (void)dsp_config_poll(watcher);
     enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");
     if (enable_hotkey && strcmp(enable_hotkey,"1")==0)
         hotkey=dsp_hotkey_start(hotkey_toggle,NULL);
+}
+
+static dsp_chain_route pcm_route(void *pcm, int f) {
+    const char *name;
+    if (f==DSP_S24_LE || f==DSP_CHAIN_DSD) return DSP_CHAIN_USB;
+    name=pcm_name ? pcm_name(pcm) : NULL;
+    return name && (strcasestr(name,"usb") || strcasestr(name,"uac")) ? DSP_CHAIN_USB : DSP_CHAIN_WIRED;
 }
 
 static void configure(void *pcm) {
@@ -382,21 +514,36 @@ static void configure(void *pcm) {
     if (!pcm || configured_pcm==pcm) return;
     configured_pcm=NULL;
     sample_size=0;
+    wired_rate=wired_channels=0;
+    wired_format=DSP_CHAIN_UNKNOWN;
+    wired_route=pcm_route(pcm,wired_format);
     if (!current || !alloc || !release || !get_rate || !get_channels || !get_format ||
         alloc(&params)!=0 || !params) return;
     valid=current(pcm,params)==0 && get_rate(params,&rate,NULL)==0 &&
         get_channels(params,&channels)==0 && get_format(params,&f)==0;
     release(params);
     if (!valid) return;
-    if (channels!=2) { configured_pcm=pcm; return; }
+    wired_rate=rate;
+    wired_channels=channels;
     switch (f) {
-    case 2: format=DSP_S16_LE; break;
-    case 6: format=DSP_S24_LE; break;
-    case 32: format=DSP_S24_3LE; break;
-    case 10: format=DSP_S32_LE; break;
-    case 14: format=DSP_FLOAT_LE; break;
-    default: configured_pcm=pcm; return; /* Includes DSD_U32_LE (48). */
+    case 2: wired_format=DSP_S16_LE; break;
+    case 6: wired_format=DSP_S24_LE; break;
+    case 32: wired_format=DSP_S24_3LE; break;
+    case 10: wired_format=DSP_S32_LE; break;
+    case 14: wired_format=DSP_FLOAT_LE; break;
+    default: {
+        const char *name=pcm_format_name ? pcm_format_name(f) : NULL;
+        if (name ? strcmp(name,"DSD_U32_LE")==0 : (f==48 || f==50))
+            wired_format=DSP_CHAIN_DSD;
+        break;
     }
+    }
+    if (wired_format==DSP_S24_LE || wired_format==DSP_CHAIN_DSD) wired_route=DSP_CHAIN_USB;
+    if (channels!=2 || wired_format==DSP_CHAIN_UNKNOWN || wired_format==DSP_CHAIN_DSD) {
+        configured_pcm=pcm;
+        return;
+    }
+    format=(dsp_format)wired_format;
     if (dsp_set_sample_rate(engine,rate)!=DSP_OK) return;
     sample_size=format==DSP_S16_LE ? 2 : (format==DSP_S24_3LE ? 3 : 4);
     configured_pcm=pcm;
@@ -410,6 +557,10 @@ int dsp_alsa_configure(void *pcm, dsp_format pcm_format, unsigned int sample_rat
     result=dsp_set_sample_rate(engine,sample_rate);
     if (result==DSP_OK) {
         format=pcm_format;
+        wired_rate=sample_rate;
+        wired_channels=pcm_channels;
+        wired_format=pcm_format;
+        wired_route=pcm_route(pcm,pcm_format);
         sample_size=pcm_channels!=2 ? 0 : (format==DSP_S16_LE ? 2 : (format==DSP_S24_3LE ? 3 : 4));
         configured_pcm=pcm;
     }
@@ -451,6 +602,7 @@ int snd_pcm_close(void *pcm) {
 
 snd_pcm_sframes_t snd_pcm_writei(void *pcm, const void *buffer, snd_pcm_uframes_t frames) {
     snd_pcm_sframes_t total=0;
+    dsp_chain_path last_path=DSP_CHAIN_PERFECT;
     size_t offset=0, chunk;
     const unsigned char *input=(const unsigned char *)buffer;
     pthread_once(&once,init);
@@ -462,16 +614,31 @@ snd_pcm_sframes_t snd_pcm_writei(void *pcm, const void *buffer, snd_pcm_uframes_
         return real_write(pcm,buffer,frames);
     }
     configure(pcm);
-    if (!sample_size) { pthread_mutex_unlock(&hook_lock); return real_write(pcm,buffer,frames); }
+    if (!sample_size) {
+        unsigned int rate=wired_rate, channels=wired_channels;
+        int pcm_format=wired_format;
+        dsp_chain_route route=wired_route;
+        pthread_mutex_unlock(&hook_lock);
+        total=real_write(pcm,buffer,frames);
+        if (total>0) record_pcm(&wired_pcm,rate,channels,pcm_format,route,
+                                pcm_format==DSP_CHAIN_DSD ? DSP_CHAIN_DSD_PATH : DSP_CHAIN_PERFECT);
+        return total;
+    }
     while (offset<frames) {
         snd_pcm_sframes_t result;
+        dsp_chain_path path=DSP_CHAIN_PERFECT;
         const unsigned char *part=input+offset*sample_size*2;
         chunk=frames-offset; if (chunk>4096) chunk=4096;
-        result=real_write(pcm,dsp_process(engine,format,part,scratch,chunk)==DSP_OK ? scratch : part,chunk);
-        if (result<0) { pthread_mutex_unlock(&hook_lock); return total ? total : result; }
+        result=real_write(pcm,dsp_process_with_path(engine,format,part,scratch,chunk,&path)==DSP_OK ? scratch : part,chunk);
+        if (result<0) {
+            if (!total) total=result;
+            break;
+        }
+        if (result>0) last_path=path;
         offset+=(size_t)result; total+=result;
         if ((size_t)result<chunk) break;
     }
+    if (total>0) record_pcm(&wired_pcm,wired_rate,wired_channels,wired_format,wired_route,last_path);
     pthread_mutex_unlock(&hook_lock);
     return total;
 }

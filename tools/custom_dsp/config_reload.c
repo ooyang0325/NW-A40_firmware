@@ -17,7 +17,9 @@ struct dsp_config_watcher {
     const char *last_path;
     dsp_engine *engine;
     void (*on_reload)(const dsp_config *);
+    void (*on_tick)(dsp_engine *);
     dsp_config last;
+    char last_preset[DSP_PRESET_NAME_MAX+1];
     time_t mtime;
     long nsec;
     long size;
@@ -58,6 +60,7 @@ static int file_stat(const char *path, long *mtime, long *nsec, long *size) {
 
 static int config_poll(dsp_config_watcher *w, int refresh) {
     long mtime, nsec, size; dsp_config c; int result=DSP_ERROR;
+    char preset[DSP_PRESET_NAME_MAX+1];
     const char *path;
     if (!w) return DSP_ERROR;
 #ifdef __linux__
@@ -79,15 +82,16 @@ static int config_poll(dsp_config_watcher *w, int refresh) {
     }
     /* A reload starts with inline/default settings, not the previous preset. */
     dsp_config_init(&c);
-    if (dsp_parse_config_file(path,&c)!=DSP_OK) goto done;
+    if (dsp_parse_config_with_preset(path,&c,preset)!=DSP_OK) goto done;
     if (refresh && w->initialized && strcmp(path,w->last_path)==0 && mtime==w->mtime && size==w->size &&
-        nsec==w->nsec && dsp_config_equal(&w->last,&c)) {
+        nsec==w->nsec && dsp_config_equal(&w->last,&c) && strcmp(w->last_preset,preset)==0) {
         result=DSP_NO_CHANGE;
         goto done;
     }
-    if (dsp_set_config(w->engine,&c)!=DSP_OK) goto done;
+    if (dsp_config_write_preset(w->engine,&c,preset)!=DSP_OK) goto done;
     if (w->on_reload) w->on_reload(&c);
     w->last=c;
+    strcpy(w->last_preset,preset);
     w->last_path=path;
     w->mtime=mtime; w->size=size; w->nsec=nsec; w->initialized=1;
     result=DSP_OK;
@@ -166,6 +170,7 @@ static void *watch_loop(void *arg) {
         int refresh=w->refresh_presets && tick==0;
         if (refresh && w->publish_presets) publish_presets();
         config_poll(w,refresh);
+        if (w->on_tick) w->on_tick(w->engine);
         tick=(tick+1)%6;
         usleep(500000);
     }
@@ -174,12 +179,14 @@ static void *watch_loop(void *arg) {
 #endif
 
 dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, int presets,
-                                          void (*on_reload)(const dsp_config *)) {
+                                         void (*on_reload)(const dsp_config *),
+                                         void (*on_tick)(dsp_engine *)) {
     dsp_config_watcher *w;
     if (!path || !engine) return NULL;
     w=(dsp_config_watcher *)calloc(1,sizeof(*w)); if (!w) return NULL;
     w->path=(char *)malloc(strlen(path)+1); if (!w->path) { free(w); return NULL; }
     strcpy(w->path,path); w->engine=engine; w->running=1; w->on_reload=on_reload;
+    w->on_tick=on_tick;
 #ifdef __linux__
     w->refresh_presets=strcmp(path,DSP_CONTENTS_DIR "/custom_dsp.ini")==0 ||
         strcmp(path,DSP_DATA_DIR "/custom_dsp.ini")==0;
@@ -192,8 +199,8 @@ dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, 
     return w;
 }
 
-dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,0,NULL); }
-dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,1,NULL); }
+dsp_config_watcher *dsp_config_watch(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,0,NULL,NULL); }
+dsp_config_watcher *dsp_config_watch_presets(const char *path, dsp_engine *engine) { return dsp_config_watch_hook(path,engine,1,NULL,NULL); }
 
 void dsp_config_watch_destroy(dsp_config_watcher *w) {
     if (!w) return;

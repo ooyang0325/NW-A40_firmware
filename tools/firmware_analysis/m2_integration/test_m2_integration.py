@@ -1304,8 +1304,29 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler=neon$")
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
-    def test_version_is_240(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.40")
+    def test_version_is_241(self) -> None:
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.41")
+
+    def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
+        qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
+        for token in (
+            "showingChain",
+            "Signal Path",
+            "file:///tmp/custom_dsp_chain.json",
+            "file:///tmp/custom_dsp_chain_bt.json",
+            "Idle (Config Preview)",
+            "OUTPUT & FORMAT",
+            "RESAMPLER (SRC)",
+            "PEQ / AUTOEQ",
+            "SOUND SIGNATURE",
+            "SPATIAL & GAIN",
+            "PROTECTION",
+            "50 ms Crossfade",
+        ):
+            self.assertIn(token, qml)
+        self.assertNotIn("=>", qml)
+        self.assertNotRegex(qml, r"\b(const|let)\s+")
+        self.assertNotIn("?.", qml)
 
 
 if __name__ == "__main__":

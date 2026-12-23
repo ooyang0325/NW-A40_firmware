@@ -6,10 +6,19 @@ watcher and hotkey monitor use POSIX threads; the shim loads the ALSA and
 Bluetooth symbols at runtime.
 
 The transmitter shim publishes `/tmp/v221_bt_info.json` atomically with mode
-`0644`. Successful A2DP packet calls update only an in-memory counter; a
-service-local worker detects activity and handles all file I/O. It publishes
+`0644`. A service-local worker uses an in-memory counter of successful A2DP
+packet calls to detect activity and handles all file I/O. It publishes
 on format/activity changes and every two seconds while streaming so the UI can
 discard stale activity after a service stops.
+
+Live signal-path snapshots are published separately: `SoundServiceFw` writes
+`/tmp/custom_dsp_chain.json` from its configuration watcher, and
+`BtTransmitterService` writes `/tmp/custom_dsp_chain_bt.json` from its Bluetooth
+worker. The workers replace the snapshots atomically on changes and refresh the
+last-audio timestamp about once a second during playback. `updated_ms` is
+monotonic; an idle route means no frames were accepted in the preceding three
+seconds. Wired SRC telemetry reports the rates and backend of the last successful
+conversion, including fallback from libsoxr to the original converter.
 
 ## Build
 

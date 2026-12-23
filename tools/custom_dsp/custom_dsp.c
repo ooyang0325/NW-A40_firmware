@@ -1,4 +1,5 @@
 #include "dsp_internal.h"
+#include "chain_telemetry.h"
 #include <stdlib.h>
 #if DSP_HAVE_NEON
 #include <arm_neon.h>
@@ -16,6 +17,7 @@ struct dsp_engine {
     int published, active, previous, control_lock;
     int direct, native_dsd;
     struct dsp_slot slots[DSP_SLOTS];
+    char preset[DSP_PRESET_NAME_MAX+1];
     dsp_replaygain_tags tags;
     unsigned int fade_pos, fade_len;
     double last_l, last_r, last_active_l, last_active_r, anchor_l, anchor_r;
@@ -159,6 +161,28 @@ int dsp_config_write(dsp_engine *e, const dsp_config *c) {
     int result;
     if (!e || !c || dsp_config_validate(c)!=DSP_OK) return DSP_ERROR;
     lock(e); result=dsp_config_write_locked(e,c,0); unlock(e); return result;
+}
+
+int dsp_config_write_preset(dsp_engine *e, const dsp_config *c, const char *preset) {
+    int result;
+    if (!e || !c || !preset || strlen(preset)>DSP_PRESET_NAME_MAX) return DSP_ERROR;
+    lock(e);
+    result=dsp_config_write_locked(e,c,0);
+    if (result==DSP_OK) strcpy(e->preset,preset);
+    unlock(e);
+    return result;
+}
+
+int dsp_chain_config(dsp_engine *e, dsp_config *c, char *preset, double *gain) {
+    const struct dsp_slot *s;
+    if (!e) return DSP_ERROR;
+    lock(e);
+    s=&e->slots[read_int(&e->published)];
+    *c=s->config;
+    strcpy(preset,e->preset);
+    *gain=s->runtime.gain[c->balance>0 ? 1 : 0];
+    unlock(e);
+    return DSP_OK;
 }
 
 dsp_engine *dsp_create(unsigned int rate) {
@@ -514,14 +538,20 @@ static void process_steady_d(dsp_runtime *r, dsp_format format, const unsigned c
     *last_l=l; *last_r=rr;
 }
 
-int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *output, size_t frames) {
+int dsp_process_with_path(dsp_engine *e, dsp_format format, const void *input, void *output,
+                          size_t frames, dsp_chain_path *path) {
     size_t i=0, size=format_size(format);
     const unsigned char *in=(const unsigned char *)input;
     unsigned char *out=(unsigned char *)output;
     int pub, active, previous;
     if (!e || !size || (!input && frames) || (!output && frames)) return DSP_ERROR;
     if (!frames) return DSP_OK;
-    if (read_int(&e->direct) || read_int(&e->native_dsd)) { memmove(out,in,frames*2*size); return DSP_OK; }
+    pub=read_int(&e->native_dsd);
+    if (pub || read_int(&e->direct)) {
+        if (path) *path=pub ? DSP_CHAIN_DSD_PATH : DSP_CHAIN_PERFECT;
+        memmove(out,in,frames*2*size);
+        return DSP_OK;
+    }
     pub=read_int(&e->published); active=read_int(&e->active);
     if (pub!=active) {
         previous=active;
@@ -534,9 +564,11 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         (previous<0 || (e->anchor_l==0 && e->anchor_r==0 && slot_is_passthrough(&e->slots[previous])))) {
         /* There is nothing to fade, so preserve unused PCM container bits as well. */
         if (previous>=0) write_int(&e->previous,-1);
+        if (path) *path=DSP_CHAIN_PERFECT;
         memmove(out,in,frames*2*size);
         return DSP_OK;
     }
+    if (path) *path=DSP_CHAIN_DOUBLE;
 #if DSP_HAVE_NEON
     if (previous>=0) {
         sync_filter_state(&e->slots[active].runtime,0);
@@ -568,6 +600,7 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         } else {
 #if DSP_HAVE_NEON
             if (format==DSP_S16_LE) {
+                if (path) *path=DSP_CHAIN_NEON;
                 process_steady_neon_s16(&e->slots[active].runtime,in,out,rem,&e->last_active_l,&e->last_active_r);
             } else
 #endif
@@ -582,4 +615,8 @@ int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *outpu
         }
     }
     return DSP_OK;
+}
+
+int dsp_process(dsp_engine *e, dsp_format format, const void *input, void *output, size_t frames) {
+    return dsp_process_with_path(e,format,input,output,frames,NULL);
 }
