@@ -1,7 +1,7 @@
 # Sony NW-A40 Custom DSP & Firmware Enhancement Suite
 
 [![CI/CD](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.50-gold)](#milestone-roadmap)
+[![Release](https://img.shields.io/badge/Version-v2.51-gold)](#milestone-roadmap)
 [![Target](https://img.shields.io/badge/Target-Sony%20NW--A40%20(MT8590%20ARMv7--hf)-blue)](#target-hardware)
 [![ABI](https://img.shields.io/badge/ABI-Linux%203.10.26%20%7C%20glibc%202.15%20%7C%20NEON-green)](#system-architecture--dsp-pipeline)
 [![Zero Proprietary Binaries](https://img.shields.io/badge/Repo%20Policy-100%25%20Open--Source%20%7C%20Zero%20Sony%20Binaries-orange)](#legal--open-source-compliance)
@@ -202,7 +202,9 @@ flowchart LR
 - [x] **Milestone 2 (`v2.30`) — 原生 ARMv7 NEON Custom DSP + 原廠 QML 觸控 UI**：16 段 AutoEQ PEQ、bs2b、ReplayGain、USB DAC / DSD 直通、原生 480×800 觸控面板、RT 系統調校與安全釋出流水線。
 - [x] **v2.31 — 零依賴靜態 `logwrapper`、NEON `SRConv` 升頻與藍牙 RT 強化**：`3,824 B` `-static -nostdlib` `/system/bin/logwrapper`（省 `5.27 MB` PSS）、ARMv7 NEON `SRConv_RateConvert` PLT 攔截（`1.60×` 加速）、`mtkbt` 自動提升至 `SCHED_FIFO/45`。
 - [x] **Milestone 3 (`v2.40` – `v2.43`) — `libsoxr` 升頻、旗艦調音、Signal Path 與 Sony 10 段 EQ 接管**：靜態整合 `libsoxr 0.1.3`（HQ 20-bit / VHQ 28-bit、線性／最小相位即時切換）、獨立串聯 WM1A / WM1Z / DMP-Z1 調音級、480×800 原生 **Signal Path** 即時音訊鏈路與 Sony System DSP 總覽面板，以及由 Custom DSP 64-bit / NEON 接管 Sony 原廠 10 段 EQ（徹底修復 `Eq10band.cc:887` 音量表缺失回退，有線／USB／藍牙全生效）。
-- [x] **Milestone 4A (`v2.50`) — USB DAC → Custom DSP → Bluetooth A2DP 發射器**：透過 `FuncMgrServiceFw` 隔離式 `LD_PRELOAD` 掛鉤 `ConnMgrService::SetDeviceHandleRules`（在 `UsbDac` 模式下保持 `A2dpSink` 啟用）與 `HgrmMediaPlayerApp` 2-byte `ToDac` 解鎖，完整串聯 **PC UAC2 輸入 → Sony System DSP（DSEE AI / Vinyl / DC Phase）→ `libsoxr VHQ/HQ` → Custom DSP（16 段 PEQ / Sony 10-Band EQ / WM1A·WM1Z·DMP-Z1 / bs2b）→ LDAC HQ 990 / aptX HD / aptX / SBC**，並於 QML 面板提供 `USB DAC → BT TX` 一鍵開關與 Signal Path 即時路由顯示（實機驗證 48 kHz UAC2 → DSEE AI 192 kHz → libsoxr VHQ 96 kHz → DMP-Z1 → LDAC 96 kHz 穩定出聲）。
+- [x] **Milestone 4A (`v2.50` – `v2.51`) — USB DAC → BT 發射器、純 `LD_PRELOAD` 24-bit LDAC 與藍牙 AudioAnalyzer 解鎖**：
+  - `v2.50`：透過 `FuncMgrServiceFw` 隔離式 `LD_PRELOAD` 掛鉤 `ConnMgrService::SetDeviceHandleRules` 與 `HgrmMediaPlayerApp` 2-byte `ToDac` 解鎖，完整串聯 **PC UAC2 輸入 → Sony System DSP → `libsoxr VHQ/HQ` → Custom DSP → LDAC HQ 990 / aptX HD / aptX / SBC**；並解鎖 USB DAC 設定選單內的藍牙設定與藍牙模式下的 `AudioAnalyzer`（電平表／頻譜／VU 表）。
+  - `v2.51`：**100% 純 `LD_PRELOAD` 解鎖真 24-bit / 32-bit LDAC（`S32_LE`）**——於 `SoundServiceFw` 掛鉤 `AudioHalOutA2dpSnk::CollectOutputCapability` 宣告 `S32_LE`（4 bytes），並於 `BtTransmitterService` 掛鉤 `btmtk_a2dp_stream_data_ldac_encoder_init` 傳入 `wlength = 4`（`LDACBT_SMPL_FMT_S32`），讓 LDAC 端到端以 **64-bit Biquad DSP + 32-bit PCM** 直通 `libldacBTBC.so`（非 LDAC 編碼器自動高精度降轉 16-bit 保持相容），同步升級 **26 秒 Cortex-A7 ARMv7-hf QEMU + `RTLD_LOCAL` 服務模擬 CI**。
 - [ ] **Milestone 4B（評估中）— 本機 `.opus` / `.ogg` 解碼原型**：需逆向重建 Sony `WMX_Core` / `DmcCmpClassIf` 與 `GmpMetaParser` 私有 ABI（實驗性 Vendor BT LHDC / Opus-over-A2DP 已止損判定 NO-GO）。
 
 ---
@@ -216,7 +218,7 @@ flowchart LR
 ### 安裝、查詢狀態與回滾
 
 ```powershell
-# 1. 安裝 v2.50（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
+# 1. 安裝 v2.51（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
 
 # 2. 重開機後，確認 SoundServiceFw / BtTransmitterService 載入狀態、LDAC HQ 與版本號
