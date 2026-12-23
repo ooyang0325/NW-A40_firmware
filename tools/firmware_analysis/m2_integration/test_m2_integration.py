@@ -1304,8 +1304,8 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler=neon$")
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
-    def test_version_is_241(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.41")
+    def test_version_is_242(self) -> None:
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.42")
 
     def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
         qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
@@ -1315,12 +1315,21 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
             "file:///tmp/custom_dsp_chain.json",
             "file:///tmp/custom_dsp_chain_bt.json",
             "Idle (Config Preview)",
-            "OUTPUT & FORMAT",
-            "RESAMPLER (SRC)",
-            "PEQ / AUTOEQ",
-            "SOUND SIGNATURE",
-            "SPATIAL & GAIN",
-            "PROTECTION",
+            "1 · OUTPUT & FORMAT",
+            "2 · SYSTEM DSP (SONY)",
+            "3 · RESAMPLER (SRC)",
+            "4 · PEQ / AUTOEQ",
+            "5 · SOUND SIGNATURE",
+            "6 · SPATIAL & GAIN",
+            "7 · PROTECTION",
+            "sys_direct_source",
+            "sys_clearaudio",
+            "sys_eq_enabled",
+            "sys_dsee",
+            "sys_dc_phase",
+            "sys_dyn_norm",
+            "sys_vinyl",
+            "sys_vpt",
             "50 ms Crossfade",
         ):
             self.assertIn(token, qml)

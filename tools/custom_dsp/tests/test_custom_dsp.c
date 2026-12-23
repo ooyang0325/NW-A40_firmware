@@ -891,7 +891,11 @@ static int chain_json(void)
         "\"eq_bands\":1,\"preset\":\"A\\\"B\\\\C\\u000a.txt\",\"tuning\":\"WM1A\",\"tuning_bands\":2,"
         "\"auto_preamp\":false,\"preamp_db\":-3.2,\"manual_preamp_db\":-0.8,\"effective_gain_db\":-4,"
         "\"crossfeed\":\"Jan Meier\",\"crossfeed_cutoff_hz\":650,\"crossfeed_feed_db\":9.5,"
-        "\"replaygain\":\"Track\",\"balance_db\":0,\"limiter\":true}\n";
+        "\"replaygain\":\"Track\",\"balance_db\":0,\"limiter\":true,"
+        "\"sys_seen\":false,\"sys_direct_source\":false,\"sys_clearaudio\":false,"
+        "\"sys_eq_enabled\":false,\"sys_eq_type\":\"Off\",\"sys_dsee\":\"Off\","
+        "\"sys_dc_phase\":\"Off\",\"sys_dyn_norm\":false,\"sys_vinyl\":\"Off\",\"sys_vpt\":\"Off\","
+        "\"sys_effects_disabled\":false,\"sys_last_param\":\"\"}\n";
     dsp_chain_signal s={0};
     dsp_config c;
     dsp_engine *e=dsp_create(RATE);
@@ -934,6 +938,74 @@ static int chain_json(void)
     CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
     CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\""));
     dsp_destroy(e);
+    return 0;
+}
+
+static int sony_system_dsp(void) {
+    static const struct { const char *param, *json; } cases[]={
+        {"filter::master:set:SourceDirect:mode=ON", "\"sys_direct_source\":true"},
+        {"sourcedirect,0", "\"sys_direct_source\":false"},
+        {"CLEARAUDIOPLUS = 1", "\"sys_clearaudio\":true"},
+        {"clearaudioplus:off", "\"sys_clearaudio\":false"},
+        {"eq10band:mode=on", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"10-Band EQ\""},
+        {"eq10band:gain=0", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"10-Band EQ\""},
+        {"selectusingeq=eq6band", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"6-Band EQ\""},
+        {"eqtone:on", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"Tone Control\""},
+        {"eqtone=off", "\"sys_eq_enabled\":false,\"sys_eq_type\":\"Tone Control\""},
+        {"selectusingeq:mode=1", "\"sys_eq_enabled\":true,\"sys_eq_type\":\"Tone Control\""},
+        {"dseeai=1", "\"sys_dsee\":\"DSEE AI\""},
+        {"dseeai=0", "\"sys_dsee\":\"Off\""},
+        {"dseehxlegacy:mode=1", "\"sys_dsee\":\"DSEE HX\""},
+        {"dseehxcustom:mode=0", "\"sys_dsee\":\"DSEE HX (Standard)\""},
+        {"dseehxcustom:on,type=1", "\"sys_dsee\":\"DSEE HX (Female)\""},
+        {"dseehxcustom:preset=2", "\"sys_dsee\":\"DSEE HX (Male)\""},
+        {"dseehxcustom:mode=percussion", "\"sys_dsee\":\"DSEE HX (Percussion)\""},
+        {"dseehxcustom:type=Strings", "\"sys_dsee\":\"DSEE HX (Strings)\""},
+        {"dseehxcustom:off", "\"sys_dsee\":\"Off\""},
+        {"dseehxlegacy:on", "\"sys_dsee\":\"DSEE HX\""},
+        {"filter::master:set:dcphaselinear:filtertype=3", "\"sys_dc_phase\":\"Type B Low\""},
+        {"dcphaselinear:off", "\"sys_dc_phase\":\"Off\""},
+        {"dcphaselinear:type=0", "\"sys_dc_phase\":\"Off\""},
+        {"dcphaselinear:on", "\"sys_dc_phase\":\"Type A Low\""},
+        {"dcphaselinear:filtertype=5", "\"sys_dc_phase\":\"Type B High\""},
+        {"dcphaselinear:filtertype=9", "\"sys_dc_phase\":\"Type B High\""},
+        {"dynamicnormalizer:mode=1", "\"sys_dyn_norm\":true"},
+        {"dynamicnormalizer:off", "\"sys_dyn_norm\":false"},
+        {"vinylizer:on", "\"sys_vinyl\":\"On\""},
+        {"vinylizer;type=2", "\"sys_vinyl\":\"Turntable\""},
+        {"vinylizer:off", "\"sys_vinyl\":\"Off\""},
+        {"vinylizer:mode=on", "\"sys_vinyl\":\"Turntable\""},
+        {"vpt:on", "\"sys_vpt\":\"On\""},
+        {"vpt:mode=2", "\"sys_vpt\":\"Concert Hall\""},
+        {"vpt:off", "\"sys_vpt\":\"Off\""},
+        {"vpt:on", "\"sys_vpt\":\"Concert Hall\""},
+        {"disablesoundeffects", "\"sys_effects_disabled\":true"},
+        {"reenablesoundeffects", "\"sys_effects_disabled\":false"},
+        {"sourcedirect:on;clearaudioplus:on, dynamicnormalizer=1",
+            "\"sys_direct_source\":true,\"sys_clearaudio\":true"},
+        {"unrecognized\n\"\\\x7f", "\"sys_last_param\":\"unrecognized \\\"\\\\ \""},
+    };
+    dsp_chain_signal signal={0};
+    char json[2048], command[128], *end;
+    size_t i;
+    dsp_sys_parse_param(&signal.sys,NULL);
+    CHECK(dsp_format_chain_json(json,sizeof(json),NULL,&signal,0)>0);
+    CHECK(strstr(json,"\"sys_seen\":true") && strstr(json,"\"sys_last_param\":\"\""));
+    for (i=0;i<sizeof(cases)/sizeof(*cases);++i) {
+        dsp_sys_parse_param(&signal.sys,cases[i].param);
+        CHECK(dsp_format_chain_json(json,sizeof(json),NULL,&signal,0)>0);
+        CHECK(strstr(json,cases[i].json));
+        CHECK(dsp_sys_observed_json_tail(json)==strstr(json,",\"sys_seen\":true"));
+    }
+    memset(command,'x',sizeof(command));
+    memcpy(command+100,";sourcedirect:off",sizeof(";sourcedirect:off"));
+    dsp_sys_parse_param(&signal.sys,command);
+    CHECK(strlen(signal.sys.last_param)==96 && !signal.sys.direct_source);
+    CHECK(dsp_format_chain_json(json,sizeof(json),NULL,&signal,0)>0);
+    end=strstr(json,"\"}\n");
+    CHECK(end);
+    end[1]=',';
+    CHECK(!dsp_sys_observed_json_tail(json));
     return 0;
 }
 
@@ -1127,6 +1199,7 @@ int main(void) {
     if (!result) result=srconv_equivalence();
     if (!result) result=srconv_split_phase();
     if (!result) result=chain_json();
+    if (!result) result=sony_system_dsp();
 #if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
     if (!result) result=srconv_soxr();
 #endif

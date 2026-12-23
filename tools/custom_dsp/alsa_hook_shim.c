@@ -69,7 +69,72 @@ typedef struct {
 
 #define CHAIN_WIRED_FILE "/tmp/custom_dsp_chain.json"
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
-#define CHAIN_MAX_JSON (1024+6*DSP_PRESET_NAME_MAX)
+#define CHAIN_MAX_JSON (1024+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
+#define SYS_SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
+#define SYS_DMP_SET_PARAMS "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
+#define SYS_STRING_C_STR "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE5c_strEv"
+
+typedef const char *(*sys_c_str_fn)(const void *);
+typedef int (*sys_set_params_fn)(void *,const void *);
+static pthread_once_t sys_string_once=PTHREAD_ONCE_INIT;
+static pthread_mutex_t sys_lock=PTHREAD_MUTEX_INITIALIZER;
+static dsp_sys_state g_sys_state;
+static sys_c_str_fn sys_c_str;
+static dsp_engine *wired_report_engine;
+static void report_wired(dsp_engine *wired_engine);
+
+static void resolve_sys_string(void) {
+    symbol_fn(&sys_c_str,RTLD_DEFAULT,SYS_STRING_C_STR,NULL);
+}
+
+static const char *sys_param_string(const void *string) {
+    if (!string) return NULL;
+    pthread_once(&sys_string_once,resolve_sys_string);
+    if (sys_c_str) return sys_c_str(string);
+#if UINTPTR_MAX == UINT32_MAX
+    {
+        const unsigned char *bytes=string;
+        const char *data;
+        if (!(bytes[0]&1)) return (const char *)bytes+1;
+        memcpy(&data,bytes+8,sizeof(data));
+        return data;
+    }
+#else
+    return NULL;
+#endif
+}
+
+static void read_sys_state(dsp_sys_state *state) {
+    pthread_mutex_lock(&sys_lock);
+    *state=g_sys_state;
+    pthread_mutex_unlock(&sys_lock);
+}
+
+static int observe_set_params(void *self, const void *string, const char *symbol) {
+    sys_set_params_fn real;
+    int saved_errno=errno, result;
+    const char *param=sys_param_string(string);
+    pthread_mutex_lock(&sys_lock);
+    dsp_sys_parse_param(&g_sys_state,param);
+    pthread_mutex_unlock(&sys_lock);
+    symbol_fn(&real,RTLD_NEXT,symbol,NULL);
+    errno=saved_errno;
+    result=real ? real(self,string) : 0;
+    saved_errno=errno;
+    report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+    errno=saved_errno;
+    return result;
+}
+
+int sony_set_params(void *,const void *) __asm__(SYS_SET_PARAMS);
+int sony_set_params(void *self,const void *string) {
+    return observe_set_params(self,string,SYS_SET_PARAMS);
+}
+
+int sony_dmp_set_params(void *,const void *) __asm__(SYS_DMP_SET_PARAMS);
+int sony_dmp_set_params(void *self,const void *string) {
+    return observe_set_params(self,string,SYS_DMP_SET_PARAMS);
+}
 
 typedef struct {
     char json[CHAIN_MAX_JSON];
@@ -121,18 +186,40 @@ static void write_chain(const char *file, const char *tmp, const char *json, int
     } else unlink(tmp);
 }
 
+static int copy_wired_sys_report(char *json, int len, size_t capacity) {
+    char wired[CHAIN_MAX_JSON];
+    const char *tail;
+    char *dest;
+    size_t used=0, prefix, suffix;
+    int fd=open(CHAIN_WIRED_FILE,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd<0) return len;
+    while (used<sizeof(wired)-1) {
+        ssize_t n=read(fd,wired+used,sizeof(wired)-1-used);
+        if (n<0 && errno==EINTR) continue;
+        if (n<0) { used=0; break; }
+        if (!n) break;
+        used+=(size_t)n;
+    }
+    close(fd);
+    wired[used]=0;
+    tail=dsp_sys_observed_json_tail(wired);
+    dest=strstr(json,",\"sys_seen\":false");
+    if (!tail || !dest) return len;
+    prefix=(size_t)(dest-json);
+    suffix=strlen(tail);
+    if (prefix+suffix>=capacity) return len;
+    memcpy(dest,tail,suffix+1);
+    return (int)(prefix+suffix);
+}
+
 static void publish_chain(const char *file, const char *tmp, dsp_engine *engine,
                           const dsp_chain_signal *signal, chain_report *previous) {
-    char json[1024];
+    char json[CHAIN_MAX_JSON];
     long long now=dsp_chain_now_ms();
     int len=dsp_format_chain_json(json,sizeof(json),engine,signal,now);
-    if (len>=0) write_chain(file,tmp,json,len,now,previous);
-    else {
-        /* A maximum-length preset name can expand past the common buffer. */
-        char large[CHAIN_MAX_JSON];
-        len=dsp_format_chain_json(large,sizeof(large),engine,signal,now);
-        write_chain(file,tmp,large,len,now,previous);
-    }
+    if (len>=0 && signal->route==DSP_CHAIN_BT && !signal->sys.seen)
+        len=copy_wired_sys_report(json,len,sizeof(json));
+    write_chain(file,tmp,json,len,now,previous);
 }
 
 typedef void (*bt_notify_fn)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
@@ -213,6 +300,7 @@ static void *bt_info_loop(void *unused) {
         f=bt_info_flag;
         pthread_mutex_unlock(&bt_info_lock);
         read_pcm(&bt_pcm,&signal);
+        read_sys_state(&signal.sys);
         signal.bt_codec=k;
         publish_chain(CHAIN_BT_FILE,CHAIN_BT_FILE ".tmp",
                       __atomic_load_n(&bt_report_engine,__ATOMIC_ACQUIRE),&signal,&previous_chain);
@@ -477,13 +565,17 @@ static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_
 
 static void report_wired(dsp_engine *wired_engine) {
     static chain_report previous;
+    static pthread_mutex_t report_lock=PTHREAD_MUTEX_INITIALIZER;
     dsp_chain_signal signal={0};
     int settings;
+    pthread_mutex_lock(&report_lock);
     read_pcm(&wired_pcm,&signal);
+    read_sys_state(&signal.sys);
     srconv_get_chain_stats(&signal.src_in_rate,&signal.src_out_rate,&signal.src_last_ms,&settings);
     signal.src_engine=(dsp_resampler_mode)(settings&0xff);
     signal.src_phase=(dsp_resampler_phase)(settings>>8);
     publish_chain(CHAIN_WIRED_FILE,CHAIN_WIRED_FILE ".tmp",wired_engine,&signal,&previous);
+    pthread_mutex_unlock(&report_lock);
 }
 
 static void init(void) {
@@ -493,6 +585,7 @@ static void init(void) {
     if (!engine) return;
     dsp_config_init(&c);
     if (dsp_set_config(engine,&c)!=DSP_OK) return;
+    __atomic_store_n(&wired_report_engine,engine,__ATOMIC_RELEASE);
     watcher=dsp_config_watch_hook(config_path(),engine,1,reload_resampler,report_wired);
     if (watcher) (void)dsp_config_poll(watcher);
     enable_hotkey=getenv("CUSTOM_DSP_HOTKEY");

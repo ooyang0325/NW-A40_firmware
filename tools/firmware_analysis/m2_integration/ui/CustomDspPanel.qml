@@ -460,6 +460,43 @@ FocusScope {
         readonly property real manualPreampVal: isLive ? (Number(live.manual_preamp_db) || 0) : panel.preamp
         readonly property real balanceVal: isLive ? (Number(live.balance_db) || 0) : panel.balance
         readonly property bool limiterOn: isLive ? !!live.limiter : config.isOn("limiter", false)
+        readonly property var sysDspInfo: {
+            var src = live
+            var sysSeen = src !== null && !!src.sys_seen
+            var sysDirect = src !== null && !!src.sys_direct_source
+            var sysDisabled = src !== null && !!src.sys_effects_disabled
+            var sysClearAudio = src !== null && !!src.sys_clearaudio
+            var sysEqOn = src !== null && !!src.sys_eq_enabled
+            var sysEqType = (src !== null && src.sys_eq_type) ? src.sys_eq_type : "Off"
+            var sysDsee = (src !== null && src.sys_dsee) ? src.sys_dsee : "Off"
+            var sysDcPhase = (src !== null && src.sys_dc_phase) ? src.sys_dc_phase : "Off"
+            var sysDynNorm = src !== null && !!src.sys_dyn_norm
+            var sysVinyl = (src !== null && src.sys_vinyl) ? src.sys_vinyl : "Off"
+            var sysVpt = (src !== null && src.sys_vpt) ? src.sys_vpt : "Off"
+
+            var items = []
+            if (sysClearAudio) items.push("ClearAudio+")
+            if (sysEqOn) items.push(sysEqType !== "Off" ? sysEqType : "EQ")
+            if (sysDsee !== "Off") items.push(sysDsee)
+            if (sysDcPhase !== "Off") items.push("DC Phase: " + sysDcPhase)
+            if (sysVinyl !== "Off") items.push("Vinyl: " + sysVinyl)
+            if (sysDynNorm) items.push("Dyn. Norm")
+            if (sysVpt !== "Off") items.push("VPT: " + sysVpt)
+
+            if (sysDirect) {
+                return { badge: "Direct Source", gold: true, body: "Direct Source: ON · Sony effects bypassed" }
+            }
+            if (sysDisabled) {
+                return { badge: "Bypassed", gold: false, body: "Sony effects bypassed" }
+            }
+            if (items.length > 0) {
+                return { badge: "Active", gold: true, body: items.join("  ·  ") }
+            }
+            if (sysSeen) {
+                return { badge: "All Off", gold: false, body: "No Sony effects active" }
+            }
+            return { badge: "Waiting", gold: false, body: "Waiting for Sony SoundService sync..." }
+        }
 
         Column {
             id: chainCol
@@ -528,7 +565,59 @@ FocusScope {
 
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
 
-            // 2. Resampler (SRC)
+            // 2. System DSP (Sony)
+            Rectangle {
+                width: chainCol.width
+                height: cardSysCol.implicitHeight + 24
+                radius: 6
+                color: "#141416"
+                border.width: 1
+                border.color: chainView.sysDspInfo.gold ? "#5c4b16" : "#2c2c30"
+
+                Column {
+                    id: cardSysCol
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+
+                    Item {
+                        width: parent.width; height: 26
+                        Text {
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: "2 · SYSTEM DSP (SONY)"
+                            color: "#a6a6a6"
+                            font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: badgeSysText.implicitWidth + 16; height: 22; radius: 11
+                            color: chainView.sysDspInfo.gold ? "#2a220a" : "#1f1f22"
+                            border.width: 1
+                            border.color: chainView.sysDspInfo.gold ? "#d4af37" : "#3a3a3e"
+                            Text {
+                                id: badgeSysText
+                                anchors.centerIn: parent
+                                text: chainView.sysDspInfo.badge
+                                color: chainView.sysDspInfo.gold ? "#d4af37" : "#888888"
+                                font { family: panel.fontFamily; pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: chainView.sysDspInfo.body
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        color: chainView.sysDspInfo.gold ? "#f2f2f2" : "#888888"
+                        font { family: panel.fontFamily; pixelSize: 16; weight: Font.Light }
+                    }
+                }
+            }
+
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
+
+            // 3. Resampler (SRC)
             Rectangle {
                 width: chainCol.width
                 height: card2Col.implicitHeight + 24
@@ -546,7 +635,7 @@ FocusScope {
                         width: parent.width; height: 26
                         Text {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: "2 · RESAMPLER (SRC)"
+                            text: "3 · RESAMPLER (SRC)"
                             color: "#a6a6a6"
                             font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
                         }
@@ -590,7 +679,7 @@ FocusScope {
 
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
 
-            // 3. PEQ / AutoEQ
+            // 4. PEQ / AutoEQ
             Rectangle {
                 width: chainCol.width
                 height: card3Col.implicitHeight + 24
@@ -608,7 +697,7 @@ FocusScope {
                         width: parent.width; height: 26
                         Text {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: "3 · PEQ / AUTOEQ"
+                            text: "4 · PEQ / AUTOEQ"
                             color: "#a6a6a6"
                             font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
                         }
@@ -649,7 +738,7 @@ FocusScope {
 
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
 
-            // 4. Sound Signature
+            // 5. Sound Signature
             Rectangle {
                 width: chainCol.width
                 height: card4Col.implicitHeight + 24
@@ -667,7 +756,7 @@ FocusScope {
                         width: parent.width; height: 26
                         Text {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: "4 · SOUND SIGNATURE"
+                            text: "5 · SOUND SIGNATURE"
                             color: "#a6a6a6"
                             font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
                         }
@@ -700,7 +789,7 @@ FocusScope {
 
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
 
-            // 5. Spatial & Gain
+            // 6. Spatial & Gain
             Rectangle {
                 width: chainCol.width
                 height: card5Col.implicitHeight + 24
@@ -718,7 +807,7 @@ FocusScope {
                         width: parent.width; height: 26
                         Text {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: "5 · SPATIAL & GAIN"
+                            text: "6 · SPATIAL & GAIN"
                             color: "#a6a6a6"
                             font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
                         }
@@ -773,7 +862,7 @@ FocusScope {
 
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓"; color: "#555555"; font.pixelSize: 15 }
 
-            // 6. Protection
+            // 7. Protection
             Rectangle {
                 width: chainCol.width
                 height: card6Col.implicitHeight + 24
@@ -791,7 +880,7 @@ FocusScope {
                         width: parent.width; height: 26
                         Text {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: "6 · PROTECTION"
+                            text: "7 · PROTECTION"
                             color: "#a6a6a6"
                             font { family: panel.fontFamily; pixelSize: 13; letterSpacing: 1 }
                         }

@@ -20,6 +20,13 @@ monotonic; an idle route means no frames were accepted in the preceding three
 seconds. Wired SRC telemetry reports the rates and backend of the last successful
 conversion, including fallback from libsoxr to the original converter.
 
+Both snapshots include the last observed Sony DSP settings under `sys_*`.
+The shim observes `SetParams` calls even when idle, without changing Sony DSP
+settings or taking a telemetry lock in the audio path. Bluetooth uses the
+wired service's reported settings when it hasn't seen a local `SetParams`.
+`sys_seen` distinguishes observed settings from defaults; `sys_last_param`
+contains up to 96 printable ASCII characters for on-device verification.
+
 ## Build
 
 ```sh

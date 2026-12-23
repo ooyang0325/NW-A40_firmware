@@ -29,6 +29,209 @@ long long dsp_chain_now_ms(void) {
 
 static const char *json_bool(int value) { return value ? "true" : "false"; }
 
+enum sys_module {
+    SYS_NONE, SYS_DIRECT, SYS_CLEAR, SYS_EQ10, SYS_EQ6, SYS_TONE, SYS_EQ_SELECT,
+    SYS_DSEE_AI, SYS_DSEE_CUSTOM, SYS_DSEE_LEGACY, SYS_DC, SYS_NORM, SYS_VINYL,
+    SYS_VPT, SYS_DISABLE, SYS_REENABLE
+};
+enum sys_key { SYS_BARE, SYS_MODE, SYS_TYPE, SYS_IGNORE };
+
+static const char *const sys_eq[]={"Off","10-Band EQ","6-Band EQ","Tone Control"};
+static const char *const sys_dc[]={"On","Type A Low","Type A Std","Type A High",
+                                  "Type B Low","Type B Std","Type B High"};
+static const char *const sys_vinyl[]={"On","Standard","Arm","Turntable","Surface"};
+static const char *const sys_vpt[]={"On","Studio","Club","Concert Hall","Matrix"};
+static const char *const sys_dsee_hx[]={"Off","DSEE HX","DSEE HX (Standard)","DSEE HX (Female)",
+    "DSEE HX (Male)","DSEE HX (Percussion)","DSEE HX (Strings)"};
+
+static int token_is(const char *token, size_t len, const char *word) {
+    size_t i;
+    for (i=0;i<len && word[i];++i) {
+        unsigned char c=(unsigned char)token[i];
+        if (c>='A' && c<='Z') c=(unsigned char)(c-'A'+'a');
+        if (c!=(unsigned char)word[i]) return 0;
+    }
+    return i==len && !word[i];
+}
+
+static int sys_delimiter(char c) {
+    return c==':' || c=='=' || c==';' || c==',' || c==' ' || (c>='\t' && c<='\r');
+}
+
+static void sys_select_mode(dsp_sys_mode *mode, int toggle, int selected) {
+    /* Zero means unseen; -1 retains the selection while explicitly off. */
+    if (selected) {
+        mode->selected=selected;
+        if (!mode->enabled) mode->enabled=1;
+    }
+    if (toggle) mode->enabled=toggle;
+}
+
+void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
+    static const char *const modules[]={NULL,"sourcedirect","clearaudioplus","eq10band",
+        "eq6band","eqtone","selectusingeq","dseeai","dseehxcustom","dseehxlegacy",
+        "dcphaselinear","dynamicnormalizer","vinylizer","vpt","disablesoundeffects",
+        "reenablesoundeffects"};
+    static const char *const hx_names[]={"standard","female","male","percussion","strings"};
+    static const char *const vinyl_names[]={"standard","arm","turntable","surface"};
+    static const char *const vpt_names[]={"studio","club","concert","matrix"};
+    int module=SYS_NONE;
+    enum sys_key key=SYS_BARE;
+    size_t i;
+    if (!state) return;
+    state->seen=1;
+    if (!param) param="";
+    for (i=0;i<DSP_SYS_PARAM_MAX && param[i];++i) {
+        unsigned char c=(unsigned char)param[i];
+        state->last_param[i]=c>=32 && c<=126 ? (char)c : ' ';
+    }
+    state->last_param[i]=0;
+    while (*param) {
+        const char *tok, *after;
+        size_t len;
+        int next, number, toggle=0, selected=0;
+        if (sys_delimiter(*param)) {
+            ++param;
+            continue;
+        }
+        tok=param;
+        while (*param && !sys_delimiter(*param)) ++param;
+        len=(size_t)(param-tok);
+        if (key==SYS_IGNORE) { key=SYS_BARE; continue; }
+        for (next=SYS_DIRECT;next<=SYS_REENABLE;++next)
+            if (token_is(tok,len,modules[next])) break;
+        if (module==SYS_EQ_SELECT && next>=SYS_EQ10 && next<=SYS_TONE) {
+            sys_select_mode(&state->eq,1,next-SYS_EQ10+1);
+            key=SYS_BARE;
+            continue;
+        }
+        if (next<=SYS_REENABLE || token_is(tok,len,"filter")) {
+            module=next<=SYS_REENABLE ? next : SYS_NONE;
+            key=SYS_BARE;
+            if (module==SYS_DISABLE || module==SYS_REENABLE)
+                state->effects_disabled=module==SYS_DISABLE;
+            continue;
+        }
+        if (module==SYS_NONE) continue;
+        if (token_is(tok,len,"mode")) { key=SYS_MODE; continue; }
+        if (token_is(tok,len,"type") || token_is(tok,len,"filtertype") ||
+            token_is(tok,len,"preset")) { key=SYS_TYPE; continue; }
+        after=param;
+        while (*after==' ' || (*after>='\t' && *after<='\r')) ++after;
+        if (key==SYS_BARE && *after=='=') { key=SYS_IGNORE; continue; }
+        number=len==1 && *tok>='0' && *tok<='9' ? *tok-'0' : -1;
+        if (token_is(tok,len,"on")) toggle=1;
+        if (token_is(tok,len,"off")) toggle=-1;
+        /* For mode-based effects, a keyed number is a selection, not an on/off flag. */
+        if (!toggle && key!=SYS_TYPE && (key==SYS_BARE || module==SYS_DIRECT ||
+            module==SYS_CLEAR || (module>=SYS_EQ10 && module<=SYS_DSEE_AI) ||
+            module==SYS_DSEE_LEGACY ||
+            module==SYS_NORM) && (number==0 || number==1))
+            toggle=number ? 1 : -1;
+        switch (module) {
+        case SYS_DIRECT: if (toggle) state->direct_source=toggle>0; break;
+        case SYS_CLEAR: if (toggle) state->clearaudio=toggle>0; break;
+        case SYS_NORM: if (toggle) state->dyn_norm=toggle>0; break;
+        case SYS_EQ10:
+        case SYS_EQ6:
+        case SYS_TONE:
+            if (toggle) sys_select_mode(&state->eq,toggle,toggle>0 ? module-SYS_EQ10+1 : 0);
+            break;
+        case SYS_EQ_SELECT:
+            if (toggle) sys_select_mode(&state->eq,toggle,0);
+            break;
+        case SYS_DSEE_CUSTOM:
+        case SYS_DSEE_LEGACY:
+        case SYS_DSEE_AI:
+            if (module!=SYS_DSEE_AI) {
+                if (!toggle && number>=0 && number<5) selected=number+1;
+                for (i=0;i<sizeof(hx_names)/sizeof(*hx_names);++i)
+                    if (token_is(tok,len,hx_names[i])) selected=(int)i+1;
+                if (selected) {
+                    state->dsee_hx_mode[module-SYS_DSEE_CUSTOM]=selected;
+                    if (!state->dsee || state->dsee==SYS_DSEE_CUSTOM ||
+                        state->dsee==SYS_DSEE_LEGACY) state->dsee=module;
+                }
+            }
+            if (toggle>0) state->dsee=module;
+            if (toggle<0 && (state->dsee==module ||
+                (module!=SYS_DSEE_AI && state->dsee!=SYS_DSEE_AI) ||
+                !state->dsee)) state->dsee=-module;
+            break;
+        case SYS_DC:
+            if (!toggle && number>=0 && number<6) selected=number+1;
+            sys_select_mode(&state->dc_phase,toggle,selected);
+            break;
+        case SYS_VINYL:
+        case SYS_VPT: {
+            const char *const *names=module==SYS_VINYL ? vinyl_names : vpt_names;
+            if (!toggle && number>=0 && number<4) selected=number+1;
+            for (i=0;i<4;++i)
+                if (token_is(tok,len,names[i])) selected=(int)i+1;
+            sys_select_mode(module==SYS_VINYL ? &state->vinyl : &state->vpt,toggle,selected);
+            break;
+        }
+        default: break;
+        }
+        key=SYS_BARE;
+    }
+}
+
+static const char *sys_mode_name(dsp_sys_mode mode, const char *const *names, size_t count) {
+    if (mode.enabled<=0) return "Off";
+    return names[(unsigned int)mode.selected<count ? mode.selected : 0];
+}
+
+static int take_literal(const char **input, const char *literal) {
+    size_t len=strlen(literal);
+    if (strncmp(*input,literal,len)!=0) return 0;
+    *input+=len;
+    return 1;
+}
+
+static int take_bool(const char **input, const char *key) {
+    return take_literal(input,key) &&
+        (take_literal(input,"true") || take_literal(input,"false"));
+}
+
+static int take_label(const char **input, const char *key, const char *const *labels,
+                      size_t count, const char *extra) {
+    size_t i;
+    if (!take_literal(input,key)) return 0;
+    for (i=0;i<=count;++i) {
+        const char *value=*input;
+        const char *label=i<count ? labels[i] : extra;
+        if (label && take_literal(&value,label) && take_literal(&value,"\"")) {
+            *input=value;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The Bluetooth worker consumes the wired service's public telemetry, not raw commands. */
+const char *dsp_sys_observed_json_tail(const char *json) {
+    const char *tail=json ? strstr(json,",\"sys_seen\":true") : NULL, *p=tail;
+    size_t len=0;
+    if (!tail || !take_literal(&p,",\"sys_seen\":true") ||
+        !take_bool(&p,",\"sys_direct_source\":") || !take_bool(&p,",\"sys_clearaudio\":") ||
+        !take_bool(&p,",\"sys_eq_enabled\":") ||
+        !take_label(&p,",\"sys_eq_type\":\"",sys_eq,sizeof(sys_eq)/sizeof(*sys_eq),NULL) ||
+        !take_label(&p,",\"sys_dsee\":\"",sys_dsee_hx,sizeof(sys_dsee_hx)/sizeof(*sys_dsee_hx),"DSEE AI") ||
+        !take_label(&p,",\"sys_dc_phase\":\"",sys_dc,sizeof(sys_dc)/sizeof(*sys_dc),"Off") ||
+        !take_bool(&p,",\"sys_dyn_norm\":") ||
+        !take_label(&p,",\"sys_vinyl\":\"",sys_vinyl,sizeof(sys_vinyl)/sizeof(*sys_vinyl),"Off") ||
+        !take_label(&p,",\"sys_vpt\":\"",sys_vpt,sizeof(sys_vpt)/sizeof(*sys_vpt),"Off") ||
+        !take_bool(&p,",\"sys_effects_disabled\":") ||
+        !take_literal(&p,",\"sys_last_param\":\"")) return NULL;
+    while (*p!='"') {
+        unsigned char c=(unsigned char)*p++;
+        if (++len>DSP_SYS_PARAM_MAX || c<32 || c>126) return NULL;
+        if (c=='\\' && !take_literal(&p,"\\") && !take_literal(&p,"\"")) return NULL;
+    }
+    return strcmp(p,"\"}\n")==0 ? tail : NULL;
+}
+
 static const char *format_name(int format) {
     switch (format) {
     case DSP_S16_LE: return "S16_LE";
@@ -90,6 +293,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     static const char *const engines[]={"NEON","libsoxr HQ","libsoxr VHQ"};
     dsp_config c;
     char preset[DSP_PRESET_NAME_MAX+1], escaped[6*DSP_PRESET_NAME_MAX+1];
+    char last_param[2*DSP_SYS_PARAM_MAX+1];
     char preamp[32], manual[32], effective[32], cutoff_text[32], feed_text[32], balance[32];
     double gain=1, cutoff=0, feed=0;
     const char *decimal=localeconv()->decimal_point;
@@ -109,6 +313,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     (void)dsp_tuning_filters(c.tuning,&tuning_bands);
     (void)dsp_cross_parameters(&c.crossfeed,&cutoff,&feed);
     escape_preset(escaped,preset);
+    escape_preset(last_param,s->sys.last_param);
     number(preamp,c.eq.preamp_db,decimal);
     number(manual,c.manual_preamp_db,decimal);
     number(effective,s->path>=DSP_CHAIN_PERFECT ? 0 : dsp_linear_to_db(gain),decimal);
@@ -123,7 +328,11 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         "\"eq_bands\":%d,\"preset\":\"%s\",\"tuning\":\"%s\",\"tuning_bands\":%d,"
         "\"auto_preamp\":%s,\"preamp_db\":%s,\"manual_preamp_db\":%s,\"effective_gain_db\":%s,"
         "\"crossfeed\":\"%s\",\"crossfeed_cutoff_hz\":%s,\"crossfeed_feed_db\":%s,"
-        "\"replaygain\":\"%s\",\"balance_db\":%s,\"limiter\":%s}\n",
+        "\"replaygain\":\"%s\",\"balance_db\":%s,\"limiter\":%s,"
+        "\"sys_seen\":%s,\"sys_direct_source\":%s,\"sys_clearaudio\":%s,"
+        "\"sys_eq_enabled\":%s,\"sys_eq_type\":\"%s\",\"sys_dsee\":\"%s\","
+        "\"sys_dc_phase\":\"%s\",\"sys_dyn_norm\":%s,\"sys_vinyl\":\"%s\",\"sys_vpt\":\"%s\","
+        "\"sys_effects_disabled\":%s,\"sys_last_param\":\"%s\"}\n",
         json_bool(active),s->last_audio_ms,routes[active ? s->route : DSP_CHAIN_IDLE],
         active && s->route==DSP_CHAIN_BT ? codec_name(s->bt_codec) : "",
         s->sample_rate,format_name(s->format),s->channels,json_bool(perfect),paths[s->path],
@@ -131,6 +340,15 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         s->src_phase==DSP_RESAMPLER_MIN_PHASE ? "Min Phase" : "Linear",
         json_bool(c.bypass),json_bool(c.eq.enabled),c.eq.count,escaped,tuning[c.tuning],tuning_bands,
         json_bool(c.eq.auto_preamp),preamp,manual,effective,crossfeed[c.crossfeed.preset],cutoff_text,
-        feed_text,replaygain[c.replaygain.mode],balance,json_bool(c.limiter));
+        feed_text,replaygain[c.replaygain.mode],balance,json_bool(c.limiter),
+        json_bool(s->sys.seen),json_bool(s->sys.direct_source),json_bool(s->sys.clearaudio),
+        json_bool(s->sys.eq.enabled>0),sys_eq[s->sys.eq.selected],
+        s->sys.dsee==SYS_DSEE_AI ? "DSEE AI" : s->sys.dsee>0 ?
+            sys_dsee_hx[1+s->sys.dsee_hx_mode[s->sys.dsee-SYS_DSEE_CUSTOM]] : "Off",
+        sys_mode_name(s->sys.dc_phase,sys_dc,sizeof(sys_dc)/sizeof(*sys_dc)),
+        json_bool(s->sys.dyn_norm),
+        sys_mode_name(s->sys.vinyl,sys_vinyl,sizeof(sys_vinyl)/sizeof(*sys_vinyl)),
+        sys_mode_name(s->sys.vpt,sys_vpt,sizeof(sys_vpt)/sizeof(*sys_vpt)),
+        json_bool(s->sys.effects_disabled),last_param);
     return len<0 || (size_t)len>=size ? DSP_ERROR : len;
 }
