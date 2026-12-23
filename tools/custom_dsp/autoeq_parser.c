@@ -155,7 +155,13 @@ static char *ini_value(char *line, char **key) {
     return trim(v);
 }
 
-int dsp_read_usb_to_bt(const char *path, int *enabled) {
+static int binary_option(const char *value) {
+    if (strcmp(value,"0")==0) return 0;
+    if (strcmp(value,"1")==0) return 1;
+    return -1;
+}
+
+static int read_ini_switch(const char *path, const char *name, int (*parse)(const char *), int *enabled) {
     char *text, *line, *next;
     if (dsp_config_text(path,&text)!=DSP_OK) return DSP_ERROR;
     *enabled=1;
@@ -163,10 +169,21 @@ int dsp_read_usb_to_bt(const char *path, int *enabled) {
         char *key, *v, *p;
         next=strchr(line,'\n'); if (next) *next++=0;
         p=ini_content(line);
-        if (p && (v=ini_value(p,&key)) && keyeq(key,"usb_to_bt")) *enabled=onoff(v);
+        if (p && (v=ini_value(p,&key)) && keyeq(key,name)) {
+            int value=parse(v);
+            if (value>=0) *enabled=value;
+        }
     }
     free(text);
     return DSP_OK;
+}
+
+int dsp_read_usb_to_bt(const char *path, int *enabled) {
+    return read_ini_switch(path,"usb_to_bt",onoff,enabled);
+}
+
+int dsp_read_ldac_24bit(const char *path, int *enabled) {
+    return read_ini_switch(path,"ldac_24bit",binary_option,enabled);
 }
 
 static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq_option) {
@@ -215,6 +232,12 @@ static int parse_ini(const char *text, dsp_config *config, char *preset, int *eq
         }
         else if (keyeq(key,"bypass")) { config->bypass = onoff(v); ++found; }
         else if (keyeq(key,"usb_to_bt")) { config->usb_to_bt = onoff(v); ++found; }
+        else if (keyeq(key,"ldac_24bit")) {
+            int value=binary_option(v);
+            if (value<0) bad=1;
+            else config->ldac_24bit=value;
+            ++found;
+        }
         else if (keyeq(key,"limiter")) { config->limiter = onoff(v); ++found; }
         else if (keyeq(key,"balance")) { config->balance = atof(v); ++found; }
         else if (keyeq(key,"crossfeed")) {

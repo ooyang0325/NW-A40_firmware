@@ -69,6 +69,7 @@ typedef struct {
 
 #define CHAIN_WIRED_FILE "/tmp/custom_dsp_chain.json"
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
+#define BT_BITS_FILE "/tmp/custom_dsp_bt_bits"
 #define SONY_EQ10_FILE "/tmp/custom_dsp_sony_eq10.state"
 #define USB_CAPTURE_STATUS "/proc/asound/card4/pcm0c/sub0/status"
 #define CHAIN_MAX_JSON (1152+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
@@ -82,6 +83,9 @@ typedef struct {
 #define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
 #define SONY_UPDATE_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb"
 #define CONNMGR_SET_RULES "_ZN3pst8services8funcarch7connmgr14ConnMgrService20SetDeviceHandleRulesERNS1_17DeviceHandleRulesE"
+#define A2DP_COLLECT_CAP "_ZN3pst8audiohal18AudioHalOutA2dpSnk23CollectOutputCapabilityEv"
+#define ADD_INT_BUFFER_CAP "_ZN3pst8audiohal16OutputCapability29AddBytesOfIntBufferCapabilityENS_8services5sound16BytesOfIntBufferE"
+#define A2DP_SET_PARAM "_ZN3pst8audiohal18AudioHalOutA2dpSnk14SetOutputParamERKNS0_13AudioHalParamE"
 
 typedef const char *(*sys_c_str_fn)(const void *);
 typedef int (*sys_set_params_fn)(void *,const void *);
@@ -216,13 +220,101 @@ static connmgr_set_rules_fn resolve_connmgr_sym(void **handle) {
     return real;
 }
 
-static int usb_to_bt_enabled(void) {
+static int read_feature_switch(int (*read_switch)(const char *,int *)) {
     const char *path=getenv("CUSTOM_DSP_CONFIG");
     int enabled=1;
-    if ((!path || !*path || dsp_read_usb_to_bt(path,&enabled)!=DSP_OK) &&
-        dsp_read_usb_to_bt(DSP_CONTENTS_DIR "/custom_dsp.ini",&enabled)!=DSP_OK)
-        (void)dsp_read_usb_to_bt(DSP_DATA_DIR "/custom_dsp.ini",&enabled);
+    if ((!path || !*path || read_switch(path,&enabled)!=DSP_OK) &&
+        read_switch(DSP_CONTENTS_DIR "/custom_dsp.ini",&enabled)!=DSP_OK)
+        (void)read_switch(DSP_DATA_DIR "/custom_dsp.ini",&enabled);
     return enabled;
+}
+
+static int usb_to_bt_enabled(void) {
+    return read_feature_switch(dsp_read_usb_to_bt);
+}
+
+static int read_ldac_24bit_enabled(void) {
+    return read_feature_switch(dsp_read_ldac_24bit);
+}
+
+static void *resolve_local_hook(void *target, const char *name, const char *path, const char *symbol) {
+    const char *const candidates[]={name,path};
+    int saved_errno=errno;
+    void *handle=NULL, *real=NULL;
+    size_t i;
+    for (i=0;i<sizeof(candidates)/sizeof(*candidates);++i) {
+        handle=dlopen(candidates[i],RTLD_LAZY|RTLD_NOLOAD|RTLD_LOCAL);
+        if (!handle) continue;
+        real=dlsym(handle,symbol);
+        if (real) break;
+        dlclose(handle);
+        handle=NULL;
+    }
+    if (!real) real=dlsym(RTLD_NEXT,symbol);
+    memcpy(target,&real,sizeof(real));
+    errno=saved_errno;
+    return handle;
+}
+
+static void close_local_hook(void *handle) {
+    int saved_errno=errno;
+    if (handle) dlclose(handle);
+    errno=saved_errno;
+}
+
+static void *resolve_a2dp_hal(void *target, const char *symbol) {
+    return resolve_local_hook(target,"libaudiohal-a2dpsnksingletrack.so",
+                              "/system/vendor/sony/lib/libaudiohal-a2dpsnksingletrack.so",symbol);
+}
+
+static __thread int in_a2dp_collect_cap;
+
+int a2dp_collect_cap(void *) __asm__(A2DP_COLLECT_CAP);
+int a2dp_collect_cap(void *self) {
+    int (*real)(void *);
+    int saved_errno=errno, previous, result;
+    void *handle=resolve_a2dp_hal(&real,A2DP_COLLECT_CAP);
+    previous=in_a2dp_collect_cap;
+    in_a2dp_collect_cap=1;
+    errno=saved_errno;
+    result=real ? real(self) : -1;
+    saved_errno=errno;
+    in_a2dp_collect_cap=previous;
+    errno=saved_errno;
+    close_local_hook(handle);
+    return result;
+}
+
+int add_int_buffer_cap(void *,int) __asm__(ADD_INT_BUFFER_CAP);
+int add_int_buffer_cap(void *cap,int bytes) {
+    int (*real)(void *,int);
+    int saved_errno=errno, result;
+    void *handle=resolve_a2dp_hal(&real,ADD_INT_BUFFER_CAP);
+    if (in_a2dp_collect_cap && bytes==2 && read_ldac_24bit_enabled()) bytes=4;
+    errno=saved_errno;
+    result=real ? real(cap,bytes) : -1;
+    close_local_hook(handle);
+    return result;
+}
+
+int a2dp_set_output_param(void *,const void *) __asm__(A2DP_SET_PARAM);
+int a2dp_set_output_param(void *self,const void *param) {
+    static pthread_mutex_t bits_lock=PTHREAD_MUTEX_INITIALIZER;
+    int (*real)(void *,const void *);
+    void *handle=resolve_a2dp_hal(&real,A2DP_SET_PARAM);
+    int result=real ? real(self,param) : -1, saved_errno=errno;
+    if (result==0 && param) {
+        uint32_t bps;
+        memcpy(&bps,(const unsigned char *)param+0x10,sizeof(bps));
+        if (bps==4 || bps==2) {
+            pthread_mutex_lock(&bits_lock);
+            (void)write_atomic(BT_BITS_FILE,BT_BITS_FILE ".tmp",bps==4 ? "32\n" : "16\n",3);
+            pthread_mutex_unlock(&bits_lock);
+        }
+    }
+    errno=saved_errno;
+    close_local_hook(handle);
+    return result;
 }
 
 void sony_set_device_handle_rules(void *,uint32_t *) __asm__(CONNMGR_SET_RULES);
@@ -490,12 +582,61 @@ static pthread_once_t bt_report_once=PTHREAD_ONCE_INIT;
 static pthread_mutex_t bt_info_lock=PTHREAD_MUTEX_INITIALIZER;
 static bt_notify_fn real_bt_notify;
 static uint32_t bt_info_rate, bt_info_channels, bt_info_codec, bt_info_flag;
+static uint32_t bt_info_codec_atomic;
+static int bt_input_bits=16, bt_ldac_24bit_enabled=1;
 static uint32_t bt_packets;
 static chain_pcm bt_pcm={.format=DSP_CHAIN_UNKNOWN,.route=DSP_CHAIN_BT};
 static dsp_engine *bt_report_engine;
 
 #define BT_INFO_PATH "/tmp/v221_bt_info.json"
 #define BT_NOTIFY_SYMBOL "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb"
+
+static int read_bt_input_bits(void) {
+    char text[4];
+    if (!read_snapshot(BT_BITS_FILE,text,sizeof(text))) return 0;
+    if (strcmp(text,"32\n")==0) return 32;
+    return strcmp(text,"16\n")==0 ? 16 : 0;
+}
+
+static void update_bt_input_bits(void) {
+    __atomic_store_n(&bt_input_bits,read_bt_input_bits()==32 ? 32 : 16,__ATOMIC_RELEASE);
+}
+
+static void *resolve_blueangel(void *target, const char *symbol) {
+    return resolve_local_hook(target,"libbluetooth.blueangel.so",
+                              "/system/lib/libbluetooth.blueangel.so",symbol);
+}
+
+static uint32_t ldac_encoder_wlength(uint32_t wlength) {
+    int enabled=read_ldac_24bit_enabled();
+    int bits=read_bt_input_bits();
+    __atomic_store_n(&bt_ldac_24bit_enabled,enabled,__ATOMIC_RELAXED);
+    __atomic_store_n(&bt_input_bits,bits==32 ? 32 : 16,__ATOMIC_RELEASE);
+    return enabled && bits!=16 ? 4 : wlength;
+}
+
+int btmtk_a2dp_stream_data_ldac_encoder_init(uint32_t a1,uint32_t a2,uint32_t a3,
+                                            uint32_t a4,uint32_t a5,uint32_t wlength,
+                                            uint32_t mtu,uint32_t a8) {
+    int (*real)(uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t);
+    int saved_errno=errno, result;
+    void *handle=resolve_blueangel(&real,"btmtk_a2dp_stream_data_ldac_encoder_init");
+    wlength=ldac_encoder_wlength(wlength);
+    errno=saved_errno;
+    result=real ? real(a1,a2,a3,a4,a5,wlength,mtu,a8) : -1;
+    close_local_hook(handle);
+    return result;
+}
+
+void btmtk_a2dp_ldac_set_ldac_wlength(uint8_t wlength) {
+    void (*real)(uint8_t);
+    int saved_errno=errno;
+    void *handle=resolve_blueangel(&real,"btmtk_a2dp_ldac_set_ldac_wlength");
+    wlength=(uint8_t)ldac_encoder_wlength(wlength);
+    errno=saved_errno;
+    if (real) real(wlength);
+    close_local_hook(handle);
+}
 
 static const char *bt_codec_name(uint32_t codec) {
     switch (codec) {
@@ -554,6 +695,7 @@ static void *bt_info_loop(void *unused) {
         uint32_t r, c, k, f;
         dsp_chain_signal signal={0};
         int active;
+        __atomic_store_n(&bt_ldac_24bit_enabled,read_ldac_24bit_enabled(),__ATOMIC_RELAXED);
         if (packets!=last_packets) quiet=0;
         else if (quiet<2) ++quiet;
         last_packets=packets;
@@ -584,6 +726,7 @@ static void *bt_info_loop(void *unused) {
         }
         for (int i=0;i<4;++i) {
             sony_eq10_state next={0};
+            update_bt_input_bits();
             if (!read_snapshot(SONY_EQ10_FILE,eq10_text,sizeof(eq10_text)) || !read_sony_eq10(&next,eq10_text))
                 memset(&next,0,sizeof(next));
             if (next.enabled!=eq10.enabled || next.direct!=eq10.direct ||
@@ -621,10 +764,11 @@ void bt_notify_sound_status(void *receiver,uint32_t codec,uint32_t rate,
     if (!real_bt_notify) resolve_bt_notify();
     notify=real_bt_notify;
     pthread_mutex_unlock(&bt_resolve_lock);
-    if (notify) notify(receiver,codec,rate,channels,scms);
     pthread_mutex_lock(&bt_info_lock);
     bt_info_codec=codec;
+    __atomic_store_n(&bt_info_codec_atomic,codec,__ATOMIC_RELAXED);
     pthread_mutex_unlock(&bt_info_lock);
+    if (notify) notify(receiver,codec,rate,channels,scms);
 }
 #endif
 
@@ -699,6 +843,14 @@ int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint
     }
     __sync_lock_test_and_set(&a2dp_rate,sample_rate);
     __sync_lock_test_and_set(&a2dp_channels,channels);
+#ifdef __linux__
+    if (status) {
+        int saved_errno=errno;
+        __atomic_store_n(&bt_ldac_24bit_enabled,read_ldac_24bit_enabled(),__ATOMIC_RELAXED);
+        update_bt_input_bits();
+        errno=saved_errno;
+    }
+#endif
     result=status ? status(sample_rate,channels,codec_flag) : 1;
 #ifdef __linux__
     if (result==0) {
@@ -723,6 +875,45 @@ static int send_bt_packet(bt_send_fn send_fn,uint16_t length,uint8_t *data) {
     return result;
 }
 
+#ifdef __linux__
+static void downconvert_bt_pcm(uint8_t *pcm, size_t samples) {
+    size_t i;
+    for (i=0;i<samples;++i) {
+        const uint8_t *sample=pcm+4*i;
+        uint32_t bits=(uint32_t)sample[0]|((uint32_t)sample[1]<<8)|
+                      ((uint32_t)sample[2]<<16)|((uint32_t)sample[3]<<24);
+        /* Bias into the unsigned range to round without overflow or signed shifts. */
+        uint32_t biased=bits^UINT32_C(0x80000000);
+        int32_t rounded=(int32_t)(biased>>16)-32768+(int32_t)((biased>>15)&1u);
+        if (rounded>32767) rounded=32767;
+        pcm[2*i]=(uint8_t)rounded;
+        pcm[2*i+1]=(uint8_t)((uint16_t)rounded>>8);
+    }
+}
+
+static int send_bt_s32(bt_send_fn send_fn,uint16_t length,uint8_t *data,uint32_t rate,int ldac) {
+    uint8_t pcm[8192];
+    int first=1;
+    while (length) {
+        uint16_t chunk=length>sizeof(pcm) ? sizeof(pcm) : length;
+        dsp_chain_path path=DSP_CHAIN_DOUBLE;
+        int result=dsp_a2dp_write(DSP_S32_LE,rate,data,pcm,chunk/8u);
+        if (result!=DSP_OK) {
+            memcpy(pcm,data,chunk);
+            path=DSP_CHAIN_PERFECT;
+        }
+        if (!ldac) downconvert_bt_pcm(pcm,chunk/4u);
+        result=send_bt_packet(send_fn,ldac ? chunk : (uint16_t)(chunk/2u),pcm);
+        if (result!=0) return result;
+        if (first) record_pcm(&bt_pcm,rate,2,ldac ? DSP_S32_LE : DSP_S16_LE,DSP_CHAIN_BT,path);
+        first=0;
+        data+=chunk;
+        length-=chunk;
+    }
+    return 0;
+}
+#endif
+
 int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
     bt_send_fn send_fn;
     uint32_t rate, channels;
@@ -736,6 +927,15 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
     if (!send_fn) return 1;
     rate=__sync_fetch_and_add(&a2dp_rate,0);
     channels=__sync_fetch_and_add(&a2dp_channels,0);
+#ifdef __linux__
+    {
+        int input_bits=__atomic_load_n(&bt_input_bits,__ATOMIC_ACQUIRE);
+        uint32_t codec=__atomic_load_n(&bt_info_codec_atomic,__ATOMIC_RELAXED);
+        if (input_bits==32 && data && channels==2 && length>=8 && (length&7u)==0)
+            return send_bt_s32(send_fn,length,data,rate,
+                              codec==5 && __atomic_load_n(&bt_ldac_24bit_enabled,__ATOMIC_RELAXED));
+    }
+#endif
     if (data && channels==2 && length>=4 && (length&3u)==0 &&
         (rate==44100 || rate==48000 || rate==88200 || rate==96000)) {
         pthread_once(&a2dp_once,init_a2dp);

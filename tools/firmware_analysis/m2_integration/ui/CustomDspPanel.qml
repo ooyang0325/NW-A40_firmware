@@ -18,6 +18,7 @@ FocusScope {
     readonly property real balance: Number(config.value("balance", "0")) || 0
     readonly property real preamp: Number(config.value("manual_preamp", "0")) || 0
     readonly property bool usbToBt: !/^(0|false|off|no)$/i.test(config.value("usb_to_bt", "1"))
+    readonly property bool ldac24Bit: !/^(0|false|off|no)$/i.test(config.value("ldac_24bit", "1"))
 
     function goBack() {
         if (showingChain)
@@ -342,6 +343,17 @@ FocusScope {
                 onClicked: config.update("usb_to_bt", panel.usbToBt ? "0" : "1")
             }
 
+            DspButton {
+                width: controls.width
+                text: "24-bit LDAC (S32_LE)"
+                detail: "32-bit PCM & 64-bit DSP to LDAC encoder"
+                switchRow: true
+                selected: panel.ldac24Bit
+                enabled: panel.canEdit
+                Accessible.name: text + (selected ? ", On" : ", Off")
+                onClicked: config.update("ldac_24bit", panel.ldac24Bit ? "0" : "1")
+            }
+
             Repeater {
                 model: [
                     { title: "L/R Balance", key: "balance", low: -12, high: 12 },
@@ -477,6 +489,14 @@ FocusScope {
                 return r + " (" + btCodec + ")"
             return r
         }
+        readonly property string formatLabel: {
+            if (!isLive)
+                return ""
+            var fmt = live.format || "S32_LE"
+            if (fmt === "S32_LE" && (routeLabel.indexOf("LDAC") >= 0 || (live.bt_codec || "").toUpperCase().indexOf("LDAC") >= 0))
+                return "S32_LE (24-bit LDAC)"
+            return fmt
+        }
         readonly property var tuningInfo: panel.cfgTuningInfo(
             isLive ? live.tuning : config.value("tuning", "off"),
             isLive ? live.tuning_bands : 0
@@ -602,7 +622,7 @@ FocusScope {
                     Text {
                         width: parent.width
                         text: chainView.isLive
-                              ? (panel.fmtRate(chainView.live.sample_rate) + "  ·  " + (chainView.live.format || "S32_LE") + "  ·  " + (chainView.live.channels || 2) + "ch")
+                              ? (panel.fmtRate(chainView.live.sample_rate) + "  ·  " + chainView.formatLabel + "  ·  " + (chainView.live.channels || 2) + "ch")
                               : "Waiting for active playback stream"
                         elide: Text.ElideRight
                         color: chainView.isLive ? "#d4af37" : "#777777"

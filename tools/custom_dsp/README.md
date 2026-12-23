@@ -137,8 +137,12 @@ DSD_U32_LE, unsupported formats, non-stereo streams and unverified parameters
 pass through untouched. `dsp_alsa_configure` can supply known parameters explicitly.
 
 The Bluetooth shim intercepts `BtMwAvSrcRequestSetSoundStatus` and
-`BtMwAvSrcRequestSendData`. It processes stereo S16_LE PCM before codec
-encoding (LDAC, aptX HD, aptX, AAC or SBC) at 44.1, 48, 88.2 or 96 kHz.
+`BtMwAvSrcRequestSendData`. It processes stereo PCM before codec encoding.
+The existing S16_LE path supports 44.1, 48, 88.2 and 96 kHz.
+With `ldac_24bit=1` (default), the A2DP HAL advertises S32_LE and the
+transmitter keeps that format for LDAC. Other codecs receive rounded,
+saturated S16_LE after DSP processing. Wired and USB HAL capabilities are
+unchanged.
 Stereo PCM is sent in chunks of at most 8192 bytes and stops on a transport error.
 Mono, malformed buffers and unsupported rates are forwarded unchanged.
 `dsp_a2dp_write` also supports explicit processing.
@@ -180,6 +184,7 @@ tuning=off
 resampler=neon
 resampler_phase=linear
 usb_to_bt=1
+ldac_24bit=1
 preamp=-2
 manual_preamp=0
 balance=0
@@ -196,6 +201,9 @@ For mode switches, `usb_to_bt` is read from the first readable INI: the
 `CUSTOM_DSP_CONFIG` override, `/contents/WALKMAN/DSP/custom_dsp.ini`, or
 `/data/custom_dsp/custom_dsp.ini`. The default is `1` when no file or key is
 present. Set `usb_to_bt=0` to keep Sony's original routing rules.
+`ldac_24bit` uses the same INI lookup. Set `ldac_24bit=0` to use the stock
+Bluetooth sample width. Reconnect Bluetooth after changing this setting so
+the HAL and encoder renegotiate the format.
 
 Crossfeed presets: `off`, `default` (700 Hz / 4.5 dB), `chu_moy`
 (700 Hz / 6 dB), `jan_meier` (650 Hz / 9.5 dB), or `custom` with `cutoff`

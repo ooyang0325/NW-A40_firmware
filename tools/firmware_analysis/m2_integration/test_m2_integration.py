@@ -313,6 +313,7 @@ class TestCustomDspIni(unittest.TestCase):
             "crossfeed=off",
             "replaygain=off",
             "usb_to_bt=1",
+            "ldac_24bit=1",
         ):
             self.assertIn(expected, text)
 
@@ -439,6 +440,10 @@ class TestDspUiPatcher(unittest.TestCase):
             "property bool usbToBt",
             "usb_to_bt",
             "USB DAC -> BT TX",
+            "property bool ldac24Bit",
+            "ldac_24bit",
+            "24-bit LDAC (S32_LE)",
+            "S32_LE (24-bit LDAC)",
             "live.usb_in",
             "USB DAC -> Bluetooth (",
             "USB DAC -> 3.5mm Wired",
@@ -1389,7 +1394,7 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
     def test_version_is_250(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.50")
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.51")
 
     def test_qml_panel_signal_path_view_and_qt56_syntax(self) -> None:
         qml = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")

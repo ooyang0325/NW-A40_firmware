@@ -33,7 +33,8 @@ work="$root/.armv7-ci.$$"
 (umask 077; mkdir -- "$work")
 reports=(/tmp/custom_dsp_chain.json /tmp/custom_dsp_chain_bt.json
     /tmp/custom_dsp_sony_eq10.state /tmp/v221_bt_info.json
-    /tmp/custom_dsp_chain.json.tmp /tmp/custom_dsp_chain_bt.json.tmp /tmp/custom_dsp_sony_eq10.state.tmp)
+    /tmp/custom_dsp_chain.json.tmp /tmp/custom_dsp_chain_bt.json.tmp /tmp/custom_dsp_sony_eq10.state.tmp
+    /tmp/custom_dsp_bt_bits /tmp/custom_dsp_bt_bits.tmp)
 trap 'rm -rf -- "$work"' EXIT
 for report in "${reports[@]}"; do
     if [[ -e "$report" || -L "$report" ]]; then
@@ -78,6 +79,10 @@ echo '::group::Layer 2: RTLD_LOCAL ARMv7 service mocks and telemetry'
     -Wl,-soname,libConnMgrService.so -o libConnMgrService.so
 "$cc" "${build_flags[@]}" -fPIC -shared "$ci/mock_service.c" \
     -Wl,-soname,libSoundServiceFw.so -o libSoundServiceFw.so
+"$cc" "${build_flags[@]}" -fPIC -shared "$ci/mock_service.c" -DMOCK_A2DP_HAL \
+    -Wl,-soname,libaudiohal-a2dpsnksingletrack.so -o libaudiohal-a2dpsnksingletrack.so
+"$cc" "${build_flags[@]}" -fPIC -shared "$ci/mock_service.c" -DMOCK_BLUEANGEL \
+    -Wl,-soname,libbluetooth.blueangel.so -o libbluetooth.blueangel.so
 "$cc" "${build_flags[@]}" -fPIC -shared "$dsp/tests/mock_alsa.c" \
     -Wl,-soname,libasound.so -Wl,--version-script="$dsp/tests/mock_alsa.map" -o libasound.so
 "$cc" "${build_flags[@]}" -fPIC -shared "$dsp/tests/mock_bt.c" \

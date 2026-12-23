@@ -33,9 +33,27 @@ def verify(relative):
     path = ROOT / relative
     with path.open("rb") as stream:
         elf = ELFFile(stream)
-        if elf.elfclass != 32 or elf["e_machine"] != "EM_ARM":
-            raise ValueError(f"{relative}: not ARM ELF32")
-        if relative == LOGWRAPPER:
+        if elf.elfclass != 32 or elf["e_machine"] != "EM_ARM" or not elf.little_endian:
+            raise ValueError(f"{relative}: not little-endian ARM ELF32")
+        # EF_ARM_EABI_VER5 | EF_ARM_ABI_FLOAT_HARD, excluding soft-float.
+        if elf["e_flags"] & 0xFF000600 != 0x05000400:
+            raise ValueError(f"{relative}: expected hard-float ARM EABI5")
+        attributes = elf.get_section_by_name(".ARM.attributes")
+        tags = {
+            entry.tag: entry.value
+            for vendor in attributes.iter_subsections()
+            for scope in vendor.iter_subsubsections()
+            for entry in scope.iter_attributes()
+        } if attributes else {}
+        expected = {"TAG_CPU_ARCH": 10, "TAG_CPU_ARCH_PROFILE": ord("A"), "TAG_ABI_VFP_ARGS": 1}
+        if path.name in {Path(name).name for name in FILES}:
+            expected.update({"TAG_FP_ARCH": 5, "TAG_ADVANCED_SIMD_ARCH": 2})
+        for tag, value in expected.items():
+            if tags.get(tag) != value:
+                raise ValueError(f"{relative}: {tag}={tags.get(tag)!r}; expected {value}")
+        interpreters = [seg.get_interp_name() for seg in elf.iter_segments()
+                        if seg["p_type"] == "PT_INTERP"]
+        if path == ROOT / LOGWRAPPER:
             if elf["e_type"] != "ET_EXEC":
                 raise ValueError(f"{relative}: expected static ET_EXEC, got {elf['e_type']}")
             for seg in elf.iter_segments():
@@ -46,6 +64,8 @@ def verify(relative):
                 raise ValueError(f"{relative}: unexpected .dynamic or .interp section")
             print(f"{relative}: static ARM ELF32 (no PT_INTERP, no .dynamic)")
             return
+        if path.suffix != ".so" and interpreters != ["/lib/ld-linux-armhf.so.3"]:
+            raise ValueError(f"{relative}: unexpected ARM interpreter {interpreters}")
         versions = {}
         owners = {}
         section = elf.get_section_by_name(".gnu.version_r")
@@ -66,21 +86,6 @@ def verify(relative):
         if symbols is None or symbol_versions is None or dynamic is None:
             raise ValueError(f"{relative}: missing .dynsym, .gnu.version, or .dynamic")
         needed = {tag.needed for tag in dynamic.iter_tags("DT_NEEDED")}
-        if relative == LOGWRAPPER:
-            allowed_libs = {"libc.so.6", "ld-linux-armhf.so.3"}
-            if ("libc.so.6" not in needed
-                    or not needed <= allowed_libs
-                    or not set(versions) <= allowed_libs
-                    or any(set(names) != {"GLIBC_2.4"} for names in versions.values())):
-                raise ValueError(
-                    f"{relative}: expected only libc.so.6 (and optional ld-linux-armhf.so.3) with GLIBC_2.4; "
-                    f"got needed={sorted(needed)} versions={versions}"
-                )
-            for tag in dynamic.iter_tags():
-                if (tag.entry.d_tag == "DT_BIND_NOW"
-                        or tag.entry.d_tag == "DT_FLAGS" and tag.entry.d_val & 8
-                        or tag.entry.d_tag == "DT_FLAGS_1" and tag.entry.d_val & 1):
-                    raise ValueError(f"{relative}: unexpected BIND_NOW")
         if relative == "libCustomDspHook.so":
             exported = {
                 symbol.name for symbol in symbols.iter_symbols()
@@ -90,6 +95,10 @@ def verify(relative):
             }
             hooks = {
                 "snd_pcm_writei", "BtMwAvSrcRequestSetSoundStatus", "BtMwAvSrcRequestSendData",
+                "btmtk_a2dp_stream_data_ldac_encoder_init", "btmtk_a2dp_ldac_set_ldac_wlength",
+                "_ZN3pst8audiohal18AudioHalOutA2dpSnk23CollectOutputCapabilityEv",
+                "_ZN3pst8audiohal16OutputCapability29AddBytesOfIntBufferCapabilityENS_8services5sound16BytesOfIntBufferE",
+                "_ZN3pst8audiohal18AudioHalOutA2dpSnk14SetOutputParamERKNS0_13AudioHalParamE",
                 "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb",
                 "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
                 "_ZN3pst8services5sound16SoundServiceImpl15SetParamsFilterERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE",
@@ -105,8 +114,9 @@ def verify(relative):
             }
             if not hooks <= exported:
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")
-            if "libBtMw.so" in needed:
-                raise ValueError(f"{relative}: libBtMw.so must be resolved at runtime")
+            for service in ("libBtMw.so", "libaudiohal-a2dpsnksingletrack.so", "libbluetooth.blueangel.so"):
+                if service in needed:
+                    raise ValueError(f"{relative}: {service} must be resolved at runtime")
             if any(name.startswith(("libsoxr.so", "libgomp.so")) for name in needed):
                 raise ValueError(f"{relative}: libsoxr must be static and built without OpenMP")
         for index, symbol in enumerate(symbols.iter_symbols()):

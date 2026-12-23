@@ -184,6 +184,22 @@ static int usb_to_bt_ini(void) {
     return 0;
 }
 
+static int ldac_24bit_ini(void) {
+    dsp_config c, defaults;
+    dsp_config_init(&c);
+    CHECK(c.ldac_24bit==1);
+    CHECK(dsp_parse_ini("bypass=off\n",&c)==DSP_OK && c.ldac_24bit==1);
+    defaults=c;
+    CHECK(dsp_parse_ini("ldac_24bit = 0\n",&c)==DSP_OK && c.ldac_24bit==0);
+    CHECK(dsp_config_validate(&c)==DSP_OK && !dsp_config_equal(&c,&defaults));
+    CHECK(dsp_parse_ini("ldac_24bit = 1\n",&c)==DSP_OK && c.ldac_24bit==1);
+    CHECK(dsp_config_validate(&c)==DSP_OK && dsp_config_equal(&c,&defaults));
+    CHECK(dsp_parse_ini("ldac_24bit = 2\n",&c)==DSP_ERROR);
+    c.ldac_24bit=2;
+    CHECK(dsp_config_validate(&c)==DSP_ERROR);
+    return 0;
+}
+
 static int tuning(void) {
     static const char *const keys[]={"TuNiNg=OfF", "tuning=WM1a", "tuning=wM1Z", "tuning=DmPz1"};
     static const double bass_db[]={0.0, 0.8, 1.3, 1.0};
@@ -487,6 +503,7 @@ static int a2dp_bt(void) {
     static const char path[]="custom_dsp_bt_test.ini";
     static struct mock_bt_state sink;
     static uint8_t input[UINT16_MAX-3], expected[sizeof(input)];
+    static uint8_t input_s32[6144*8], expected_s32[sizeof(input_s32)];
     dsp_engine *reference;
     dsp_config c;
     FILE *f;
@@ -559,6 +576,19 @@ static int a2dp_bt(void) {
     sink.result=-7;
     CHECK(BtMwAvSrcRequestSendData(sizeof(input),input)==-7);
     CHECK(sink.sends==1 && sink.length==8192);
+
+    for (i=0;i<sizeof(input_s32);i+=8) {
+        put32(input_s32+i,0x23456789u);
+        put32(input_s32+i+4,0xcba98765u);
+    }
+    reference=dsp_create(96000); CHECK(reference);
+    CHECK(dsp_set_config(reference,&c)==DSP_OK);
+    CHECK(dsp_process(reference,DSP_S32_LE,input_s32,expected_s32,sizeof(input_s32)/8)==DSP_OK);
+    dsp_destroy(reference);
+    CHECK(dsp_a2dp_write(DSP_S32_LE,96000,input_s32,sink.written,sizeof(input_s32)/8)==DSP_OK);
+    i=sizeof(input_s32)-8;
+    CHECK(memcmp(sink.written+i,expected_s32+i,8)==0);
+    CHECK(memcmp(sink.written+i,input_s32+i,8)!=0);
 
 #ifdef __linux__
     f=fopen("custom_dsp_bt_test.next","wb"); CHECK(f);
@@ -1295,6 +1325,7 @@ static void srconv_bench(void)
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=usb_to_bt_ini();
+    if (!result) result=ldac_24bit_ini();
     if (!result) result=presets();
     if (!result) result=tuning();
     if (!result) result=sony_eq10();
@@ -1309,7 +1340,10 @@ int main(void) {
     if (!result) result=chain_json();
     if (!result) result=sony_system_dsp();
 #if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
-    if (!result) result=srconv_soxr();
+    if (!result) {
+        result=srconv_soxr();
+        if (!result) puts("custom DSP libsoxr HQ/VHQ: PASS");
+    }
 #endif
 #ifdef DSP_TEST_ALSA_HOOK
     if (!result) result=wired_alsa();

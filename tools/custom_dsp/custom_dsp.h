@@ -69,6 +69,7 @@ typedef struct {
     dsp_resampler_mode resampler;
     dsp_resampler_phase resampler_phase;
     int usb_to_bt;
+    int ldac_24bit;
 } dsp_config;
 
 typedef struct dsp_engine dsp_engine;

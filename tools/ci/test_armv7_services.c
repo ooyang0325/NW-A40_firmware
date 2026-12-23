@@ -48,6 +48,70 @@ static int active_report(const char *file)
     return active;
 }
 
+static int test_ldac(const char *config_path, struct mock_bt_state *bt, int (*send)(uint16_t, uint8_t *))
+{
+    uint32_t param[5] = {0, 0, 0, 0, 4};
+    int32_t pcm[] = {INT32_MIN, INT32_MAX, -32769, 32768};
+    int16_t expected[] = {INT16_MIN, INT16_MAX, -1, 1};
+    int cap = 0, i;
+    int (*collect)(void *);
+    int (*add)(void *, int);
+    int (*set_param)(void *, const void *);
+    int (*encoder_init)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    void (*set_wlength)(uint8_t);
+    void (*notify)(void *, uint32_t, uint32_t, uint32_t, uint8_t);
+    const uint8_t *wlength;
+    void *blueangel;
+    FILE *config;
+
+    load_local("libaudiohal-a2dpsnksingletrack.so");
+    blueangel = load_local("libbluetooth.blueangel.so");
+    load_symbol(blueangel, "mock_wlength", &wlength);
+    load_symbol(RTLD_DEFAULT, COLLECT_A2DP_CAP, &collect);
+    load_symbol(RTLD_DEFAULT, ADD_INT_BUFFER_CAP, &add);
+    load_symbol(RTLD_DEFAULT, SET_A2DP_PARAM, &set_param);
+    load_symbol(RTLD_DEFAULT, "btmtk_a2dp_stream_data_ldac_encoder_init", &encoder_init);
+    load_symbol(RTLD_DEFAULT, "btmtk_a2dp_ldac_set_ldac_wlength", &set_wlength);
+    load_symbol(RTLD_DEFAULT, NOTIFY_BT_STATUS, &notify);
+
+    errno = EAGAIN;
+    CHECK(collect(&cap) == 0 && cap == 4 && errno == EAGAIN);
+    CHECK(add(&cap, 2) == 0 && cap == 2 && errno == EAGAIN);
+    CHECK(encoder_init(1, 2, 3, 4, 5, 2, 679, 8) == 4);
+    set_wlength(2);
+    CHECK(*wlength == 4);
+    CHECK(set_param(&cap, param) == 0 && errno == EBUSY);
+    notify(NULL, 1, 48000, 2, 0);
+    for (i = 0; i < 80; ++i) {
+        CHECK(send(sizeof(pcm), (uint8_t *)pcm) == 0);
+        if (bt->written_length == sizeof(expected))
+            break;
+        usleep(50000);
+    }
+    CHECK(i < 80 && !memcmp(bt->written, expected, sizeof(expected)));
+
+    notify(NULL, 5, 48000, 2, 0);
+    CHECK(send(sizeof(pcm), (uint8_t *)pcm) == 0);
+    CHECK(bt->written_length == sizeof(pcm) && !memcmp(bt->written, pcm, sizeof(pcm)));
+    param[4] = 2;
+    CHECK(set_param(NULL, param) < 0);
+    CHECK(encoder_init(1, 2, 3, 4, 5, 2, 679, 8) == 4);
+    config = fopen(config_path, "w");
+    CHECK(config && fputs("[DSP]\nbypass=on\nldac_24bit=0\n", config) >= 0);
+    CHECK(fclose(config) == 0);
+    errno = EAGAIN;
+    CHECK(collect(&cap) == 0 && cap == 2);
+    CHECK(encoder_init(1, 2, 3, 4, 5, 2, 679, 8) == 2);
+    config = fopen(config_path, "w");
+    CHECK(config && fputs("[DSP]\nbypass=on\nldac_24bit=1\n", config) >= 0);
+    CHECK(fclose(config) == 0);
+    CHECK(set_param(&cap, param) == 0);
+    CHECK(encoder_init(1, 2, 3, 4, 5, 2, 679, 8) == 2);
+    set_wlength(2);
+    CHECK(*wlength == 2);
+    return 0;
+}
+
 int main(void)
 {
     const void *forwarded = NULL;
@@ -96,7 +160,7 @@ int main(void)
     set_rules(received, rules);
     CHECK(memcmp(received, rules, sizeof(rules)) == 0);
     CHECK(config_path && (config = fopen(config_path, "w")));
-    CHECK(fputs("[DSP]\nusb_to_bt=0\n", config) >= 0);
+    CHECK(fputs("[DSP]\nusb_to_bt=0\nbypass=on\n", config) >= 0);
     CHECK(fclose(config) == 0);
     rules[UAC_HOST] = 1;
     set_rules(received, rules);
@@ -123,6 +187,7 @@ int main(void)
     }
     CHECK(bt.sends && bt.written_length == sizeof(pcm));
     CHECK(i < 80);
+    CHECK(test_ldac(config_path, &bt, bt_send) == 0);
     puts("ARMv7 preload service integration: PASS");
     return 0;
 }

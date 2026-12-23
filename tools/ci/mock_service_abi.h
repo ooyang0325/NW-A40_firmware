@@ -6,6 +6,10 @@
 #define SET_RULES "_ZN3pst8services8funcarch7connmgr14ConnMgrService20SetDeviceHandleRulesERNS1_17DeviceHandleRulesE"
 #define SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define UPDATE_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb"
+#define COLLECT_A2DP_CAP "_ZN3pst8audiohal18AudioHalOutA2dpSnk23CollectOutputCapabilityEv"
+#define ADD_INT_BUFFER_CAP "_ZN3pst8audiohal16OutputCapability29AddBytesOfIntBufferCapabilityENS_8services5sound16BytesOfIntBufferE"
+#define SET_A2DP_PARAM "_ZN3pst8audiohal18AudioHalOutA2dpSnk14SetOutputParamERKNS0_13AudioHalParamE"
+#define NOTIFY_BT_STATUS "_ZN2bt26BtAvSrcComponentIfReceiver17NotifySoundStatusE15btmw_av_codec_tj17btmw_av_channel_tb"
 
 enum { RULE_COUNT = 12, A2DP_SINK = 5, UAC_HOST = 7 };
 enum { EQ10_ENABLE_OFFSET = 0x129, EQ10_GAIN_OFFSET = 0x158, EQ10_BANDS = 10 };
