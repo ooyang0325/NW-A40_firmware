@@ -132,6 +132,7 @@ class TestWrapperScript(unittest.TestCase):
                 encoding="utf-8",
                 newline="\n",
             )
+            self.real_bin.chmod(0o755)
 
     def tearDown(self) -> None:
         if self.sandbox.exists():
