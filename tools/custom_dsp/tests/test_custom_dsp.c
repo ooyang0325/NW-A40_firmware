@@ -1221,8 +1221,8 @@ static int srconv_split_phase(void)
     {
         struct srconv_state pre = s, main_stage = s;
         pre.mode = 1; main_stage.mode = 1;
-        pre.up = 1; pre.down = 2; pre.phase = 0;
-        main_stage.up = 1; main_stage.down = 2; main_stage.phase = 0;
+        pre.up = 1; pre.down = 2; pre.phase = 0; pre.half_length = 4;
+        main_stage.up = 1; main_stage.down = 2; main_stage.phase = 0; main_stage.half_length = 4;
         pre.input_rate = 192000; pre.output_rate = 96000;
         main_stage.input_rate = 192000; main_stage.output_rate = 96000;
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
