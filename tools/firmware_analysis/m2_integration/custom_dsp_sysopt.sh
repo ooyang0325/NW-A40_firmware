@@ -16,12 +16,30 @@ fi
 mkdir "$LOCK_DIR" 2>/dev/null || exit 0
 
 # #2: Offload display/GPU/MMC/touch IRQs to CPU1, leaving audio I2S/I2C & BTIF DMA (103,104) on CPU0.
-for irq in 184 186 187 188 193 202 212 72 163; do
-    aff="${SYSOPT_ROOT}/proc/irq/${irq}/smp_affinity"
-    if [ -w "$aff" ]; then
-        printf '2\n' > "$aff" 2>/dev/null || true
-    fi
-done
+offload_irqs() {
+    for irq in 184 186 187 188 193 202 212 72 163; do
+        aff="${SYSOPT_ROOT}/proc/irq/${irq}/smp_affinity"
+        if [ -w "$aff" ]; then
+            printf '2\n' > "$aff" 2>/dev/null || true
+        fi
+    done
+}
+
+# Tune MT8590 hotplug cpufreq governor for snappier touch/scroll ramp-up without forcing max freq at idle.
+tune_cpufreq_ui() {
+    hdir="${SYSOPT_ROOT}/sys/devices/system/cpu/cpufreq/hotplug"
+    [ -d "$hdir" ] || return 0
+    for pair in "up_threshold:40" "cpu_up_threshold:50" "sampling_down_factor:6"; do
+        node="${hdir}/${pair%%:*}"
+        val="${pair#*:}"
+        if [ -w "$node" ]; then
+            printf '%s\n' "$val" > "$node" 2>/dev/null || true
+        fi
+    done
+}
+
+offload_irqs
+tune_cpufreq_ui
 
 # #11: Reduce kernel printk console noise.
 printk_file="${SYSOPT_ROOT}/proc/sys/kernel/printk"
@@ -64,24 +82,51 @@ promote_rt() {
     done
 }
 
+renice_ui() {
+    for pid in $(busybox pidof HgrmMediaPlayerApp 2>/dev/null || true); do
+        if [ -d "${SYSOPT_ROOT}/proc/${pid}/task" ]; then
+            for tdir in "${SYSOPT_ROOT}/proc/${pid}/task/"*; do
+                [ -e "$tdir" ] || continue
+                tid="${tdir##*/}"
+                comm=$(cat "${tdir}/comm" 2>/dev/null || true)
+                case "$comm" in
+                    HgrmMediaPlayer|QSGRenderThread)
+                        busybox renice -12 "$tid" >/dev/null 2>&1 || true
+                        ;;
+                esac
+            done
+        else
+            busybox renice -12 "$pid" >/dev/null 2>&1 || true
+        fi
+    done
+}
+
 tune_mmc_queue
 
-# #1: Detached delayed promotion of Audio/BT RT threads + exfatfuse renice + mmcblk1 re-tune.
+# #1: Detached delayed promotion of Audio/BT RT threads + UI/exfatfuse renice + mmcblk1/cpufreq re-tune.
 (
     sleep "$DELAY_SEC"
     if [ -e "$KILL_CONTENTS" ] || [ -e "$KILL_DATA" ]; then
         exit 0
     fi
     tune_mmc_queue
+    offload_irqs
+    tune_cpufreq_ui
     if command -v busybox >/dev/null 2>&1; then
         promote_rt SoundServiceFw 50
         promote_rt BtTransmitterService 45
         promote_rt BtCommonService 45
         promote_rt mtkbt 45
         promote_rt btif_rxd 55
+        renice_ui
         for pid in $(busybox pidof exfatfuse 2>/dev/null || true); do
-            busybox renice -5 "$pid" >/dev/null 2>&1 || busybox renice -n -5 "$pid" >/dev/null 2>&1 || true
+            busybox renice -5 "$pid" >/dev/null 2>&1 || true
         done
+        if [ "$DELAY_SEC" -gt 0 ] 2>/dev/null; then
+            sleep "$DELAY_SEC"
+            renice_ui
+            offload_irqs
+        fi
     fi
 ) </dev/null >/dev/null 2>&1 &
 

@@ -18,11 +18,13 @@ Item {
         color: !config.ready ? "#777777" : touch.pressed || quick.activeFocus ? "#ffffff" :
                quick.bypassed ? "#999999" : "#e4e4e4"
         font { pixelSize: 14; weight: Font.DemiBold }
+        scale: touch.pressed ? 0.90 : 1.0
+        Behavior on scale { NumberAnimation { duration: touch.pressed ? 45 : 140; easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: touch
         anchors.fill: parent
         onClicked: config.toggle("bypass", false)
     }
-    DspConfig { id: config; polling: quick.visible }
+    DspConfig { id: config; polling: quick.visible; pollInterval: 2500 }
 }

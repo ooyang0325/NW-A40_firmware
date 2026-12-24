@@ -1450,7 +1450,7 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
     def test_version_is_250(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.61")
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.62")
 
     def test_deploy_pushes_and_removes_liboggopusvfs(self) -> None:
         with TemporaryDirectory(prefix=".vfs-deploy-", dir=M2_DIR) as scratch:
@@ -1548,6 +1548,31 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertNotIn("=>", qml)
         self.assertNotRegex(qml, r"\b(const|let)\s+")
         self.assertNotIn("?.", qml)
+
+    def test_ui_fluid_motion_and_atlas_tuning(self) -> None:
+        panel = (M2_DIR / "ui" / "CustomDspPanel.qml").read_text(encoding="utf-8")
+        cfg = (M2_DIR / "ui" / "DspConfig.qml").read_text(encoding="utf-8")
+        btn = (M2_DIR / "ui" / "DspButton.qml").read_text(encoding="utf-8")
+        wrapper = WRAPPER_SH.read_text(encoding="utf-8")
+        sysopt = SYSOPT_SH.read_text(encoding="utf-8")
+
+        for token in (
+            "Easing.OutQuint",
+            "Easing.OutQuart",
+            "Easing.OutCubic",
+            "Flickable.DragAndOvershootBounds",
+            "maximumFlickVelocity: 6500",
+            "id: presetsLoader",
+            "id: chainLoader",
+            "id: sheet",
+        ):
+            self.assertIn(token, panel)
+        self.assertIn("property int pollInterval:", cfg)
+        self.assertIn("cachedMap", cfg)
+        self.assertIn("Easing.OutBack", btn)
+        self.assertIn("QSG_ATLAS_WIDTH=2048", wrapper)
+        self.assertIn("tune_cpufreq_ui", sysopt)
+        self.assertIn("renice_ui", sysopt)
 
 
 if __name__ == "__main__":

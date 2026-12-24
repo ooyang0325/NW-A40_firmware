@@ -45,6 +45,7 @@ if [ -z "$dsp_service" ] || [ "$is_app_manager" -eq 1 ]; then
     unset LD_PRELOAD
     if [ "$is_app_manager" -eq 1 ]; then
         export QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1
+        export QSG_ATLAS_WIDTH=2048 QSG_ATLAS_HEIGHT=2048 QSG_ATLAS_SIZE_LIMIT=1024
     fi
     exec "$REAL_BIN" "$@"
 fi

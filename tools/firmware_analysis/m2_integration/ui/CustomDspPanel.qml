@@ -8,10 +8,12 @@ FocusScope {
     property var config
     property bool choosingPreset: false
     property bool showingChain: false
+    property bool dismissing: false
     property var chainData: null
     property var sysDspData: null
     property var srcData: null
     property var vfsCodec: null
+    readonly property bool subviewOpen: choosingPreset || showingChain
     readonly property var sonyStyle: typeof viewstyle === "undefined" ? null : viewstyle
     readonly property string fontFamily: sonyStyle ? sonyStyle.font_family : ""
     readonly property bool canEdit: config.ready
@@ -23,12 +25,18 @@ FocusScope {
     readonly property bool opusOgg: !/^(0|false|off|no)$/i.test(config.value("opus_ogg", "1"))
 
     function goBack() {
+        if (dismissing)
+            return
         if (showingChain)
             showingChain = false
         else if (choosingPreset)
             choosingPreset = false
-        else
-            closed()
+        else {
+            dismissing = true
+            sheetSlide.duration = 220
+            sheetSlide.easing.type = Easing.OutCubic
+            sheet.x = panel.width
+        }
     }
 
     function step(key, current, amount, low, high) {
@@ -127,7 +135,10 @@ FocusScope {
         return { label: name, detail: name + " · " + hz + " Hz / " + fd.toFixed(1) + " dB", on: true }
     }
 
-    Component.onCompleted: forceActiveFocus()
+    Component.onCompleted: {
+        forceActiveFocus()
+        sheet.x = 0
+    }
     Keys.onPressed: {
         if (event.key === Qt.Key_Back || event.key === Qt.Key_Escape) {
             goBack()
@@ -162,13 +173,36 @@ FocusScope {
         onTriggered: panel.refreshChain()
     }
 
-    Rectangle { anchors.fill: parent; color: "black" }
+    Rectangle {
+        anchors.fill: parent
+        color: "black"
+        opacity: Math.max(0, Math.min(0.6, (1.0 - sheet.x / panel.width) * 0.6))
+    }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         preventStealing: true
         onWheel: wheel.accepted = true
     }
+
+    Item {
+        id: sheet
+        width: parent.width
+        height: parent.height
+        x: panel.width
+        Behavior on x {
+            NumberAnimation {
+                id: sheetSlide
+                duration: 280
+                easing.type: Easing.OutQuint
+                onRunningChanged: {
+                    if (!running && panel.dismissing && sheet.x >= panel.width)
+                        panel.closed()
+                }
+            }
+        }
+
+    Rectangle { anchors.fill: parent; color: "black" }
 
     Rectangle {
         id: header
@@ -198,8 +232,12 @@ FocusScope {
             height: 40
             radius: 4
             color: signalPathTouch.pressed ? "#2a2410" : (panel.showingChain ? "#221d0c" : "#18181a")
+            Behavior on color { ColorAnimation { duration: signalPathTouch.pressed ? 40 : 160; easing.type: Easing.OutQuad } }
             border.width: 1
             border.color: panel.showingChain ? "#d4af37" : "#444444"
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutQuad } }
+            scale: signalPathTouch.pressed ? 0.94 : 1.0
+            Behavior on scale { NumberAnimation { duration: signalPathTouch.pressed ? 45 : 150; easing.type: Easing.OutCubic } }
             Accessible.role: Accessible.Button
             Accessible.name: "Signal Path"
             Row {
@@ -243,12 +281,20 @@ FocusScope {
 
     Flickable {
         id: settings
-        anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
-        visible: !panel.choosingPreset && !panel.showingChain
+        x: panel.subviewOpen ? -88 : 0
+        width: parent.width
+        anchors { top: notice.bottom; bottom: parent.bottom }
+        visible: presetsLoader.x > 0 && chainLoader.x > 0
+        opacity: panel.subviewOpen ? 0.45 : 1.0
+        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutQuart } }
+        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutQuad } }
         contentWidth: width
         contentHeight: controls.height
         clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        pressDelay: 0
+        flickDeceleration: 2400
+        maximumFlickVelocity: 6500
+        boundsBehavior: Flickable.DragAndOvershootBounds
 
         Column {
             id: controls
@@ -300,19 +346,43 @@ FocusScope {
                         property var rowData: choices.choice
                         sourceComponent: category
                     }
-                    Row {
+                    Item {
                         width: parent.width
-                        Repeater {
-                            model: choices.choice.names
-                            DspButton {
-                                width: choices.width / choices.choice.names.length
-                                compact: true
-                                text: modelData
-                                selected: choices.value === choices.choice.values[index]
-                                enabled: panel.canEdit
-                                Accessible.name: choices.choice.title + ": " + text
-                                onClicked: config.update(choices.choice.key, choices.choice.values[index])
+                        height: 54
+                        property int selectedIdx: {
+                            for (var i = 0; i < choices.choice.values.length; ++i) {
+                                if (choices.value === choices.choice.values[i])
+                                    return i
                             }
+                            return 0
+                        }
+                        Row {
+                            anchors.fill: parent
+                            Repeater {
+                                model: choices.choice.names
+                                DspButton {
+                                    width: choices.width / choices.choice.names.length
+                                    compact: true
+                                    divider: false
+                                    text: modelData
+                                    selected: choices.value === choices.choice.values[index]
+                                    enabled: panel.canEdit
+                                    Accessible.name: choices.choice.title + ": " + text
+                                    onClicked: config.update(choices.choice.key, choices.choice.values[index])
+                                }
+                            }
+                        }
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                            height: 1; color: "#333333"
+                        }
+                        Rectangle {
+                            height: 2
+                            width: choices.width / choices.choice.names.length
+                            x: parent.selectedIdx * width
+                            anchors.bottom: parent.bottom
+                            color: "#90bec8"
+                            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                         }
                     }
                 }
@@ -445,43 +515,69 @@ FocusScope {
         }
     }
 
-    ListView {
-        id: presets
-        anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
-        visible: panel.choosingPreset && !panel.showingChain
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: [""].concat(config.presets)
-        delegate: DspButton {
-            width: presets.width
-            enabled: panel.canEdit
-            text: modelData || "Inline EQ"
-            selected: modelData ? panel.preset === modelData : panel.preset.toLowerCase() === "none"
-            onClicked: {
-                config.update("preset", modelData || "none")
-                panel.choosingPreset = false
+    Loader {
+        id: presetsLoader
+        x: panel.choosingPreset && !panel.showingChain ? 0 : panel.width
+        width: parent.width
+        anchors { top: notice.bottom; bottom: parent.bottom }
+        visible: x < panel.width
+        active: panel.choosingPreset || visible
+        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutQuart } }
+        sourceComponent: Item {
+            Rectangle { anchors.fill: parent; color: "black" }
+            ListView {
+                id: presets
+                anchors.fill: parent
+                clip: true
+                pressDelay: 0
+                flickDeceleration: 2400
+                maximumFlickVelocity: 6500
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                model: [""].concat(config.presets)
+                delegate: DspButton {
+                    width: presets.width
+                    enabled: panel.canEdit
+                    text: modelData || "Inline EQ"
+                    selected: modelData ? panel.preset === modelData : panel.preset.toLowerCase() === "none"
+                    onClicked: {
+                        config.update("preset", modelData || "none")
+                        panel.choosingPreset = false
+                    }
+                }
+                footer: Text {
+                    x: 20; width: presets.width - 40
+                    height: visible ? implicitHeight + 20 : 0
+                    visible: config.presets.length === 0
+                    verticalAlignment: Text.AlignVCenter
+                    color: "#aaa"
+                    font { family: panel.fontFamily; pixelSize: 18 }
+                    wrapMode: Text.WordWrap
+                    text: "No AutoEQ presets found. Copy .txt files to WALKMAN/DSP."
+                }
             }
-        }
-        footer: Text {
-            x: 20; width: presets.width - 40
-            height: visible ? implicitHeight + 20 : 0
-            visible: config.presets.length === 0
-            verticalAlignment: Text.AlignVCenter
-            color: "#aaa"
-            font { family: panel.fontFamily; pixelSize: 18 }
-            wrapMode: Text.WordWrap
-            text: "No AutoEQ presets found. Copy .txt files to WALKMAN/DSP."
         }
     }
 
-    Flickable {
-        id: chainView
-        anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom }
-        visible: panel.showingChain
-        contentWidth: width
-        contentHeight: chainCol.height + 28
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+    Loader {
+        id: chainLoader
+        x: panel.showingChain ? 0 : panel.width
+        width: parent.width
+        anchors { top: notice.bottom; bottom: parent.bottom }
+        visible: x < panel.width
+        active: panel.showingChain || visible
+        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutQuart } }
+        sourceComponent: Item {
+            Rectangle { anchors.fill: parent; color: "black" }
+            Flickable {
+                id: chainView
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: chainCol.height + 28
+                clip: true
+                pressDelay: 0
+                flickDeceleration: 2400
+                maximumFlickVelocity: 6500
+                boundsBehavior: Flickable.DragAndOvershootBounds
 
         readonly property var live: panel.chainData
         readonly property bool isLive: live !== null && live.active === true
@@ -1011,5 +1107,8 @@ FocusScope {
                 }
             }
         }
+    }
+        }
+    }
     }
 }

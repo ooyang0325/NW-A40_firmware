@@ -15,8 +15,12 @@ Rectangle {
     signal clicked()
 
     implicitHeight: compact ? 54 : 84
-    color: touch.pressed ? "#262626" : "transparent"
+    color: touch.pressed ? "#2a2a2e" : "transparent"
+    Behavior on color { ColorAnimation { duration: touch.pressed ? 35 : 160; easing.type: Easing.OutQuad } }
     opacity: enabled ? 1 : 0.55
+    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+    scale: compact && touch.pressed ? 0.96 : 1.0
+    Behavior on scale { NumberAnimation { duration: touch.pressed ? 50 : 150; easing.type: Easing.OutCubic } }
 
     Accessible.role: switchRow ? Accessible.CheckBox : Accessible.Button
     Accessible.name: detail ? text + ", " + detail : text
@@ -83,7 +87,7 @@ Rectangle {
                 width: 40; height: 40
                 source: !button.switchRow ? "" : !button.enabled ? "qrc:/switch_default_thumb_disable.png" :
                         button.selected ? "qrc:/switch_default_thumb_on.png" : "qrc:/switch_default_thumb_off.png"
-                Behavior on x { NumberAnimation { duration: 100 } }
+                Behavior on x { NumberAnimation { duration: 190; easing.type: Easing.OutBack; easing.overshoot: 0.85 } }
             }
         }
     }

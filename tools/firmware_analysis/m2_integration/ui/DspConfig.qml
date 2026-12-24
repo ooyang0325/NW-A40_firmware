@@ -4,12 +4,15 @@ Item {
     id: config
 
     property bool polling: true
+    property int pollInterval: 2000
     property bool ready: false
     property bool busy: false
     property bool reading: false
     property int revision: 0
     property string error: ""
     property string sourceText: ""
+    property string cachedText: ""
+    property var cachedMap: ({})
     property var presets: []
     property var pending: []
     property string settledText: ""
@@ -36,11 +39,25 @@ Item {
     }
 
     function value(key, fallback) {
-        var lines = sourceText.split("\n")
-        for (var i = lines.length - 1; i >= 0; --i) {
-            var parts = lineParts(lines[i])
-            if (parts && parts[1].toLowerCase() === key)
-                return parts[2].trim()
+        if (typeof cachedText !== "undefined" && typeof cachedMap !== "undefined") {
+            if (cachedText !== sourceText) {
+                var map = {}
+                var lines = sourceText.split("\n")
+                for (var i = 0; i < lines.length; ++i) {
+                    var parts = lineParts(lines[i])
+                    if (parts)
+                        map[parts[1].toLowerCase()] = parts[2].trim()
+                }
+                cachedMap = map
+                cachedText = sourceText
+            }
+            return cachedMap.hasOwnProperty(key) ? cachedMap[key] : fallback
+        }
+        var rawLines = sourceText.split("\n")
+        for (var j = rawLines.length - 1; j >= 0; --j) {
+            var p = lineParts(rawLines[j])
+            if (p && p[1].toLowerCase() === key)
+                return p[2].trim()
         }
         return fallback
     }
@@ -187,7 +204,7 @@ Item {
     Timer { id: settle; interval: 300 }
 
     Timer {
-        interval: 800
+        interval: config.pollInterval
         running: config.polling && !config.busy && !settle.running
         repeat: true
         triggeredOnStart: true

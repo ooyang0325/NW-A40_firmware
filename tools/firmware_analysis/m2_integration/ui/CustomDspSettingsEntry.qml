@@ -22,7 +22,7 @@ DspButton {
     }
     onVisibleChanged: if (!visible) overlayHost = null
 
-    DspConfig { id: settings; polling: entry.visible }
+    DspConfig { id: settings; polling: entry.visible; pollInterval: entry.overlayHost !== null ? 1200 : 2500 }
     Loader {
         parent: entry.overlayHost ? entry.overlayHost : entry
         anchors.fill: parent
