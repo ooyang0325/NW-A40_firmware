@@ -26,9 +26,9 @@
 static uint64_t last_rates;
 static long long last_conversion_ms;
 static int last_settings;
-static const struct srconv_state *prev_stage_state;
-static int32_t prev_stage_in, prev_stage_out;
-static long long prev_stage_ms;
+static const struct srconv_state *cur_stage_state, *other_stage_state;
+static int32_t cur_stage_in, cur_stage_out, other_stage_in, other_stage_out;
+static long long cur_stage_ms, other_stage_ms;
 
 void srconv_get_chain_stats(int *in_rate, int *out_rate, long long *last_ms, int *settings)
 {
@@ -507,26 +507,31 @@ int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
     if (result==0 && (frames>0 || *produced>0) && s->input_rate>0 && s->output_rate>0) {
         int32_t in_rate=s->input_rate, out_rate=s->output_rate;
         long long now=dsp_chain_now_ms();
-        int chained=prev_stage_state && prev_stage_state!=s &&
-                    now>=prev_stage_ms && now-prev_stage_ms<200;
-        int skip_pre=0;
+        int chained, skip_pre=0;
+        if (s!=cur_stage_state) {
+            other_stage_state=cur_stage_state;
+            other_stage_in=cur_stage_in;
+            other_stage_out=cur_stage_out;
+            other_stage_ms=cur_stage_ms;
+            cur_stage_state=s;
+        }
+        cur_stage_in=s->input_rate;
+        cur_stage_out=s->output_rate;
+        cur_stage_ms=now;
+        chained=other_stage_state && now>=other_stage_ms && now-other_stage_ms<200;
         if (chained) {
             /* SingleTrackResampler runs halved 8fs->4fs Pre-SRConv then 4fs->BT Main SRConv. */
-            if (prev_stage_in==192000 && prev_stage_out==96000 &&
+            if (other_stage_in==192000 && other_stage_out==96000 &&
                 in_rate==192000 && out_rate<192000)
                 in_rate=384000;
-            else if (prev_stage_in==176400 && prev_stage_out==88200 &&
+            else if (other_stage_in==176400 && other_stage_out==88200 &&
                      in_rate==176400 && out_rate<176400)
                 in_rate=352800;
             else if (((in_rate==192000 && out_rate==96000) ||
                       (in_rate==176400 && out_rate==88200)) &&
-                     prev_stage_in==in_rate && prev_stage_out<out_rate)
+                     other_stage_in==in_rate && other_stage_out<out_rate)
                 skip_pre=1;
         }
-        prev_stage_state=s;
-        prev_stage_in=s->input_rate;
-        prev_stage_out=s->output_rate;
-        prev_stage_ms=now;
         if (!skip_pre) {
             uint64_t rates=((uint64_t)(uint32_t)in_rate<<32)|(uint32_t)out_rate;
             __atomic_store_n(&last_rates,rates,__ATOMIC_RELAXED);

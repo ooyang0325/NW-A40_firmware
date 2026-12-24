@@ -1226,21 +1226,29 @@ static int srconv_split_phase(void)
         pre.input_rate = 192000; pre.output_rate = 96000;
         main_stage.input_rate = 192000; main_stage.output_rate = 96000;
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
         CHECK(input_rate == 384000 && output_rate == 96000);
         main_stage.output_rate = 48000;
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
         CHECK(input_rate == 384000 && output_rate == 48000);
-        /* Next block's Pre-SRConv must not clobber 384000->48000 with 192000->96000. */
+        /* Next block's Pre-SRConv chunks must not clobber 384000->48000 with 192000->96000. */
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
         srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
         CHECK(input_rate == 384000 && output_rate == 48000);
         pre.input_rate = 176400; pre.output_rate = 88200;
         main_stage.input_rate = 176400; main_stage.output_rate = 88200;
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
         srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
         CHECK(input_rate == 352800 && output_rate == 88200);
