@@ -1,5 +1,8 @@
 #include "srconv_neon.h"
 #include "chain_telemetry.h"
+#ifndef DSP_TEST_SRCONV_STANDALONE
+#include "dsp_internal.h"
+#endif
 
 #include <stddef.h>
 #include <string.h>
@@ -16,9 +19,6 @@
 #endif
 
 #ifdef HAVE_LIBSOXR
-#ifndef DSP_TEST_SRCONV_STANDALONE
-#include "dsp_internal.h"
-#endif
 #include <pthread.h>
 #include <soxr.h>
 #endif
