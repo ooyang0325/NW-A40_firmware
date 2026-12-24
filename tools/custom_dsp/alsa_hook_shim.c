@@ -1124,19 +1124,28 @@ void dsp_hook_publish_src(int in_rate, int out_rate, int settings, long long now
     errno=saved_errno;
 }
 
+static int parse_u64_field(const char **p, char sep, long long *out) {
+    const char *s=*p;
+    long long v=0;
+    if (*s<'0' || *s>'9') return 0;
+    while (*s>='0' && *s<='9') {
+        if (v>900000000000000000LL) return 0;
+        v=v*10+(*s++-'0');
+    }
+    if (sep ? (*s!=sep) : (*s!='\n' && *s!=0)) return 0;
+    *p=sep ? s+1 : s;
+    *out=v;
+    return 1;
+}
+
 static int read_external_src(int *in_rate, int *out_rate, int *settings, long long *last_ms) {
-    char text[64], *end=NULL;
-    long in_r, out_r, set;
-    long long ms;
+    char text[64];
+    const char *p=text;
+    long long in_r=0, out_r=0, set=0, ms=0;
     if (!read_snapshot(SRC_STATE_FILE,text,sizeof(text))) return 0;
-    in_r=strtol(text,&end,10);
-    if (!end || *end!=' ') return 0;
-    out_r=strtol(end+1,&end,10);
-    if (!end || *end!=' ') return 0;
-    set=strtol(end+1,&end,10);
-    if (!end || *end!=' ') return 0;
-    ms=strtoll(end+1,&end,10);
-    if (!end || (*end!='\n' && *end!=0) || in_r<=0 || out_r<=0 || ms<=0)
+    if (!parse_u64_field(&p,' ',&in_r) || !parse_u64_field(&p,' ',&out_r) ||
+        !parse_u64_field(&p,' ',&set) || !parse_u64_field(&p,0,&ms) ||
+        in_r<=0 || out_r<=0 || ms<=0)
         return 0;
     *in_rate=(int)in_r;
     *out_rate=(int)out_r;
