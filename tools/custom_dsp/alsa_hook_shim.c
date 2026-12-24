@@ -223,9 +223,13 @@ static connmgr_set_rules_fn resolve_connmgr_sym(void **handle) {
 static int read_feature_switch(int (*read_switch)(const char *,int *)) {
     const char *path=getenv("CUSTOM_DSP_CONFIG");
     int enabled=1;
-    if ((!path || !*path || read_switch(path,&enabled)!=DSP_OK) &&
-        read_switch(DSP_CONTENTS_DIR "/custom_dsp.ini",&enabled)!=DSP_OK)
-        (void)read_switch(DSP_DATA_DIR "/custom_dsp.ini",&enabled);
+    /* Prefer the live /contents INI whenever mounted (matches dsp_config_watch & DspConfig.qml),
+       since early-boot CUSTOM_DSP_CONFIG may have fallen back to /data before /contents mounted. */
+    if (read_switch(DSP_CONTENTS_DIR "/custom_dsp.ini",&enabled)==DSP_OK)
+        return enabled;
+    if (path && *path && read_switch(path,&enabled)==DSP_OK)
+        return enabled;
+    (void)read_switch(DSP_DATA_DIR "/custom_dsp.ini",&enabled);
     return enabled;
 }
 
