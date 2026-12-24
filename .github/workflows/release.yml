@@ -125,7 +125,7 @@ jobs:
         run: |
           make -C "$VFS" armv7-hf ARM_CC=arm-linux-gnueabihf-gcc CODECS_DIR="$HOME/.cache/ogg-opus-vorbis-armv7hf"
           /usr/bin/python3 "$DSP/tests/verify_arm_abi.py" ../ogg_opus_vfs/libOggOpusVfs.so
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dsp-armv7hf
           path: |
@@ -202,7 +202,7 @@ jobs:
           python3 -B "$M2/release_leak_scan.py" --target "release-assets/$zipfile"
           python3 -B "$M2/release_leak_scan.py" --target "release-assets/$tarfile"
           (cd release-assets && sha256sum -- "$zipfile" "$tarfile" > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle
           path: release-assets/
