@@ -1457,7 +1457,7 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
     def test_version_is_250(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.65")
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.66")
 
     def test_deploy_pushes_and_removes_liboggopusvfs(self) -> None:
         with TemporaryDirectory(prefix=".vfs-deploy-", dir=M2_DIR) as scratch:
