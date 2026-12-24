@@ -100,6 +100,8 @@ def _run_msc_adb_action(adb: Optional[Path], action: str) -> int:
         return 1
     print("已送出更新指令！Walkman 將自動重開機並執行設定...")
     if action == "enable" and adb is not None:
+        import time
+        time.sleep(5)
         if not _wait_for_adb(adb, 90):
             print("[錯誤] 等待 ADB 逾時。請確認裝置已完成開機並重新插拔 USB。", file=sys.stderr)
             return 1
