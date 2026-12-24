@@ -246,7 +246,7 @@ python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --rollback
 ```
 
-> **Windows 捷徑**：從 GitHub Release 解壓 Portable ZIP 後，可直接雙擊 `tools\firmware_analysis\m2_integration\launchers\` 內的 `install_custom_dsp.bat`、`status_custom_dsp.bat` 與 `rollback_custom_dsp.bat`。
+> **Windows 一鍵安裝**：直接從 GitHub Release 下載單檔 `NW-A40-Custom-DSP-Installer-v2.64-win-x64.exe`（內建 Python 執行環境與官方 ADB，免裝任何相依套件），雙擊後按 `Enter` 即可一鍵安裝／更新，並整合狀態檢查、ARM 測試與完整移除還原功能。Linux / macOS 解壓 `.tar.gz` 後執行根目錄 `./install.sh`。
 
 ### AutoEQ `.txt` 預設集與熱重載
 

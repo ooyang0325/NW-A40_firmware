@@ -16,8 +16,13 @@ from uuid import uuid4
 
 from patch_m2_dsp_ui import patch_player
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parents[2]
+_FROZEN_ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS") else None
+if _FROZEN_ROOT is not None:
+    REPO_ROOT = _FROZEN_ROOT
+    SCRIPT_DIR = REPO_ROOT / "tools" / "firmware_analysis" / "m2_integration"
+else:
+    SCRIPT_DIR = Path(__file__).resolve().parent
+    REPO_ROOT = SCRIPT_DIR.parents[2]
 V221_DIR = SCRIPT_DIR.parent / "m1_v221_ui_bt"
 if str(V221_DIR) not in sys.path:
     sys.path.insert(0, str(V221_DIR))

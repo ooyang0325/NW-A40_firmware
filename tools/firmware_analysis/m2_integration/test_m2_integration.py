@@ -1596,6 +1596,19 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             deploy_m2_adb.patch_sound_service_384k(bytes(bad))
 
+    def test_oneclick_installer_version_and_cli_dispatch(self) -> None:
+        import io
+        import contextlib
+        import oneclick_installer
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = oneclick_installer.main(["--version"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(buf.getvalue().strip(), (M2_DIR / "VERSION").read_text(encoding="ascii").strip())
+        self.assertTrue((M2_DIR / "launchers" / "install.sh").is_file())
+        self.assertNotIn(b"\r\n", (M2_DIR / "launchers" / "install.sh").read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()
