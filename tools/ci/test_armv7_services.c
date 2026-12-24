@@ -99,9 +99,15 @@ static int test_ldac(const char *config_path, struct mock_bt_state *bt, int (*se
     config = fopen(config_path, "w");
     CHECK(config && fputs("[DSP]\nbypass=on\nldac_24bit=0\n", config) >= 0);
     CHECK(fclose(config) == 0);
+    /* Mid-stream config toggle must NOT downconvert while encoder is still at wlength=4. */
+    CHECK(send(sizeof(pcm), (uint8_t *)pcm) == 0);
+    CHECK(bt->written_length == sizeof(pcm) && !memcmp(bt->written, pcm, sizeof(pcm)));
     errno = EAGAIN;
     CHECK(collect(&cap) == 0 && cap == 2);
     CHECK(encoder_init(1, 2, 3, 4, 5, 2, 679, 8) == 2);
+    /* Once encoder re-initializes at wlength=2 while input is S32, downconvert to S16. */
+    CHECK(send(sizeof(pcm), (uint8_t *)pcm) == 0);
+    CHECK(bt->written_length == sizeof(expected) && !memcmp(bt->written, expected, sizeof(expected)));
     config = fopen(config_path, "w");
     CHECK(config && fputs("[DSP]\nbypass=on\nldac_24bit=1\n", config) >= 0);
     CHECK(fclose(config) == 0);

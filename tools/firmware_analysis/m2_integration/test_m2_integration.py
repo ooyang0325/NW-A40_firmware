@@ -623,6 +623,13 @@ assert.equal(sourceText, second);
 assert.equal(busy, false);
 refresh();
 assert.equal(requests.length, 0); // Keep the poll paused until writes settle.
+// Keys containing digits (e.g. ldac_24bit) must parse, toggle, and deduplicate cleanly.
+sourceText = "bypass=off\\nldac_24bit=0\\nldac_24bit=0\\n";
+assert.equal(value("ldac_24bit", "1"), "0");
+const healed = edit(sourceText, "ldac_24bit", "1");
+assert.equal(healed, "bypass=off\\nldac_24bit=1\\n");
+sourceText = healed;
+assert.equal(value("ldac_24bit", "0"), "1");
 """
         proc = subprocess.run(["node", "-"], input=functions + checks, text=True, capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -1450,7 +1457,7 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertRegex(ini, r"(?m)^resampler_phase=linear$")
 
     def test_version_is_250(self) -> None:
-        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.62")
+        self.assertEqual((M2_DIR / "VERSION").read_text(encoding="utf-8").strip(), "2.63")
 
     def test_deploy_pushes_and_removes_liboggopusvfs(self) -> None:
         with TemporaryDirectory(prefix=".vfs-deploy-", dir=M2_DIR) as scratch:

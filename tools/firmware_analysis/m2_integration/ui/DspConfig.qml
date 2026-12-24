@@ -35,7 +35,7 @@ Item {
     }
 
     function lineParts(line) {
-        return /^\s*([a-z_]+)\s*[=:]\s*([^#;]*)/i.exec(line)
+        return /^\s*([a-z0-9_]+)\s*[=:]\s*([^#;]*)/i.exec(line)
     }
 
     function value(key, fallback) {
@@ -69,20 +69,25 @@ Item {
     function edit(text, key, value) {
         var eol = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n"
         var lines = text.split(/\r?\n/)
+        var out = []
         var found = false
         for (var i = 0; i < lines.length; ++i) {
             var parts = lineParts(lines[i])
             if (parts && parts[1].toLowerCase() === key) {
-                var previous = lines[i]
-                var comment = previous.substr(parts[0].length)
-                lines[i] = key + "=" + value + (comment ? " " + comment : "")
-                found = true
+                if (!found) {
+                    var previous = lines[i]
+                    var comment = previous.substr(parts[0].length)
+                    out.push(key + "=" + value + (comment ? " " + comment : ""))
+                    found = true
+                }
+            } else {
+                out.push(lines[i])
             }
         }
         if (!found)
             return text + (text && text.charAt(text.length - 1) !== "\n" ? eol : "") +
                    key + "=" + value + eol
-        return lines.join(eol)
+        return out.join(eol)
     }
 
     function readActive(done) {

@@ -583,7 +583,7 @@ static pthread_mutex_t bt_info_lock=PTHREAD_MUTEX_INITIALIZER;
 static bt_notify_fn real_bt_notify;
 static uint32_t bt_info_rate, bt_info_channels, bt_info_codec, bt_info_flag;
 static uint32_t bt_info_codec_atomic;
-static int bt_input_bits=16, bt_ldac_24bit_enabled=1;
+static int bt_input_bits=16, bt_ldac_encoder_s32=0;
 static uint32_t bt_packets;
 static chain_pcm bt_pcm={.format=DSP_CHAIN_UNKNOWN,.route=DSP_CHAIN_BT};
 static dsp_engine *bt_report_engine;
@@ -610,9 +610,10 @@ static void *resolve_blueangel(void *target, const char *symbol) {
 static uint32_t ldac_encoder_wlength(uint32_t wlength) {
     int enabled=read_ldac_24bit_enabled();
     int bits=read_bt_input_bits();
-    __atomic_store_n(&bt_ldac_24bit_enabled,enabled,__ATOMIC_RELAXED);
+    uint32_t chosen=(enabled && bits!=16) ? 4u : wlength;
+    __atomic_store_n(&bt_ldac_encoder_s32,chosen==4u,__ATOMIC_RELEASE);
     __atomic_store_n(&bt_input_bits,bits==32 ? 32 : 16,__ATOMIC_RELEASE);
-    return enabled && bits!=16 ? 4 : wlength;
+    return chosen;
 }
 
 int btmtk_a2dp_stream_data_ldac_encoder_init(uint32_t a1,uint32_t a2,uint32_t a3,
@@ -695,7 +696,6 @@ static void *bt_info_loop(void *unused) {
         uint32_t r, c, k, f;
         dsp_chain_signal signal={0};
         int active;
-        __atomic_store_n(&bt_ldac_24bit_enabled,read_ldac_24bit_enabled(),__ATOMIC_RELAXED);
         if (packets!=last_packets) quiet=0;
         else if (quiet<2) ++quiet;
         last_packets=packets;
@@ -846,7 +846,6 @@ int BtMwAvSrcRequestSetSoundStatus(uint32_t sample_rate, uint32_t channels, uint
 #ifdef __linux__
     if (status) {
         int saved_errno=errno;
-        __atomic_store_n(&bt_ldac_24bit_enabled,read_ldac_24bit_enabled(),__ATOMIC_RELAXED);
         update_bt_input_bits();
         errno=saved_errno;
     }
@@ -933,7 +932,7 @@ int BtMwAvSrcRequestSendData(uint16_t length, uint8_t *data) {
         uint32_t codec=__atomic_load_n(&bt_info_codec_atomic,__ATOMIC_RELAXED);
         if (input_bits==32 && data && channels==2 && length>=8 && (length&7u)==0)
             return send_bt_s32(send_fn,length,data,rate,
-                              codec==5 && __atomic_load_n(&bt_ldac_24bit_enabled,__ATOMIC_RELAXED));
+                              codec==5 && __atomic_load_n(&bt_ldac_encoder_s32,__ATOMIC_ACQUIRE));
     }
 #endif
     if (data && channels==2 && length>=4 && (length&3u)==0 &&
