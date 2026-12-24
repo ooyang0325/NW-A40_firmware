@@ -544,3 +544,9 @@ int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
     }
     return result;
 }
+
+int32_t SRConvHr_RateConvert(const void *input, void *output, int32_t frames,
+                             int32_t *produced, struct srconv_state *s)
+{
+    return SRConv_RateConvert(input, output, frames, produced, s);
+}
