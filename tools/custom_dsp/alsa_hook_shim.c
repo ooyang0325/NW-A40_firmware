@@ -1067,7 +1067,7 @@ static void resolve_alsa(void) {
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
 static void poll_resampler_standalone(void) {
-    static pthread_mutex_t poll_lock=PTHREAD_MUTEX_INITIALIZER;
+    static int poll_busy;
     static long long last_poll_ms;
     long long now=dsp_chain_now_ms();
     const char *env_path;
@@ -1076,9 +1076,9 @@ static void poll_resampler_standalone(void) {
     int i, saved_errno=errno;
     if (now-__atomic_load_n(&last_poll_ms,__ATOMIC_RELAXED)<500 &&
         __atomic_load_n(&last_poll_ms,__ATOMIC_RELAXED)>0) return;
-    if (pthread_mutex_trylock(&poll_lock)!=0) return;
+    if (!__sync_bool_compare_and_swap(&poll_busy,0,1)) return;
     if (now-last_poll_ms>=500 || last_poll_ms==0) {
-        last_poll_ms=now;
+        __atomic_store_n(&last_poll_ms,now,__ATOMIC_RELAXED);
         env_path=getenv("CUSTOM_DSP_CONFIG");
         paths[0]=DSP_CONTENTS_DIR "/custom_dsp.ini";
         paths[1]=(env_path && *env_path) ? env_path : NULL;
@@ -1091,12 +1091,12 @@ static void poll_resampler_standalone(void) {
             }
         }
     }
-    pthread_mutex_unlock(&poll_lock);
+    __sync_lock_release(&poll_busy);
     errno=saved_errno;
 }
 
 void dsp_hook_publish_src(int in_rate, int out_rate, int settings, long long now_ms) {
-    static pthread_mutex_t src_pub_lock=PTHREAD_MUTEX_INITIALIZER;
+    static int src_pub_busy;
     static long long last_pub_ms;
     static int last_in, last_out, last_set;
     char text[64];
@@ -1108,19 +1108,19 @@ void dsp_hook_publish_src(int in_rate, int out_rate, int settings, long long now
         out_rate==__atomic_load_n(&last_out,__ATOMIC_RELAXED) &&
         settings==__atomic_load_n(&last_set,__ATOMIC_RELAXED) &&
         now_ms-__atomic_load_n(&last_pub_ms,__ATOMIC_RELAXED)<500) return;
-    if (pthread_mutex_trylock(&src_pub_lock)!=0) return;
+    if (!__sync_bool_compare_and_swap(&src_pub_busy,0,1)) return;
     saved_errno=errno;
     if (in_rate!=last_in || out_rate!=last_out || settings!=last_set || now_ms-last_pub_ms>=500) {
         len=snprintf(text,sizeof(text),"%d %d %d %lld\n",in_rate,out_rate,settings,now_ms);
         if (len>0 && (size_t)len<sizeof(text) &&
             write_atomic(SRC_STATE_FILE,SRC_STATE_FILE ".tmp",text,(size_t)len)) {
-            last_in=in_rate;
-            last_out=out_rate;
-            last_set=settings;
-            last_pub_ms=now_ms;
+            __atomic_store_n(&last_in,in_rate,__ATOMIC_RELAXED);
+            __atomic_store_n(&last_out,out_rate,__ATOMIC_RELAXED);
+            __atomic_store_n(&last_set,settings,__ATOMIC_RELAXED);
+            __atomic_store_n(&last_pub_ms,now_ms,__ATOMIC_RELAXED);
         }
     }
-    pthread_mutex_unlock(&src_pub_lock);
+    __sync_lock_release(&src_pub_busy);
     errno=saved_errno;
 }
 
