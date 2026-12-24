@@ -8,12 +8,25 @@
 #include <string.h>
 
 static int resampler_settings;
+#if defined(__linux__) || defined(DSP_TEST_BT_HOOK)
+static int resampler_watched;
+#endif
+
+#ifdef __linux__
+static void poll_resampler_standalone(void);
+#endif
 
 int dsp_hook_get_resampler_mode(void) {
+#ifdef __linux__
+    if (!__atomic_load_n(&resampler_watched,__ATOMIC_ACQUIRE)) poll_resampler_standalone();
+#endif
     return __sync_fetch_and_add(&resampler_settings,0)&0xff;
 }
 
 int dsp_hook_get_resampler_phase(void) {
+#ifdef __linux__
+    if (!__atomic_load_n(&resampler_watched,__ATOMIC_ACQUIRE)) poll_resampler_standalone();
+#endif
     return __sync_fetch_and_add(&resampler_settings,0)>>8;
 }
 
@@ -22,6 +35,7 @@ int dsp_hook_get_resampler_phase(void) {
 
 static void reload_resampler(const dsp_config *c) {
     __sync_lock_test_and_set(&resampler_settings,(c->resampler_phase<<8)|c->resampler);
+    __atomic_store_n(&resampler_watched,1,__ATOMIC_RELEASE);
 }
 
 static const char *config_path(void) {
@@ -71,6 +85,7 @@ typedef struct {
 #define CHAIN_BT_FILE "/tmp/custom_dsp_chain_bt.json"
 #define BT_BITS_FILE "/tmp/custom_dsp_bt_bits"
 #define SONY_EQ10_FILE "/tmp/custom_dsp_sony_eq10.state"
+#define SRC_STATE_FILE "/tmp/custom_dsp_src.state"
 #define USB_CAPTURE_STATUS "/proc/asound/card4/pcm0c/sub0/status"
 #define CHAIN_MAX_JSON (1152+6*DSP_PRESET_NAME_MAX+2*DSP_SYS_PARAM_MAX)
 #define SYS_SET_PARAMS "_ZN3pst8services5sound16SoundServiceImpl9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
@@ -354,7 +369,10 @@ static int observe_set_params(void *self, const void *string, const char *symbol
     errno=saved_errno;
     result=real ? real(self,string) : 0;
     saved_errno=errno;
-    report_wired(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE),-1);
+    {
+        dsp_engine *wired=__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE);
+        if (wired) report_wired(wired,-1);
+    }
     errno=saved_errno;
     return result;
 }
@@ -1048,11 +1066,91 @@ static void resolve_alsa(void) {
 
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
 
+static void poll_resampler_standalone(void) {
+    static pthread_mutex_t poll_lock=PTHREAD_MUTEX_INITIALIZER;
+    static long long last_poll_ms;
+    long long now=dsp_chain_now_ms();
+    const char *env_path;
+    const char *paths[3];
+    dsp_config c;
+    int i, saved_errno=errno;
+    if (now-__atomic_load_n(&last_poll_ms,__ATOMIC_RELAXED)<500 &&
+        __atomic_load_n(&last_poll_ms,__ATOMIC_RELAXED)>0) return;
+    if (pthread_mutex_trylock(&poll_lock)!=0) return;
+    if (now-last_poll_ms>=500 || last_poll_ms==0) {
+        last_poll_ms=now;
+        env_path=getenv("CUSTOM_DSP_CONFIG");
+        paths[0]=DSP_CONTENTS_DIR "/custom_dsp.ini";
+        paths[1]=(env_path && *env_path) ? env_path : NULL;
+        paths[2]=DSP_DATA_DIR "/custom_dsp.ini";
+        for (i=0;i<3;++i) {
+            if (!paths[i]) continue;
+            if (dsp_parse_ini_file(paths[i],&c)==DSP_OK) {
+                __sync_lock_test_and_set(&resampler_settings,(c.resampler_phase<<8)|c.resampler);
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&poll_lock);
+    errno=saved_errno;
+}
+
+void dsp_hook_publish_src(int in_rate, int out_rate, int settings, long long now_ms) {
+    static pthread_mutex_t src_pub_lock=PTHREAD_MUTEX_INITIALIZER;
+    static long long last_pub_ms;
+    static int last_in, last_out, last_set;
+    char text[64];
+    int len, saved_errno;
+    /* Only non-wired processes (e.g. UsbDeviceAudioPlayerService) need cross-process SRC state. */
+    if (__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE) ||
+        in_rate<=0 || out_rate<=0 || in_rate==out_rate) return;
+    if (in_rate==__atomic_load_n(&last_in,__ATOMIC_RELAXED) &&
+        out_rate==__atomic_load_n(&last_out,__ATOMIC_RELAXED) &&
+        settings==__atomic_load_n(&last_set,__ATOMIC_RELAXED) &&
+        now_ms-__atomic_load_n(&last_pub_ms,__ATOMIC_RELAXED)<500) return;
+    if (pthread_mutex_trylock(&src_pub_lock)!=0) return;
+    saved_errno=errno;
+    if (in_rate!=last_in || out_rate!=last_out || settings!=last_set || now_ms-last_pub_ms>=500) {
+        len=snprintf(text,sizeof(text),"%d %d %d %lld\n",in_rate,out_rate,settings,now_ms);
+        if (len>0 && (size_t)len<sizeof(text) &&
+            write_atomic(SRC_STATE_FILE,SRC_STATE_FILE ".tmp",text,(size_t)len)) {
+            last_in=in_rate;
+            last_out=out_rate;
+            last_set=settings;
+            last_pub_ms=now_ms;
+        }
+    }
+    pthread_mutex_unlock(&src_pub_lock);
+    errno=saved_errno;
+}
+
+static int read_external_src(int *in_rate, int *out_rate, int *settings, long long *last_ms) {
+    char text[64], *end=NULL;
+    long in_r, out_r, set;
+    long long ms;
+    if (!read_snapshot(SRC_STATE_FILE,text,sizeof(text))) return 0;
+    in_r=strtol(text,&end,10);
+    if (!end || *end!=' ') return 0;
+    out_r=strtol(end+1,&end,10);
+    if (!end || *end!=' ') return 0;
+    set=strtol(end+1,&end,10);
+    if (!end || *end!=' ') return 0;
+    ms=strtoll(end+1,&end,10);
+    if (!end || (*end!='\n' && *end!=0) || in_r<=0 || out_r<=0 || ms<=0)
+        return 0;
+    *in_rate=(int)in_r;
+    *out_rate=(int)out_r;
+    *settings=(int)set;
+    *last_ms=ms;
+    return 1;
+}
+
 static void report_wired(dsp_engine *wired_engine, int usb_in) {
     static chain_report previous;
     static pthread_mutex_t report_lock=PTHREAD_MUTEX_INITIALIZER;
     static int usb_in_cached;
     dsp_chain_signal signal={0};
+    long long now=dsp_chain_now_ms();
     int settings;
     pthread_mutex_lock(&report_lock);
     if (usb_in>=0) usb_in_cached=usb_in;
@@ -1060,6 +1158,18 @@ static void report_wired(dsp_engine *wired_engine, int usb_in) {
     read_pcm(&wired_pcm,&signal);
     read_sys_state(&signal.sys);
     srconv_get_chain_stats(&signal.src_in_rate,&signal.src_out_rate,&signal.src_last_ms,&settings);
+    if (signal.src_in_rate<=0 || signal.src_last_ms<=0 || now<signal.src_last_ms ||
+        now-signal.src_last_ms>=3000) {
+        int ext_in=0, ext_out=0, ext_set=0;
+        long long ext_ms=0;
+        if (read_external_src(&ext_in,&ext_out,&ext_set,&ext_ms) &&
+            now>=ext_ms && now-ext_ms<3000) {
+            signal.src_in_rate=ext_in;
+            signal.src_out_rate=ext_out;
+            signal.src_last_ms=ext_ms;
+            settings=ext_set;
+        }
+    }
     signal.src_engine=(dsp_resampler_mode)(settings&0xff);
     signal.src_phase=(dsp_resampler_phase)(settings>>8);
     publish_chain(CHAIN_WIRED_FILE,CHAIN_WIRED_FILE ".tmp",wired_engine,&signal,&previous);

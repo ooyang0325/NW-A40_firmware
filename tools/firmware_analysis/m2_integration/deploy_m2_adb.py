@@ -519,44 +519,63 @@ def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
     return so_patches, qm_patches
 
 
-def patch_sound_service_384k(data: bytes) -> bytes:
-    """Apply the verified 7-byte 352.8/384 kHz unlock to A50-port libSoundService.so."""
+def restore_sound_service_192k(data: bytes) -> bytes:
+    """Revert the v2.64-v2.66 7-byte 384 kHz patch back to A50-port's 192 kHz cap.
+
+    NW-A40/A50 CXD3778GF hardware cannot output native 352.8/384 kHz I2S PCM when
+    Direct Source bypasses Sony's FilterChain (causing silent playback while VU
+    meters still move). Keeping stock 176.4/192 kHz output lets libsoxr VHQ
+    downconvert 352.8/384 kHz USB DAC and local streams cleanly in all modes.
+    """
     if len(data) <= 0x017542:
-        raise ValueError("libSoundService.so is smaller than expected")
-    if all(data[off] == new for off, _old, new in SOUND_SERVICE_384K_PATCHES):
         return data
-    if not all(data[off] == old for off, old, _new in SOUND_SERVICE_384K_PATCHES):
-        raise ValueError("libSoundService.so does not match expected A50-port 192 kHz bytes")
+    if not all(data[off] == new for off, _old, new in SOUND_SERVICE_384K_PATCHES):
+        return data
     buf = bytearray(data)
-    for off, _old, new in SOUND_SERVICE_384K_PATCHES:
-        buf[off] = new
+    for off, old, _new in SOUND_SERVICE_384K_PATCHES:
+        buf[off] = old
     return bytes(buf)
 
 
-def _prepare_sound_service_384k_patch(adb: AdbClient, scratch: Path):
+def _restore_sound_service_192k_on_device(adb: AdbClient, scratch: Path) -> None:
     backup_hash = adb.remote_sha256(DEVICE_SOUND_SERVICE_SO_REAL)
-    source = DEVICE_SOUND_SERVICE_SO_REAL if backup_hash else DEVICE_SOUND_SERVICE_SO
-    src_hash = backup_hash or adb.remote_sha256(DEVICE_SOUND_SERVICE_SO)
+    if backup_hash:
+        print(f"[install] Restoring stock 192 kHz {DEVICE_SOUND_SERVICE_SO} from backup...")
+        adb.shell(
+            f"busybox mv '{DEVICE_SOUND_SERVICE_SO_REAL}' '{DEVICE_SOUND_SERVICE_SO}' && "
+            f"chown 0:0 '{DEVICE_SOUND_SERVICE_SO}' && chmod 0755 '{DEVICE_SOUND_SERVICE_SO}'"
+        )
+        if adb.remote_sha256(DEVICE_SOUND_SERVICE_SO) != backup_hash:
+            raise AdbError(f"Could not verify restored {DEVICE_SOUND_SERVICE_SO}")
+        return
+    src_hash = adb.remote_sha256(DEVICE_SOUND_SERVICE_SO)
     if not src_hash:
-        return None
+        return
     local_src = scratch / "libSoundService.so"
-    adb.pull(source, local_src)
+    adb.pull(DEVICE_SOUND_SERVICE_SO, local_src)
     if sha256_file(local_src) != src_hash:
-        raise AdbError(f"libSoundService.so changed during pull: {source}")
+        raise AdbError(f"libSoundService.so changed during pull: {DEVICE_SOUND_SERVICE_SO}")
     data = local_src.read_bytes()
+    restored = restore_sound_service_192k(data)
+    if restored == data:
+        return
+    print(f"[install] Reverting legacy 384 kHz patch on {DEVICE_SOUND_SERVICE_SO}...")
+    local_restored = scratch / "libSoundService.so.restored"
+    local_restored.write_bytes(restored)
+    restored_hash = hashlib.sha256(restored).hexdigest()
+    staged = f"{DEVICE_SOUND_SERVICE_SO}.custom-dsp-restore"
+    adb.push(local_restored, staged)
     try:
-        patched = patch_sound_service_384k(data)
-    except ValueError as exc:
-        print(f"[install] Skipping 384 kHz libSoundService.so patch: {exc}")
-        return None
-    if patched == data:
-        return None
-    local_patched = scratch / "libSoundService.so.patched"
-    local_patched.write_bytes(patched)
-    return (
-        DEVICE_SOUND_SERVICE_SO, DEVICE_SOUND_SERVICE_SO_REAL, src_hash,
-        local_patched, hashlib.sha256(patched).hexdigest(), "0755",
-    )
+        if adb.remote_sha256(staged) != restored_hash:
+            raise AdbError("Staged libSoundService.so failed SHA-256 verification")
+        adb.shell(
+            f"chown 0:0 '{staged}' && chmod 0755 '{staged}' && "
+            f"busybox mv '{staged}' '{DEVICE_SOUND_SERVICE_SO}'"
+        )
+    finally:
+        adb.shell(f"busybox rm -f '{staged}'", check=False)
+    if adb.remote_sha256(DEVICE_SOUND_SERVICE_SO) != restored_hash:
+        raise AdbError(f"Could not verify restored {DEVICE_SOUND_SERVICE_SO}")
 
 
 def cmd_install(adb: AdbClient, *, force_config: bool = False,
@@ -590,9 +609,6 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
         player = directory / "patched-player"
         player.write_bytes(patched)
         so_patches, qm_patches = _prepare_v221_bt_patches(adb, directory)
-        ss_patch = _prepare_sound_service_384k_patch(adb, directory)
-        if ss_patch is not None:
-            so_patches.append(ss_patch)
         return _install(adb, player, original_hash, force_config, build_prop, version,
                         original_version_hash, metadata, so_patches, qm_patches, logwrapper)
 
@@ -758,6 +774,8 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
                 adb.shell(f"chown 0:0 '{staged}' && chmod {mode} '{staged}' && "
                           f"busybox mv '{staged}' '{remote}'")
                 expected[remote] = patched_hash
+
+        _restore_sound_service_192k_on_device(adb, player.parent)
 
         with TemporaryDirectory(prefix=".m2-exfat-", dir=SCRIPT_DIR) as exfat_scratch:
             exfat_patch = _prepare_exfatfuse_patch(adb, Path(exfat_scratch))

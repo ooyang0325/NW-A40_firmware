@@ -32,6 +32,9 @@ for arg in "$@"; do
         FuncMgrServiceFw)
             dsp_service=funcmgr
             ;;
+        UsbDeviceAudioPlayerService)
+            dsp_service=usbdac
+            ;;
         MediaStoreService|PlayerService)
             dsp_service=mediaplayer
             ;;
@@ -61,6 +64,9 @@ if [ "$dsp_service" = bt ]; then
 elif [ "$dsp_service" = funcmgr ]; then
     BOOTCOUNT_FILE="${STATE_DIR}/bootcount_funcmgr"
     SERVICE_DISABLED="${STATE_DIR}/disabled_funcmgr"
+elif [ "$dsp_service" = usbdac ]; then
+    BOOTCOUNT_FILE="${STATE_DIR}/bootcount_usbdac"
+    SERVICE_DISABLED="${STATE_DIR}/disabled_usbdac"
 elif [ "$dsp_service" = mediaplayer ]; then
     HOOK_LIB="${HAGO_ROOT}/system/vendor/sony/lib/libOggOpusVfs.so"
     BOOTCOUNT_FILE="${STATE_DIR}/bootcount_mediaplayer"

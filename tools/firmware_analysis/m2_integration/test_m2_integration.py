@@ -1582,19 +1582,20 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertIn("renice_ui", sysopt)
         self.assertIn("unlock_uac2_384k", sysopt)
         self.assertIn("/sys/module/icx_pm_helper/parameters/icx_bid2", sysopt)
+        self.assertIn("UsbDeviceAudioPlayerService", wrapper)
+        self.assertIn("bootcount_usbdac", wrapper)
 
-    def test_sound_service_384k_patch_is_idempotent(self) -> None:
+    def test_sound_service_192k_restore_is_idempotent(self) -> None:
         buf = bytearray(0x018000)
-        for off, old, _new in deploy_m2_adb.SOUND_SERVICE_384K_PATCHES:
-            buf[off] = old
-        patched = deploy_m2_adb.patch_sound_service_384k(bytes(buf))
         for off, _old, new in deploy_m2_adb.SOUND_SERVICE_384K_PATCHES:
-            self.assertEqual(patched[off], new)
-        self.assertEqual(deploy_m2_adb.patch_sound_service_384k(patched), patched)
-        bad = bytearray(buf)
-        bad[0x01745E] = 0xFF
-        with self.assertRaises(ValueError):
-            deploy_m2_adb.patch_sound_service_384k(bytes(bad))
+            buf[off] = new
+        restored = deploy_m2_adb.restore_sound_service_192k(bytes(buf))
+        for off, old, _new in deploy_m2_adb.SOUND_SERVICE_384K_PATCHES:
+            self.assertEqual(restored[off], old)
+        self.assertEqual(deploy_m2_adb.restore_sound_service_192k(restored), restored)
+        unrelated = bytearray(0x018000)
+        unrelated[0x01745E] = 0xFF
+        self.assertEqual(deploy_m2_adb.restore_sound_service_192k(bytes(unrelated)), bytes(unrelated))
 
     def test_oneclick_installer_version_and_cli_dispatch(self) -> None:
         import io

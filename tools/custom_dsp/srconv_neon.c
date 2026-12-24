@@ -537,6 +537,9 @@ int32_t SRConv_RateConvert(const void *input, void *output, int32_t frames,
             __atomic_store_n(&last_rates,rates,__ATOMIC_RELAXED);
             __atomic_store_n(&last_settings,settings,__ATOMIC_RELAXED);
             __atomic_store_n(&last_conversion_ms,now,__ATOMIC_RELEASE);
+#if defined(__linux__) && !defined(DSP_TEST_SRCONV_STANDALONE)
+            dsp_hook_publish_src(in_rate,out_rate,settings,now);
+#endif
         }
     }
     return result;

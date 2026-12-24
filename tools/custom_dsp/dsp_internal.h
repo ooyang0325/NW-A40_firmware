@@ -71,6 +71,7 @@ dsp_config_watcher *dsp_config_watch_hook(const char *path, dsp_engine *engine, 
                                          void (*on_tick)(dsp_engine *));
 int dsp_hook_get_resampler_mode(void);
 int dsp_hook_get_resampler_phase(void);
+void dsp_hook_publish_src(int in_rate, int out_rate, int settings, long long now_ms);
 
 typedef struct {
     unsigned int edges;
