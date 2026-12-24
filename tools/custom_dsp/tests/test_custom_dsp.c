@@ -1069,7 +1069,7 @@ static int chain_json(void)
     CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\"") &&
           strstr(json,"\"usb_in\":true"));
     s.route=DSP_CHAIN_WIRED;
-    s.path=DSP_CHAIN_BIQUAD;
+    s.path=DSP_CHAIN_DOUBLE;
     s.format=DSP_S32_LE;
     s.sample_rate=192000;
     s.src_in_rate=192000;
