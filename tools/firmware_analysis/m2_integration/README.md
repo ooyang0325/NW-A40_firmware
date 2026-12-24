@@ -27,7 +27,7 @@ The badge and artwork bounds below use `(x, y, width, height)` in **Now Playing 
 | `hagodaemon_dsp_wrapper.sh` | POSIX `/system/bin/sh` wrapper with service filter, kill-switch, and boot-guard |
 | `custom_dsp.ini` | Safe flat/bypass-ready default configuration template |
 | `deploy_m2_adb.py` | ADB deployment, ARM test runner, status probe, and rollback tool |
-| `VERSION` | Default Sony-format version stamp (`2.62`) |
+| `VERSION` | Default Sony-format version stamp (`2.63`) |
 | `patch_m2_dsp_ui.py` | Offline fixed-slot RCC patcher |
 | `launchers/*.bat` | Windows install, rollback, and status launchers |
 | `release_leak_scan.py` | Release policy scanner for a staging directory, ZIP, or `.tar.gz` |
