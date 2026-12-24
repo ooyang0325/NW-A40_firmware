@@ -614,7 +614,10 @@ static void *resolve_blueangel(void *target, const char *symbol) {
 static uint32_t ldac_encoder_wlength(uint32_t wlength) {
     int enabled=read_ldac_24bit_enabled();
     int bits=read_bt_input_bits();
-    uint32_t chosen=(enabled && bits!=16) ? 4u : wlength;
+    /* Explicitly force 2 (S16_LE) when disabled because libbluetooth.blueangel.so
+       retains 4 in global_ldac_wlength after any prior 24-bit LDAC session. */
+    uint32_t chosen=(enabled && bits!=16) ? 4u : 2u;
+    (void)wlength;
     __atomic_store_n(&bt_ldac_encoder_s32,chosen==4u,__ATOMIC_RELEASE);
     __atomic_store_n(&bt_input_bits,bits==32 ? 32 : 16,__ATOMIC_RELEASE);
     return chosen;
