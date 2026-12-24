@@ -1068,6 +1068,25 @@ static int chain_json(void)
     CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
     CHECK(strstr(json,"\"route\":\"Bluetooth A2DP\"") && strstr(json,"\"bt_codec\":\"aptX HD\"") &&
           strstr(json,"\"usb_in\":true"));
+    s.route=DSP_CHAIN_WIRED;
+    s.path=DSP_CHAIN_BIQUAD;
+    s.format=DSP_S32_LE;
+    s.sample_rate=192000;
+    s.src_in_rate=192000;
+    s.src_out_rate=96000;
+    s.src_last_ms=10000;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
+    CHECK(strstr(json,"\"src_active\":true,\"src_in_rate\":384000,\"src_out_rate\":192000"));
+    s.sample_rate=176400;
+    s.src_in_rate=176400;
+    s.src_out_rate=88200;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
+    CHECK(strstr(json,"\"src_active\":true,\"src_in_rate\":352800,\"src_out_rate\":176400"));
+    s.sample_rate=96000;
+    s.src_in_rate=192000;
+    s.src_out_rate=96000;
+    CHECK(dsp_format_chain_json(json,sizeof(json),e,&s,10100)>0);
+    CHECK(strstr(json,"\"src_active\":true,\"src_in_rate\":192000,\"src_out_rate\":96000"));
     dsp_destroy(e);
     return 0;
 }

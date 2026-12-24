@@ -353,7 +353,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     char preamp[32], manual[32], effective[32], cutoff_text[32], feed_text[32], balance[32];
     double gain=1, cutoff=0, feed=0;
     const char *decimal=localeconv()->decimal_point;
-    int active, src_active, perfect, tuning_bands, len, i;
+    int active, src_active, src_in, src_out, perfect, tuning_bands, len, i;
     if (!out || !size || !s || (unsigned int)s->route>=sizeof(routes)/sizeof(*routes) ||
         (unsigned int)s->path>=sizeof(paths)/sizeof(*paths) ||
         (unsigned int)s->src_engine>=sizeof(engines)/sizeof(*engines)) return DSP_ERROR;
@@ -362,8 +362,16 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         *preset=0;
     }
     active=s->last_audio_ms>0 && now_ms>=s->last_audio_ms && now_ms-s->last_audio_ms<3000;
+    src_in=s->src_in_rate;
+    src_out=s->src_out_rate;
+    /* Sony Resampler::Configure() halves 8fs->4fs (384k->192k, 352.8k->176.4k) for SRConv. */
+    if ((src_in==192000 && src_out==96000 && s->sample_rate==192000) ||
+        (src_in==176400 && src_out==88200 && s->sample_rate==176400)) {
+        src_in*=2;
+        src_out*=2;
+    }
     src_active=active && s->src_last_ms>0 && now_ms>=s->src_last_ms && now_ms-s->src_last_ms<3000 &&
-        s->src_in_rate>0 && s->src_out_rate>0 && s->src_in_rate!=s->src_out_rate &&
+        src_in>0 && src_out>0 && src_in!=src_out &&
         s->path!=DSP_CHAIN_DSD_PATH;
     perfect=active && !src_active && (s->path==DSP_CHAIN_PERFECT || s->path==DSP_CHAIN_DSD_PATH);
     (void)dsp_tuning_filters(c.tuning,&tuning_bands);
@@ -400,7 +408,7 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
         active && s->route==DSP_CHAIN_BT ? codec_name(s->bt_codec) : "",
         json_bool(s->usb_in),
         s->sample_rate,format_name(s->format),s->channels,json_bool(perfect),paths[s->path],
-        json_bool(src_active),s->src_in_rate,s->src_out_rate,engines[s->src_engine],
+        json_bool(src_active),src_in,src_out,engines[s->src_engine],
         s->src_phase==DSP_RESAMPLER_MIN_PHASE ? "Min Phase" : "Linear",
         json_bool(c.bypass),json_bool(c.eq.enabled),c.eq.count,escaped,tuning[c.tuning],tuning_bands,
         json_bool(c.eq.auto_preamp),preamp,manual,effective,crossfeed[c.crossfeed.preset],cutoff_text,
