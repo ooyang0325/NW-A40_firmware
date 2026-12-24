@@ -1609,6 +1609,17 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertTrue((M2_DIR / "launchers" / "install.sh").is_file())
         self.assertNotIn(b"\r\n", (M2_DIR / "launchers" / "install.sh").read_bytes())
 
+    def test_nw_upg_adb_roundtrip(self) -> None:
+        import nw_upg_adb
+
+        script = M2_DIR.parent / "enable_adb_update.sh"
+        upg = nw_upg_adb.build_adb_upg(script)
+        entries = nw_upg_adb.unpack_upg_bytes(upg)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(len(entries[0]), 4096)
+        self.assertTrue(entries[0].startswith(b"#!/bin/sh\n"))
+        self.assertIn(b"persist.sys.sony.icx.adb", entries[0])
+
 
 if __name__ == "__main__":
     unittest.main()

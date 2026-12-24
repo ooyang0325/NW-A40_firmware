@@ -188,7 +188,8 @@ jobs:
           mkdir -p "$stage/$M1" "$stage/$M2/ui" "$stage/$M2/launchers" "$stage/$DSP/tests" "$stage/$VFS" "$stage/$LOGWRAPPER" release-unix
           printf '%s\n' "$version" > "$stage/$M2/VERSION"
           cp "$M1/patch_v221_bt_ui.py" "$stage/$M1/"
-          cp "$M2"/{README.md,deploy_m2_adb.py,oneclick_installer.py,patch_m2_dsp_ui.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
+          cp "tools/firmware_analysis"/{enable_adb_update.sh,restore_adb_update.sh} "$stage/tools/firmware_analysis/"
+          cp "$M2"/{README.md,deploy_m2_adb.py,oneclick_installer.py,nw_upg_adb.py,patch_m2_dsp_ui.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
           cp "$M2/launchers/NW-A40-Installer.bat" "$stage/$M2/launchers/"
           install -m 755 "$M2/launchers/install.sh" "$stage/install.sh"

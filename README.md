@@ -247,7 +247,7 @@ python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --rollback
 ```
 
-> **Windows 一鍵安裝**：直接從 GitHub Release 下載 `NW-A40-Custom-DSP-Installer-v2.65-win-x64.zip`（內建官方數位簽章 Python 3.12 Embeddable 與 Google 官方 ADB，免裝任何相依套件且相容 WDAC / Smart App Control），解壓後雙擊根目錄唯一的 **`NW-A40-Installer.bat`** 按 `Enter` 即可一鍵安裝／更新，並整合狀態檢查、ARM 測試與完整移除還原功能。Linux / macOS 解壓 `.tar.gz` 後執行根目錄 `./install.sh`。
+> **Windows 一鍵安裝**：直接從 GitHub Release 下載 `NW-A40-Custom-DSP-Installer-v2.65-win-x64.zip`（內建官方數位簽章 Python 3.12 Embeddable 與 Google 官方 ADB，免裝任何相依套件且相容 WDAC / Smart App Control），解壓後以**系統管理員身分執行**根目錄唯一的 **`NW-A40-Installer.bat`** 按 `Enter` 即可一鍵安裝／更新；若裝置尚未開啟 ADB（預設原廠／剛刷完 MrWalkman 狀態），安裝程式會自動偵測 `WALKMAN` USB 儲存磁碟、產生純開源 `NW_WM_FW.UPG` 並透過 SCSI 指令重開機自動啟用 ADB 後接續安裝（亦支援隨時選 `[6]` 關閉並還原原廠 ADB 屬性）。Linux / macOS 解壓 `.tar.gz` 後執行根目錄 `./install.sh`。
 
 ### AutoEQ `.txt` 預設集與熱重載
 
