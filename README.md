@@ -1,7 +1,7 @@
 # Sony NW-A40 Custom DSP & Firmware Enhancement Suite
 
 [![CI/CD](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/ooyang0325/NW-A40_firmware/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.66-gold)](#milestone-roadmap)
+[![Release](https://img.shields.io/badge/Version-v2.67-gold)](#milestone-roadmap)
 [![Target](https://img.shields.io/badge/Target-Sony%20NW--A40%20(MT8590%20ARMv7--hf)-blue)](#target-hardware)
 [![ABI](https://img.shields.io/badge/ABI-Linux%203.10.26%20%7C%20glibc%202.15%20%7C%20NEON-green)](#system-architecture--dsp-pipeline)
 [![Zero Proprietary Binaries](https://img.shields.io/badge/Repo%20Policy-100%25%20Open--Source%20%7C%20Zero%20Sony%20Binaries-orange)](#legal--open-source-compliance)
@@ -218,7 +218,7 @@ flowchart LR
 - [x] **Milestone 4A (`v2.50` – `v2.51`) — USB DAC → BT 發射器、純 `LD_PRELOAD` 24-bit LDAC 與藍牙 AudioAnalyzer 解鎖**：
   - `v2.50`：透過 `FuncMgrServiceFw` 隔離式 `LD_PRELOAD` 掛鉤 `ConnMgrService::SetDeviceHandleRules` 與 `HgrmMediaPlayerApp` 2-byte `ToDac` 解鎖，完整串聯 **PC UAC2 輸入 → Sony System DSP → `libsoxr VHQ/HQ` → Custom DSP → LDAC HQ 990 / aptX HD / aptX / SBC**；並解鎖 USB DAC 設定選單內的藍牙設定與藍牙模式下的 `AudioAnalyzer`（電平表／頻譜／VU 表）。
   - `v2.51`：**100% 純 `LD_PRELOAD` 解鎖真 24-bit / 32-bit LDAC（`S32_LE`）**——於 `SoundServiceFw` 掛鉤 `AudioHalOutA2dpSnk::CollectOutputCapability` 宣告 `S32_LE`（4 bytes），並於 `BtTransmitterService` 掛鉤 `btmtk_a2dp_stream_data_ldac_encoder_init` 傳入 `wlength = 4`（`LDACBT_SMPL_FMT_S32`），讓 LDAC 端到端以 **64-bit Biquad DSP + 32-bit PCM** 直通 `libldacBTBC.so`（非 LDAC 編碼器自動高精度降轉 16-bit 保持相容），同步升級 **26 秒 Cortex-A7 ARMv7-hf QEMU + `RTLD_LOCAL` 服務模擬 CI**。
-- [x] **Milestone 4B (`v2.60` – `v2.66`) — 本機 `.opus`/`.ogg` 24-bit Virtual-FLAC VFS、8fs SRC 顯示修正、Apple HIG 流暢 UI、24-bit LDAC 熱切換修復、USB DAC / 藍牙發射 352.8/384 kHz 解鎖與 WDAC 相容免 ADB 一鍵安裝工具**：
+- [x] **Milestone 4B (`v2.60` – `v2.67`) — 本機 `.opus`/`.ogg` 24-bit Virtual-FLAC VFS、8fs SRC 顯示修正、Apple HIG 流暢 UI、24-bit LDAC 熱切換修復、USB DAC / 藍牙發射 352.8/384 kHz 解鎖與 WDAC 相容免 ADB 一鍵安裝工具**：
   - `v2.60`：以 100% 純 `LD_PRELOAD`（獨立 `libOggOpusVfs.so`，靜態連結 ARMv7-hf `GLIBC_2.4` `libogg` / `libopus` / `libopusfile` / `libvorbis`）僅注入 `MediaStoreService PlayerService`（含獨立 3-strike `bootcount_mediaplayer` 防護與 `opus_ogg=1` 可逆開關），即時浮點解碼為 RFC 9639 **24-bit 無壓縮 VERBATIM FLAC**（完整保留 `VORBIS_COMMENT` 標籤、`METADATA_BLOCK_PICTURE` 封面、O(1) `SEEKTABLE` 即時拖拉與 per-handle `io_lock` 無縫 Gapless 播放），零 Sony 二進位修改並納入 Layer 3 Cortex-A7 QEMU 端對端 CI；同時修正 `SoundSettingHeader.qml` 層級（`z: 10`），開啟 Direct Source / ClearAudio+ 時仍可開啟 Custom DSP 面板。
   - `v2.61`：修正 `chain_telemetry.c` 在 Sony `Resampler::Configure()` 執行 8fs→4fs（`384→192 kHz` / `352.8→176.4 kHz`）降採樣時為相容底層 `SRConv` 所做的折半數值，讓 Signal Path 正確顯示真實 `384.0 kHz → 192.0 kHz` / `352.8 kHz → 176.4 kHz`。
   - `v2.62`：**全系統 UI FPS 與 Apple HIG 流暢動態優化**——擴大 Mali-400 `QSG_ATLAS` 至 `2048×2048 / 1024`（4× 面積）、提升 `HgrmMediaPlayer` / `QSGRenderThread` 至 `nice -12`、調降 MT8590 `hotplug` 升頻門檻（`up_threshold 60→40`），並於 Custom DSP QML 導入 O(1) `DspConfig` 解析快取（123× 加速）、背景輪詢降頻（-68% I/O）、`presets`/`Signal Path` 延遲 `Loader` 與 Apple HIG 風格推入／視差轉場、橡皮筋捲動阻尼與彈簧微互動（實機 A/B 實測滑動 FPS **+9.5%–11.1%**、渲染搶佔 **-36.3%–69.8%**）。
@@ -226,6 +226,7 @@ flowchart LR
   - `v2.64`：**USB DAC 與藍牙發射 352.8 / 384 kHz 解鎖**——於 `custom_dsp_sysopt.sh` 執行期寫入 `/sys/module/icx_pm_helper/parameters/icx_bid2=1` 免刷核心解鎖 `f_uac2` 內建 8 檔取樣率表（44.1–352.8/384 kHz + DSD256，全核心其餘讀取點零副作用）；維持原廠 `libSoundService.so` 176.4/192 kHz 硬體輸出上限（避免 NW-A40/A50 的 CXD3778GF 在 Direct Source 開啟時直出 352.8/384 kHz I2S 造成無聲，並由 `libsoxr VHQ` 乾淨 2:1 降採樣，升級時亦會自動還原舊版 7-byte 修補）；並於 `srconv_neon.c` 追蹤兩段式 `SingleTrackResampler`（`Pre-SRConv + Main SRConv`），讓藍牙發射（LDAC 88.2/96 kHz、aptX/SBC 44.1/48 kHz）於 Signal Path 準確顯示 `384.0 → 96.0/48.0 kHz` 與 `352.8 → 88.2/44.1 kHz`。
   - `v2.65`：**單檔一鍵安裝工具與 Release CI 重構**——新增統一入口 `oneclick_installer.py` 與 Linux/macOS 頂層 `./install.sh`，並移除使用者不需要的 CI 掃描腳本。
   - `v2.66`：**WDAC 相容簽章執行環境與免 ADB 自動啟用升級**——以 Python.org 官方數位簽章 Python 3.12 Embeddable + Google 官方簽章 ADB 取代未簽署 PyInstaller `--onefile`（徹底解決 Windows WDAC / Smart App Control `0xc0e90002` 封鎖），封裝為單一根目錄入口 `NW-A40-Installer.bat`；並整合純 Python AES-128 `NW_WM_FW.UPG` 與 Windows SCSI 觸發（`nw_upg_adb.py` + 冪等 `enable_adb_update.sh` / `restore_adb_update.sh`），讓未開 ADB 的裝置也能透過 USB MSC 一鍵自動啟用 ADB 並接續安裝。
+  - `v2.67`：**修正 Direct Source 352.8 / 384 kHz 無聲與 USB DAC Hi-Res SRC 完整掛載**——經實機 `aplay -D hw:0,0` 實測證實 NW-A40 硬體／驅動端在 192 kHz 正常出聲、384 kHz 無聲，`deploy_m2_adb.py` 改為自動還原原廠 176.4/192 kHz `libSoundService.so`（同步保留 `icx_bid2=1` 解鎖 352.8/384 kHz USB DAC 16/24/32-bit 輸入）；並於 `hagodaemon_dsp_wrapper.sh` 注入 `UsbDeviceAudioPlayerService` 及於 `srconv_neon.c` 攔截 `libFuncArchUtils.so` 的 `SRConvHr_RateConvert` + 跨行程 `/tmp/custom_dsp_src.state`，讓 USB DAC 8fs→4fs 降採樣完整使用 `libsoxr VHQ` 並於 Signal Path 正確顯示 `SRC Active`。
 
 ---
 
@@ -238,7 +239,7 @@ flowchart LR
 ### 安裝、查詢狀態與回滾
 
 ```powershell
-# 1. 安裝 v2.66（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
+# 1. 安裝 v2.67（執行 Pre-flight 檢查、LD_BIND_NOW=1、實機測試與 logwrapper 冒煙測試，自動建立 .real 備份並保留既有 INI）
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --install
 
 # 2. 重開機後，確認 SoundServiceFw / BtTransmitterService 載入狀態、LDAC HQ 與版本號
@@ -248,7 +249,7 @@ python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --status
 python tools\firmware_analysis\m2_integration\deploy_m2_adb.py --rollback
 ```
 
-> **Windows 一鍵安裝**：直接從 GitHub Release 下載 `NW-A40-Custom-DSP-Installer-v2.66-win-x64.zip`（內建官方數位簽章 Python 3.12 Embeddable 與 Google 官方 ADB，免裝任何相依套件且相容 WDAC / Smart App Control），解壓後以**系統管理員身分執行**根目錄唯一的 **`NW-A40-Installer.bat`** 按 `Enter` 即可一鍵安裝／更新；若裝置尚未開啟 ADB（預設原廠／剛刷完 MrWalkman 狀態），安裝程式會自動偵測 `WALKMAN` USB 儲存磁碟、產生純開源 `NW_WM_FW.UPG` 並透過 SCSI 指令重開機自動啟用 ADB 後接續安裝（亦支援隨時選 `[6]` 關閉並還原原廠 ADB 屬性）。Linux / macOS 解壓 `.tar.gz` 後執行根目錄 `./install.sh`。
+> **Windows 一鍵安裝**：直接從 GitHub Release 下載 `NW-A40-Custom-DSP-Installer-v2.67-win-x64.zip`（內建官方數位簽章 Python 3.12 Embeddable 與 Google 官方 ADB，免裝任何相依套件且相容 WDAC / Smart App Control），解壓後以**系統管理員身分執行**根目錄唯一的 **`NW-A40-Installer.bat`** 按 `Enter` 即可一鍵安裝／更新；若裝置尚未開啟 ADB（預設原廠／剛刷完 MrWalkman 狀態），安裝程式會自動偵測 `WALKMAN` USB 儲存磁碟、產生純開源 `NW_WM_FW.UPG` 並透過 SCSI 指令重開機自動啟用 ADB 後接續安裝（亦支援隨時選 `[6]` 關閉並還原原廠 ADB 屬性）。Linux / macOS 解壓 `.tar.gz` 後執行根目錄 `./install.sh`。
 
 ### AutoEQ `.txt` 預設集與熱重載
 
