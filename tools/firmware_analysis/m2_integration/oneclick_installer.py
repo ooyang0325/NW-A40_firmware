@@ -74,6 +74,9 @@ def _adb_script_path(action: str) -> Path:
 
 
 def _run_msc_adb_action(adb: Optional[Path], action: str) -> int:
+    if action == "enable" and adb is not None and _has_adb_device(adb):
+        print("已偵測到 NW-A40 ADB 裝置，ADB 已經是開啟狀態，無需再次啟用。")
+        return 0
     script = _adb_script_path(action)
     if not script.is_file():
         print(f"[錯誤] 找不到腳本：{script}", file=sys.stderr)

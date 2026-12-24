@@ -29,10 +29,25 @@ if ! busybox grep -q ' /data ' /proc/mounts; then
 fi
 
 [ -d /data/property ] && [ ! -L /data/property ] || fail "missing property directory"
-[ ! -e "$BACKUP" ] && [ ! -L "$BACKUP" ] || fail "backup already exists"
 [ ! -L "$PROPERTY" ] || fail "property is a symlink"
+[ ! -L "$BACKUP" ] || fail "backup is a symlink"
 [ ! -L "$ABSENT" ] || fail "absence marker is a symlink"
 [ ! -L "$NEW" ] || fail "new property file is a symlink"
+
+# Idempotent fast path: ADB is already enabled with its original state preserved.
+if [ -f "$PROPERTY" ] && [ "$(cat "$PROPERTY" 2>/dev/null)" = 1 ] && { [ -f "$BACKUP" ] || [ -f "$ABSENT" ]; }; then
+    printf 'enable=already_enabled\n' >> "$REPORT"
+    sync
+    if [ "$MOUNTED_BY_SCRIPT" = 1 ]; then
+        umount /data || fail "cannot unmount user data"
+        MOUNTED_BY_SCRIPT=0
+    fi
+    rm /contents/NW_WM_FW.UPG || fail "cannot remove installed update"
+    sync
+    exit 0
+fi
+
+[ ! -e "$BACKUP" ] || fail "backup already exists"
 
 umask 077
 if [ -e "$PROPERTY" ]; then
