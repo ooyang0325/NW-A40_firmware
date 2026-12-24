@@ -190,6 +190,7 @@ jobs:
           cp "$M1/patch_v221_bt_ui.py" "$stage/$M1/"
           cp "$M2"/{README.md,deploy_m2_adb.py,oneclick_installer.py,patch_m2_dsp_ui.py,hagodaemon_dsp_wrapper.sh,custom_dsp_sysopt.sh,custom_dsp.ini} "$stage/$M2/"
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
+          cp "$M2/launchers/NW-A40-Installer.bat" "$stage/$M2/launchers/"
           install -m 755 "$M2/launchers/install.sh" "$stage/install.sh"
           install -m 755 "release-dsp/custom_dsp/libCustomDsp.so" "release-dsp/custom_dsp/libCustomDspHook.so" "$stage/$DSP/"
           install -m 755 "release-dsp/custom_dsp/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
@@ -219,41 +220,48 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-stage
           path: release-stage
-      - name: Bundle official Android Platform-Tools ADB and build single-file Windows installer
+      - name: Assemble signed-runtime Windows one-click installer bundle
         shell: pwsh
         env:
           VERSION: ${{ needs.package-and-leak-scan.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $stage = "release-stage\nw-a40-custom-dsp-$env:VERSION"
+          $bundleRoot = "win-stage\NW-A40-Custom-DSP-v$env:VERSION"
+          $appDir = "$bundleRoot\app"
+          New-Item -ItemType Directory -Force -Path "$appDir\python", "$appDir\tools\platform-tools", "release-windows" | Out-Null
+
+          # Copy verified leak-scanned payload under app/
+          Copy-Item -Recurse -Force "$stage\tools" "$appDir\"
+          Copy-Item -Force "$stage\SHA256SUMS.txt" "$appDir\SHA256SUMS.txt"
+          Copy-Item -Force "$stage\tools\firmware_analysis\m2_integration\launchers\NW-A40-Installer.bat" "$bundleRoot\NW-A40-Installer.bat"
+
+          # Bundle official Authenticode-signed Python 3.12 embeddable runtime (WDAC/Smart App Control safe)
+          $pyZip = "$env:TEMP\python-3.12.10-embed-amd64.zip"
+          Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip" -OutFile $pyZip
+          Expand-Archive -Path $pyZip -DestinationPath "$appDir\python" -Force
+
+          # Bundle official Authenticode-signed Google Android Platform-Tools ADB
           $adbZip = "$env:TEMP\platform-tools-windows.zip"
           $adbExtract = "$env:TEMP\platform-tools-extract"
           Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $adbZip
           Expand-Archive -Path $adbZip -DestinationPath $adbExtract -Force
-          $adbDest = "$stage\tools\platform-tools"
-          New-Item -ItemType Directory -Force -Path $adbDest | Out-Null
           foreach ($f in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll') {
-            Copy-Item "$adbExtract\platform-tools\$f" "$adbDest\$f"
+            Copy-Item "$adbExtract\platform-tools\$f" "$appDir\tools\platform-tools\$f"
           }
-          python -m pip install --quiet pyinstaller
-          $exeName = "NW-A40-Custom-DSP-Installer-v$env:VERSION-win-x64"
-          pyinstaller --onefile --console --noconfirm --clean `
-            --name $exeName `
-            --paths "$stage\tools\firmware_analysis\m2_integration" `
-            --paths "$stage\tools\firmware_analysis\m1_v221_ui_bt" `
-            --add-data "$stage\tools;tools" `
-            "$stage\tools\firmware_analysis\m2_integration\oneclick_installer.py"
-          New-Item -ItemType Directory -Force -Path release-windows | Out-Null
-          Move-Item "dist\$exeName.exe" "release-windows\$exeName.exe"
-          & "release-windows\$exeName.exe" --version
-          & "release-windows\$exeName.exe" --self-check
+
+          # Smoke-test the assembled one-click launcher
+          & "$bundleRoot\NW-A40-Installer.bat" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$bundleRoot\NW-A40-Installer.bat" --self-check --require-adb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $zipName = "NW-A40-Custom-DSP-Installer-v$env:VERSION-win-x64.zip"
+          Compress-Archive -Path $bundleRoot -DestinationPath "release-windows\$zipName" -Force
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
@@ -285,7 +293,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           [[ "$version" =~ ^[0-9]\.[0-9]{2}$ ]]
-          win="NW-A40-Custom-DSP-Installer-v$version-win-x64.exe"
+          win="NW-A40-Custom-DSP-Installer-v$version-win-x64.zip"
           unix="nw-a40-custom-dsp-$version-linux-macos.tar.gz"
           test -f "$win"
           test -f "$unix"
@@ -303,7 +311,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          win="NW-A40-Custom-DSP-Installer-v$version-win-x64.exe"
+          win="NW-A40-Custom-DSP-Installer-v$version-win-x64.zip"
           unix="nw-a40-custom-dsp-$version-linux-macos.tar.gz"
           gh release create "$GITHUB_REF_NAME" \
             "release-assets/$win" \

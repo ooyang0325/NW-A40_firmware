@@ -127,8 +127,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args == ["--version"]:
         print(_read_version())
         return 0
-    if args == ["--self-check"]:
-        return _self_check(require_adb=(os.name == "nt" and _FROZEN_ROOT is not None))
+    if args in (["--self-check"], ["--self-check", "--require-adb"]):
+        return _self_check(require_adb=("--require-adb" in args or (os.name == "nt" and _FROZEN_ROOT is not None)))
     if not args:
         return _interactive_menu()
     adb = _resolve_adb()
