@@ -38,8 +38,22 @@ tune_cpufreq_ui() {
     done
 }
 
+# Unlock kernel f_uac2 352.8/384 kHz (and DSD256) clock ranges on A40/A50 (bid2=0/2 -> 1).
+# All other kernel readers of icx_pm_helper_bid2 check ==0 (msdc boot), ==3 (musb), ==4 (dsi),
+# so 1 behaves identically to stock A40 bid2=2 everywhere except f_uac2 get_max_srate().
+unlock_uac2_384k() {
+    bid2="${SYSOPT_ROOT}/sys/module/icx_pm_helper/parameters/icx_bid2"
+    if [ -w "$bid2" ]; then
+        cur=$(cat "$bid2" 2>/dev/null || true)
+        case "$cur" in
+            0|2) printf '1\n' > "$bid2" 2>/dev/null || true ;;
+        esac
+    fi
+}
+
 offload_irqs
 tune_cpufreq_ui
+unlock_uac2_384k
 
 # #11: Reduce kernel printk console noise.
 printk_file="${SYSOPT_ROOT}/proc/sys/kernel/printk"
@@ -112,6 +126,7 @@ tune_mmc_queue
     tune_mmc_queue
     offload_irqs
     tune_cpufreq_ui
+    unlock_uac2_384k
     if command -v busybox >/dev/null 2>&1; then
         promote_rt SoundServiceFw 50
         promote_rt BtTransmitterService 45

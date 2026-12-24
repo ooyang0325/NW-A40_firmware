@@ -1580,6 +1580,21 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertIn("QSG_ATLAS_WIDTH=2048", wrapper)
         self.assertIn("tune_cpufreq_ui", sysopt)
         self.assertIn("renice_ui", sysopt)
+        self.assertIn("unlock_uac2_384k", sysopt)
+        self.assertIn("/sys/module/icx_pm_helper/parameters/icx_bid2", sysopt)
+
+    def test_sound_service_384k_patch_is_idempotent(self) -> None:
+        buf = bytearray(0x018000)
+        for off, old, _new in deploy_m2_adb.SOUND_SERVICE_384K_PATCHES:
+            buf[off] = old
+        patched = deploy_m2_adb.patch_sound_service_384k(bytes(buf))
+        for off, _old, new in deploy_m2_adb.SOUND_SERVICE_384K_PATCHES:
+            self.assertEqual(patched[off], new)
+        self.assertEqual(deploy_m2_adb.patch_sound_service_384k(patched), patched)
+        bad = bytearray(buf)
+        bad[0x01745E] = 0xFF
+        with self.assertRaises(ValueError):
+            deploy_m2_adb.patch_sound_service_384k(bytes(bad))
 
 
 if __name__ == "__main__":

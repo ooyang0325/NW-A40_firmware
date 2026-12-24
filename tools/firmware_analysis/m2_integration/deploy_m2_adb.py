@@ -52,6 +52,18 @@ DEVICE_TX_SO = f"{DEVICE_LIB_DIR}/libBtTransmitterService.so"
 DEVICE_TX_SO_REAL = f"{DEVICE_TX_SO}.real"
 DEVICE_MW_SO = f"{DEVICE_LIB_DIR}/libBtMw.so"
 DEVICE_MW_SO_REAL = f"{DEVICE_MW_SO}.real"
+DEVICE_SOUND_SERVICE_SO = f"{DEVICE_LIB_DIR}/libSoundService.so"
+DEVICE_SOUND_SERVICE_SO_REAL = f"{DEVICE_SOUND_SERVICE_SO}.real"
+# Verified 7-byte WM1-identical SoundService::CreateTrack() 384/352.8 kHz unlock.
+SOUND_SERVICE_384K_PATCHES = (
+    (0x01745E, 0x4E, 0x4D),
+    (0x017461, 0x64, 0x44),
+    (0x017468, 0x02, 0x05),
+    (0x01753C, 0x4B, 0x46),
+    (0x01753E, 0x10, 0x20),
+    (0x01753F, 0x14, 0x24),
+    (0x017542, 0x02, 0x05),
+)
 DEVICE_TRANSLATIONS_DIR = "/system/vendor/sony/translations"
 DEVICE_TRANSLATIONS_BACKUP = f"{DEVICE_TRANSLATIONS_DIR}/.m2_backup"
 DEVICE_STATE_DIR = "/data/custom_dsp"
@@ -502,6 +514,46 @@ def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
     return so_patches, qm_patches
 
 
+def patch_sound_service_384k(data: bytes) -> bytes:
+    """Apply the verified 7-byte 352.8/384 kHz unlock to A50-port libSoundService.so."""
+    if len(data) <= 0x017542:
+        raise ValueError("libSoundService.so is smaller than expected")
+    if all(data[off] == new for off, _old, new in SOUND_SERVICE_384K_PATCHES):
+        return data
+    if not all(data[off] == old for off, old, _new in SOUND_SERVICE_384K_PATCHES):
+        raise ValueError("libSoundService.so does not match expected A50-port 192 kHz bytes")
+    buf = bytearray(data)
+    for off, _old, new in SOUND_SERVICE_384K_PATCHES:
+        buf[off] = new
+    return bytes(buf)
+
+
+def _prepare_sound_service_384k_patch(adb: AdbClient, scratch: Path):
+    backup_hash = adb.remote_sha256(DEVICE_SOUND_SERVICE_SO_REAL)
+    source = DEVICE_SOUND_SERVICE_SO_REAL if backup_hash else DEVICE_SOUND_SERVICE_SO
+    src_hash = backup_hash or adb.remote_sha256(DEVICE_SOUND_SERVICE_SO)
+    if not src_hash:
+        return None
+    local_src = scratch / "libSoundService.so"
+    adb.pull(source, local_src)
+    if sha256_file(local_src) != src_hash:
+        raise AdbError(f"libSoundService.so changed during pull: {source}")
+    data = local_src.read_bytes()
+    try:
+        patched = patch_sound_service_384k(data)
+    except ValueError as exc:
+        print(f"[install] Skipping 384 kHz libSoundService.so patch: {exc}")
+        return None
+    if patched == data:
+        return None
+    local_patched = scratch / "libSoundService.so.patched"
+    local_patched.write_bytes(patched)
+    return (
+        DEVICE_SOUND_SERVICE_SO, DEVICE_SOUND_SERVICE_SO_REAL, src_hash,
+        local_patched, hashlib.sha256(patched).hexdigest(), "0755",
+    )
+
+
 def cmd_install(adb: AdbClient, *, force_config: bool = False,
                 skip_preflight: bool = False, version: Optional[str] = None,
                 logwrapper: Optional[Path] = None) -> int:
@@ -533,6 +585,9 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
         player = directory / "patched-player"
         player.write_bytes(patched)
         so_patches, qm_patches = _prepare_v221_bt_patches(adb, directory)
+        ss_patch = _prepare_sound_service_384k_patch(adb, directory)
+        if ss_patch is not None:
+            so_patches.append(ss_patch)
         return _install(adb, player, original_hash, force_config, build_prop, version,
                         original_version_hash, metadata, so_patches, qm_patches, logwrapper)
 
@@ -772,7 +827,11 @@ def cmd_uninstall(adb: AdbClient) -> int:
         adb.shell(f"busybox rm -rf '{DEVICE_UI_DIR}' && busybox rm -f '{DEVICE_PRESETS}'",
                   check=False)
 
-        for remote_lib, remote_backup in ((DEVICE_TX_SO, DEVICE_TX_SO_REAL), (DEVICE_MW_SO, DEVICE_MW_SO_REAL)):
+        for remote_lib, remote_backup in (
+            (DEVICE_TX_SO, DEVICE_TX_SO_REAL),
+            (DEVICE_MW_SO, DEVICE_MW_SO_REAL),
+            (DEVICE_SOUND_SERVICE_SO, DEVICE_SOUND_SERVICE_SO_REAL),
+        ):
             lib_backup = adb.remote_sha256(remote_backup)
             if lib_backup:
                 print(f"[uninstall] Restoring {remote_backup} -> {remote_lib}...")

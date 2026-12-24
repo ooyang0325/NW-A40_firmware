@@ -1217,6 +1217,34 @@ static int srconv_split_phase(void)
                 CHECK(bits == expected[neon][ch][i]);
             }
     }
+    /* Two-stage SingleTrackResampler telemetry: halved 8fs->4fs Pre-SRConv + 4fs->BT Main SRConv. */
+    {
+        struct srconv_state pre = s, main_stage = s;
+        pre.mode = 1; main_stage.mode = 1;
+        pre.up = 1; pre.down = 2; pre.phase = 0;
+        main_stage.up = 1; main_stage.down = 2; main_stage.phase = 0;
+        pre.input_rate = 192000; pre.output_rate = 96000;
+        main_stage.input_rate = 192000; main_stage.output_rate = 96000;
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
+        srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
+        CHECK(input_rate == 384000 && output_rate == 96000);
+        main_stage.output_rate = 48000;
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
+        srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
+        CHECK(input_rate == 384000 && output_rate == 48000);
+        /* Next block's Pre-SRConv must not clobber 384000->48000 with 192000->96000. */
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
+        CHECK(input_rate == 384000 && output_rate == 48000);
+        pre.input_rate = 176400; pre.output_rate = 88200;
+        main_stage.input_rate = 176400; main_stage.output_rate = 88200;
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &pre) == 0);
+        CHECK(SRConv_RateConvert(NULL, pcm, 2, &produced, &main_stage) == 0);
+        srconv_get_last_stats(&input_rate, &output_rate, &last_ms);
+        CHECK(input_rate == 352800 && output_rate == 88200);
+    }
     return 0;
 }
 
