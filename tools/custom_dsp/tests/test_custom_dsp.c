@@ -468,8 +468,8 @@ static int hold_hotkey(void) {
 
 #ifdef DSP_TEST_ALSA_HOOK
 static int wired_alsa(void) {
-    struct mock_pcm pcm={{192000,2,10},NULL,{0},1,0};
-    struct mock_params params={44100,2,6};
+    struct mock_pcm pcm={{192000,2,10,0,0,0,0},NULL,{0},1,0,0,0};
+    struct mock_params params={44100,2,6,0,0,0,0};
     const unsigned char data[8]={0x12,0x34,0x56,0x20,0xab,0xcd,0xef,0xd0};
     void *lib;
 
