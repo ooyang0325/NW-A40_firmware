@@ -19,6 +19,9 @@
 
 long snd_pcm_writei(void *pcm, const void *buffer, unsigned long frames);
 int snd_pcm_hw_params(void *pcm, void *params);
+int snd_pcm_hw_params_set_buffer_time_near(void *pcm, void *params, unsigned int *val, int *dir);
+int snd_pcm_hw_params_set_period_time_near(void *pcm, void *params, unsigned int *val, int *dir);
+int snd_pcm_sw_params_set_start_threshold(void *pcm, void *swparams, unsigned long val);
 int snd_pcm_close(void *pcm);
 #endif
 #ifdef DSP_TEST_BT_HOOK
@@ -486,6 +489,20 @@ static int wired_alsa(void) {
     CHECK(pcm.written_ptr==data && memcmp(pcm.written,data,8)==0);
 
     CHECK(snd_pcm_close(&pcm)==0);
+    {
+        struct mock_pcm play={{48000,2,10,0,0,1536,384},NULL,{0},1,0,0,0};
+        struct mock_pcm cap={{48000,2,10,0,0,24000,480},NULL,{0},1,0,1,0};
+        struct mock_params hp={48000,2,10,0,0,1536,384};
+        unsigned int bt=500000, pt=125000, cap_bt=500000, cap_pt=10000, dsd_pt=40000;
+        CHECK(snd_pcm_hw_params_set_period_time_near(&play,&hp,&pt,NULL)==0 && pt==8000 && hp.period_time==8000);
+        CHECK(snd_pcm_hw_params_set_buffer_time_near(&play,&hp,&bt,NULL)==0 && bt==32000 && hp.buffer_time==32000);
+        CHECK(snd_pcm_hw_params(&play,&hp)==0);
+        CHECK(snd_pcm_sw_params_set_start_threshold(&play,NULL,1536)==0 && play.start_threshold==768);
+        CHECK(snd_pcm_hw_params_set_buffer_time_near(&cap,&hp,&cap_bt,NULL)==0 && cap_bt==500000);
+        CHECK(snd_pcm_hw_params_set_period_time_near(&cap,&hp,&cap_pt,NULL)==0 && cap_pt==4000);
+        CHECK(snd_pcm_hw_params_set_period_time_near(&cap,&hp,&dsd_pt,NULL)==0 && dsd_pt==40000);
+        CHECK(snd_pcm_close(&play)==0);
+    }
     pcm.params.format=10;
     pcm.current_error=-EIO;
     pcm.write_result=-EPIPE;

@@ -128,6 +128,7 @@ tune_mmc_queue
     tune_cpufreq_ui
     unlock_uac2_384k
     if command -v busybox >/dev/null 2>&1; then
+        promote_rt UsbHostConnectionService 52
         promote_rt SoundServiceFw 50
         promote_rt BtTransmitterService 45
         promote_rt BtCommonService 45

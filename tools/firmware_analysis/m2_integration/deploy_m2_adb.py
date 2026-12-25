@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -59,6 +60,21 @@ DEVICE_MW_SO = f"{DEVICE_LIB_DIR}/libBtMw.so"
 DEVICE_MW_SO_REAL = f"{DEVICE_MW_SO}.real"
 DEVICE_SOUND_SERVICE_SO = f"{DEVICE_LIB_DIR}/libSoundService.so"
 DEVICE_SOUND_SERVICE_SO_REAL = f"{DEVICE_SOUND_SERVICE_SO}.real"
+DEVICE_USB_DAC_SO = f"{DEVICE_LIB_DIR}/libUsbDeviceAudioPlayerService.so"
+DEVICE_USB_DAC_SO_REAL = f"{DEVICE_USB_DAC_SO}.real"
+# Verified A50-port libUsbDeviceAudioPlayerService.so low-latency patch offsets:
+# - 0x33874 (u32): RingBuffer prefill threshold 500/100 ms -> 20 ms
+# - 0x179c0 (f64): ReadThread pause ceiling divisor 100.0 (1.05x) -> 2.0 (3.5x = 70 ms)
+# - 0x1885c / 0x18866 (Thumb-2 movw/movt r8): WriteThread sleep_for 10 ms -> 1 ms
+USB_DAC_PREFILL_OFF = 0x33874
+USB_DAC_PREFILL_TARGET_MS = 20
+USB_DAC_CEILING_DIV_OFF = 0x179C0
+USB_DAC_CEILING_DIV_ORIG = struct.pack("<d", 100.0)
+USB_DAC_CEILING_DIV_NEW = struct.pack("<d", 2.0)
+USB_DAC_WRITE_SLEEP_PATCHES = (
+    (0x1885C, bytes.fromhex("49f28068"), bytes.fromhex("44f24028")),
+    (0x18866, bytes.fromhex("c0f29808"), bytes.fromhex("c0f20f08")),
+)
 # Verified 7-byte WM1-identical SoundService::CreateTrack() 384/352.8 kHz unlock.
 SOUND_SERVICE_384K_PATCHES = (
     (0x01745E, 0x4E, 0x4D),
@@ -519,6 +535,63 @@ def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
     return so_patches, qm_patches
 
 
+def patch_usb_dac_low_latency(data: bytes) -> bytes:
+    """Tune libUsbDeviceAudioPlayerService.so for A/V lip-sync (~40-50 ms) without EPIPE.
+
+    Lowering prefill to 20 ms requires widening ReadThread's pause-read ceiling
+    (1.05x -> 3.5x = 70 ms) and cutting WriteThread's 10 ms poll sleep to 1 ms,
+    otherwise ReadThread pauses card4 reads and triggers f_uac2 Broken pipe.
+    """
+    if len(data) < USB_DAC_PREFILL_OFF + 4:
+        return data
+    prefill = struct.unpack_from("<I", data, USB_DAC_PREFILL_OFF)[0]
+    ceiling = data[USB_DAC_CEILING_DIV_OFF:USB_DAC_CEILING_DIV_OFF + 8]
+    already_patched = (
+        prefill == USB_DAC_PREFILL_TARGET_MS
+        and ceiling == USB_DAC_CEILING_DIV_NEW
+        and all(data[off:off + len(new)] == new for off, _old, new in USB_DAC_WRITE_SLEEP_PATCHES)
+    )
+    if already_patched:
+        return data
+    if prefill not in (500, 100, USB_DAC_PREFILL_TARGET_MS):
+        return data
+    if ceiling not in (USB_DAC_CEILING_DIV_ORIG, USB_DAC_CEILING_DIV_NEW):
+        return data
+    if not all(
+        data[off:off + len(old)] in (old, new)
+        for off, old, new in USB_DAC_WRITE_SLEEP_PATCHES
+    ):
+        return data
+    buf = bytearray(data)
+    struct.pack_into("<I", buf, USB_DAC_PREFILL_OFF, USB_DAC_PREFILL_TARGET_MS)
+    buf[USB_DAC_CEILING_DIV_OFF:USB_DAC_CEILING_DIV_OFF + 8] = USB_DAC_CEILING_DIV_NEW
+    for off, _old, new in USB_DAC_WRITE_SLEEP_PATCHES:
+        buf[off:off + len(new)] = new
+    return bytes(buf)
+
+
+def _prepare_usb_dac_latency_patch(adb: AdbClient, scratch: Path):
+    backup_hash = adb.remote_sha256(DEVICE_USB_DAC_SO_REAL)
+    source = DEVICE_USB_DAC_SO_REAL if backup_hash else DEVICE_USB_DAC_SO
+    src_hash = backup_hash or adb.remote_sha256(DEVICE_USB_DAC_SO)
+    if not src_hash:
+        return None
+    local_src = scratch / "libUsbDeviceAudioPlayerService.so"
+    adb.pull(source, local_src)
+    if sha256_file(local_src) != src_hash:
+        raise AdbError(f"USB DAC library changed during pull: {source}")
+    data = local_src.read_bytes()
+    patched = patch_usb_dac_low_latency(data)
+    if patched == data:
+        return None
+    local_patched = scratch / "libUsbDeviceAudioPlayerService.so.patched"
+    local_patched.write_bytes(patched)
+    return (
+        DEVICE_USB_DAC_SO, DEVICE_USB_DAC_SO_REAL, src_hash, local_patched,
+        hashlib.sha256(patched).hexdigest(), "0755",
+    )
+
+
 def restore_sound_service_192k(data: bytes) -> bytes:
     """Revert the v2.64-v2.66 7-byte 384 kHz patch back to A50-port's 192 kHz cap.
 
@@ -609,6 +682,9 @@ def cmd_install(adb: AdbClient, *, force_config: bool = False,
         player = directory / "patched-player"
         player.write_bytes(patched)
         so_patches, qm_patches = _prepare_v221_bt_patches(adb, directory)
+        usb_patch = _prepare_usb_dac_latency_patch(adb, directory)
+        if usb_patch is not None:
+            so_patches.append(usb_patch)
         return _install(adb, player, original_hash, force_config, build_prop, version,
                         original_version_hash, metadata, so_patches, qm_patches, logwrapper)
 
@@ -854,6 +930,7 @@ def cmd_uninstall(adb: AdbClient) -> int:
             (DEVICE_TX_SO, DEVICE_TX_SO_REAL),
             (DEVICE_MW_SO, DEVICE_MW_SO_REAL),
             (DEVICE_SOUND_SERVICE_SO, DEVICE_SOUND_SERVICE_SO_REAL),
+            (DEVICE_USB_DAC_SO, DEVICE_USB_DAC_SO_REAL),
         ):
             lib_backup = adb.remote_sha256(remote_backup)
             if lib_backup:

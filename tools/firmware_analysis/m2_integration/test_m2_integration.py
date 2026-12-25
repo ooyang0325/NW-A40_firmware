@@ -1581,6 +1581,34 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
         self.assertIn("/sys/module/icx_pm_helper/parameters/icx_bid2", sysopt)
         self.assertIn("UsbDeviceAudioPlayerService", wrapper)
         self.assertIn("bootcount_usbdac", wrapper)
+        self.assertIn("promote_rt UsbHostConnectionService 52", sysopt)
+
+    def test_usb_dac_low_latency_patch_stock_v2_and_idempotent(self) -> None:
+        import struct
+
+        for orig_prefill in (500, 100):
+            buf = bytearray(0x34000)
+            struct.pack_into("<I", buf, deploy_m2_adb.USB_DAC_PREFILL_OFF, orig_prefill)
+            buf[deploy_m2_adb.USB_DAC_CEILING_DIV_OFF:deploy_m2_adb.USB_DAC_CEILING_DIV_OFF + 8] = (
+                deploy_m2_adb.USB_DAC_CEILING_DIV_ORIG
+            )
+            for off, old, _new in deploy_m2_adb.USB_DAC_WRITE_SLEEP_PATCHES:
+                buf[off:off + len(old)] = old
+            patched = deploy_m2_adb.patch_usb_dac_low_latency(bytes(buf))
+            self.assertEqual(
+                struct.unpack_from("<I", patched, deploy_m2_adb.USB_DAC_PREFILL_OFF)[0],
+                deploy_m2_adb.USB_DAC_PREFILL_TARGET_MS,
+            )
+            self.assertEqual(
+                patched[deploy_m2_adb.USB_DAC_CEILING_DIV_OFF:deploy_m2_adb.USB_DAC_CEILING_DIV_OFF + 8],
+                deploy_m2_adb.USB_DAC_CEILING_DIV_NEW,
+            )
+            for off, _old, new in deploy_m2_adb.USB_DAC_WRITE_SLEEP_PATCHES:
+                self.assertEqual(patched[off:off + len(new)], new)
+            self.assertEqual(deploy_m2_adb.patch_usb_dac_low_latency(patched), patched)
+
+        unrelated = bytearray(0x34000)
+        self.assertEqual(deploy_m2_adb.patch_usb_dac_low_latency(bytes(unrelated)), bytes(unrelated))
 
     def test_sound_service_192k_restore_is_idempotent(self) -> None:
         buf = bytearray(0x018000)

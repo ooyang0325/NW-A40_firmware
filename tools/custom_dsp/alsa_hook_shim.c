@@ -1013,10 +1013,22 @@ typedef int (*close_fn)(void *);
 typedef int (*hw_get_rate_fn)(const void *, unsigned int *, int *);
 typedef int (*hw_get_fn)(const void *, unsigned int *);
 typedef int (*hw_format_fn)(const void *, int *);
+typedef int (*hw_set_time_fn)(void *, void *, unsigned int *, int *);
+typedef int (*hw_get_frames_fn)(const void *, snd_pcm_uframes_t *, int *);
+typedef int (*hw_get_buf_frames_fn)(const void *, snd_pcm_uframes_t *);
+typedef int (*sw_set_frames_fn)(void *, void *, snd_pcm_uframes_t);
+typedef int (*pcm_stream_fn)(void *);
 typedef int (*hw_alloc_fn)(void **);
 typedef void (*hw_free_fn)(void *);
 typedef const char *(*pcm_name_fn)(void *);
 typedef const char *(*pcm_format_name_fn)(int);
+
+enum {
+    LOW_LATENCY_PLAYBACK_BUF_US = 32000u,
+    LOW_LATENCY_PLAYBACK_PER_US = 8000u,
+    LOW_LATENCY_CAPTURE_PER_US = 4000u,
+    LOW_LATENCY_CAPTURE_PCM_MAX_US = 20000u
+};
 
 static pthread_mutex_t hook_lock = PTHREAD_MUTEX_INITIALIZER;
 static dsp_engine *engine;
@@ -1029,10 +1041,17 @@ static hw_alloc_fn alloc;
 static hw_free_fn release;
 static pcm_name_fn pcm_name;
 static pcm_format_name_fn pcm_format_name;
+static pcm_stream_fn pcm_stream;
 static hw_get_rate_fn get_rate;
 static hw_get_fn get_channels;
 static hw_format_fn get_format;
+static hw_set_time_fn real_set_buffer_time_near, real_set_period_time_near;
+static hw_get_frames_fn get_period_size;
+static hw_get_buf_frames_fn get_buffer_size;
+static sw_set_frames_fn real_sw_set_start_threshold;
 static void *configured_pcm;
+static void *latency_pcm;
+static snd_pcm_uframes_t latency_period, latency_buffer;
 static dsp_format format;
 static unsigned int wired_rate, wired_channels;
 static int wired_format=DSP_CHAIN_UNKNOWN;
@@ -1058,10 +1077,16 @@ static void resolve_alsa(void) {
     symbol_fn(&release,lib,"snd_pcm_hw_params_free",NULL);
     symbol_fn(&pcm_name,lib,"snd_pcm_name",NULL);
     symbol_fn(&pcm_format_name,lib,"snd_pcm_format_name",NULL);
-    /* The older ALSA_0.9 getters return the value instead of filling an out parameter. */
+    symbol_fn(&pcm_stream,lib,"snd_pcm_stream",NULL);
+    /* The older ALSA_0.9 getters/setters use a different ABI than ALSA_0.9.0rc4. */
     symbol_fn(&get_rate,lib,"snd_pcm_hw_params_get_rate","ALSA_0.9.0rc4");
     symbol_fn(&get_channels,lib,"snd_pcm_hw_params_get_channels","ALSA_0.9.0rc4");
     symbol_fn(&get_format,lib,"snd_pcm_hw_params_get_format","ALSA_0.9.0rc4");
+    symbol_fn(&real_set_buffer_time_near,lib,"snd_pcm_hw_params_set_buffer_time_near","ALSA_0.9.0rc4");
+    symbol_fn(&real_set_period_time_near,lib,"snd_pcm_hw_params_set_period_time_near","ALSA_0.9.0rc4");
+    symbol_fn(&get_period_size,lib,"snd_pcm_hw_params_get_period_size","ALSA_0.9.0rc4");
+    symbol_fn(&get_buffer_size,lib,"snd_pcm_hw_params_get_buffer_size","ALSA_0.9.0rc4");
+    symbol_fn(&real_sw_set_start_threshold,lib,"snd_pcm_sw_params_set_start_threshold",NULL);
 }
 
 static void hotkey_toggle(void *context) { (void)context; (void)dsp_alsa_toggle_bypass(); }
@@ -1288,14 +1313,90 @@ int dsp_alsa_toggle_bypass(void) {
     return dsp_set_config(a2dp_engine,&c);
 }
 
+int snd_pcm_hw_params_set_period_time_near(void *pcm, void *params, unsigned int *val, int *dir) {
+    hw_set_time_fn set_period;
+    pcm_stream_fn stream_fn;
+    pthread_mutex_lock(&hook_lock);
+    resolve_alsa();
+    set_period=real_set_period_time_near;
+    stream_fn=pcm_stream;
+    pthread_mutex_unlock(&hook_lock);
+    if (!set_period) return -ENOSYS;
+    if (pcm && val && stream_fn) {
+        int stream=stream_fn(pcm);
+        if (stream==0 && *val>LOW_LATENCY_PLAYBACK_PER_US)
+            *val=LOW_LATENCY_PLAYBACK_PER_US;
+        else if (stream==1 && *val>LOW_LATENCY_CAPTURE_PER_US &&
+                 *val<=LOW_LATENCY_CAPTURE_PCM_MAX_US)
+            *val=LOW_LATENCY_CAPTURE_PER_US;
+    }
+    return set_period(pcm,params,val,dir);
+}
+
+int snd_pcm_hw_params_set_buffer_time_near(void *pcm, void *params, unsigned int *val, int *dir) {
+    hw_set_time_fn set_buffer;
+    pcm_stream_fn stream_fn;
+    pthread_mutex_lock(&hook_lock);
+    resolve_alsa();
+    set_buffer=real_set_buffer_time_near;
+    stream_fn=pcm_stream;
+    pthread_mutex_unlock(&hook_lock);
+    if (!set_buffer) return -ENOSYS;
+    /* Only clamp playback; capture keeps its 500 ms overrun cushion. */
+    if (pcm && val && stream_fn && stream_fn(pcm)==0 && *val>LOW_LATENCY_PLAYBACK_BUF_US)
+        *val=LOW_LATENCY_PLAYBACK_BUF_US;
+    return set_buffer(pcm,params,val,dir);
+}
+
+int snd_pcm_sw_params_set_start_threshold(void *pcm, void *swparams, snd_pcm_uframes_t val) {
+    sw_set_frames_fn set_start;
+    pcm_stream_fn stream_fn;
+    snd_pcm_uframes_t period=0, buffer=0;
+    pthread_mutex_lock(&hook_lock);
+    resolve_alsa();
+    set_start=real_sw_set_start_threshold;
+    stream_fn=pcm_stream;
+    if (pcm && pcm==latency_pcm) {
+        period=latency_period;
+        buffer=latency_buffer;
+    }
+    pthread_mutex_unlock(&hook_lock);
+    if (!set_start) return -ENOSYS;
+    if (pcm && stream_fn && stream_fn(pcm)==0 && period>0 && buffer>=2*period) {
+        snd_pcm_uframes_t target=2*period;
+        if (val>target) val=target;
+    }
+    return set_start(pcm,swparams,val);
+}
+
 int snd_pcm_hw_params(void *pcm, void *params) {
     hw_fn write_params;
+    hw_get_frames_fn get_per;
+    hw_get_buf_frames_fn get_buf;
+    pcm_stream_fn stream_fn;
+    int result;
     pthread_mutex_lock(&hook_lock);
     resolve_alsa();
     write_params=real_hw_params;
+    get_per=get_period_size;
+    get_buf=get_buffer_size;
+    stream_fn=pcm_stream;
     if (pcm==configured_pcm) configured_pcm=NULL;
+    if (pcm==latency_pcm) { latency_pcm=NULL; latency_period=latency_buffer=0; }
     pthread_mutex_unlock(&hook_lock);
-    return write_params ? write_params(pcm,params) : -ENOSYS;
+    if (!write_params) return -ENOSYS;
+    result=write_params(pcm,params);
+    if (result==0 && pcm && params && stream_fn && stream_fn(pcm)==0 && get_per && get_buf) {
+        snd_pcm_uframes_t per=0, buf=0;
+        if (get_per(params,&per,NULL)==0 && get_buf(params,&buf)==0 && per>0 && buf>per) {
+            pthread_mutex_lock(&hook_lock);
+            latency_pcm=pcm;
+            latency_period=per;
+            latency_buffer=buf;
+            pthread_mutex_unlock(&hook_lock);
+        }
+    }
+    return result;
 }
 
 int snd_pcm_close(void *pcm) {
@@ -1304,6 +1405,7 @@ int snd_pcm_close(void *pcm) {
     resolve_alsa();
     close_pcm=real_close;
     if (pcm==configured_pcm) configured_pcm=NULL;
+    if (pcm==latency_pcm) { latency_pcm=NULL; latency_period=latency_buffer=0; }
     pthread_mutex_unlock(&hook_lock);
     return close_pcm ? close_pcm(pcm) : -ENOSYS;
 }
