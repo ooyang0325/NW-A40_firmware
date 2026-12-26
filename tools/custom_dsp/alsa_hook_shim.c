@@ -97,6 +97,7 @@ typedef struct {
 #define SONY_LOAD_GAIN "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE"
 #define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
 #define SONY_UPDATE_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14UpdateProcCondEbb"
+#define SONY_DSD_RESOLVE_PROC_COND "_ZN3pst8services5sound6mobile15dsdprocessrules15ResolveProcCondERKNS3_6ConfigERNS3_8ProcCondE"
 #define CONNMGR_SET_RULES "_ZN3pst8services8funcarch7connmgr14ConnMgrService20SetDeviceHandleRulesERNS1_17DeviceHandleRulesE"
 #define A2DP_COLLECT_CAP "_ZN3pst8audiohal18AudioHalOutA2dpSnk23CollectOutputCapabilityEv"
 #define ADD_INT_BUFFER_CAP "_ZN3pst8audiohal16OutputCapability29AddBytesOfIntBufferCapabilityENS_8services5sound16BytesOfIntBufferE"
@@ -107,6 +108,7 @@ typedef int (*sys_set_params_fn)(void *,const void *);
 typedef int (*sony_load_gain_fn)(void *,const void *,int *);
 typedef int (*sony_set_eq10_fn)(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t);
 typedef int (*sony_update_eq10_fn)(void *,int,int);
+typedef int (*sony_dsd_resolve_fn)(const void *,void *);
 typedef short (*sony_hqeq_fn)(int,uint32_t *,uint32_t,uint32_t);
 typedef void (*connmgr_set_rules_fn)(void *,uint32_t *);
 enum { CONNMGR_RULE_COUNT=12, CONNMGR_A2DP_SINK=5, CONNMGR_UAC_HOST=7 };
@@ -426,6 +428,25 @@ int sony_eq10_set_effect(void *self,const int *gains,uint32_t step,const void *t
     resolve_sound_service_sym(&real,SONY_SET_EQ10);
     errno=saved_errno;
     return real ? real(self,gains,step,table,track,cfg,size) : -ENOSYS;
+}
+
+int sony_dsd_resolve_proc_cond(const void *,void *) __asm__(SONY_DSD_RESOLVE_PROC_COND);
+int sony_dsd_resolve_proc_cond(const void *config,void *proc_cond) {
+    sony_dsd_resolve_fn real;
+    int saved_errno=errno, result;
+    resolve_sound_service_sym(&real,SONY_DSD_RESOLVE_PROC_COND);
+    errno=saved_errno;
+    result=real ? real(config,proc_cond) : -ENOSYS;
+    /* NW-A40 CXD3778GF I2S PCM is silent at 352.8/384 kHz; cap DSD->PCM at 176.4/192 kHz. */
+    if (result==0 && proc_cond && ((const unsigned char *)proc_cond)[0]) {
+        uint32_t rate=0;
+        memcpy(&rate,(const unsigned char *)proc_cond+4,sizeof(rate));
+        if (rate==352800u || rate==384000u) {
+            rate>>=1;
+            memcpy((unsigned char *)proc_cond+4,&rate,sizeof(rate));
+        }
+    }
+    return result;
 }
 
 int sony_eq10_update_proc_cond(void *,int,int) __asm__(SONY_UPDATE_EQ10);
