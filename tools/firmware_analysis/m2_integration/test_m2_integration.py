@@ -1592,6 +1592,11 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
             buf[deploy_m2_adb.USB_DAC_CEILING_DIV_OFF:deploy_m2_adb.USB_DAC_CEILING_DIV_OFF + 8] = (
                 deploy_m2_adb.USB_DAC_CEILING_DIV_ORIG
             )
+            struct.pack_into("<I", buf, deploy_m2_adb.USB_DAC_WAIT_AVAIL_OFF, deploy_m2_adb.USB_DAC_WAIT_AVAIL_ORIG)
+            struct.pack_into("<I", buf, deploy_m2_adb.USB_DAC_F_START_OFF, deploy_m2_adb.USB_DAC_F_START_ORIG)
+            buf[deploy_m2_adb.USB_DAC_PCM_WAIT_OFF:deploy_m2_adb.USB_DAC_PCM_WAIT_OFF + 2] = (
+                deploy_m2_adb.USB_DAC_PCM_WAIT_ORIG
+            )
             for off, old, _new in deploy_m2_adb.USB_DAC_WRITE_SLEEP_PATCHES:
                 buf[off:off + len(old)] = old
             patched = deploy_m2_adb.patch_usb_dac_low_latency(bytes(buf))
@@ -1602,6 +1607,18 @@ class TestMilestone3UiAndConfig(unittest.TestCase):
             self.assertEqual(
                 patched[deploy_m2_adb.USB_DAC_CEILING_DIV_OFF:deploy_m2_adb.USB_DAC_CEILING_DIV_OFF + 8],
                 deploy_m2_adb.USB_DAC_CEILING_DIV_NEW,
+            )
+            self.assertEqual(
+                struct.unpack_from("<I", patched, deploy_m2_adb.USB_DAC_WAIT_AVAIL_OFF)[0],
+                deploy_m2_adb.USB_DAC_WAIT_AVAIL_NEW,
+            )
+            self.assertEqual(
+                struct.unpack_from("<I", patched, deploy_m2_adb.USB_DAC_F_START_OFF)[0],
+                deploy_m2_adb.USB_DAC_F_START_NEW,
+            )
+            self.assertEqual(
+                patched[deploy_m2_adb.USB_DAC_PCM_WAIT_OFF:deploy_m2_adb.USB_DAC_PCM_WAIT_OFF + 2],
+                deploy_m2_adb.USB_DAC_PCM_WAIT_NEW,
             )
             for off, _old, new in deploy_m2_adb.USB_DAC_WRITE_SLEEP_PATCHES:
                 self.assertEqual(patched[off:off + len(new)], new)

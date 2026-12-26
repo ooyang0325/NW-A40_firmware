@@ -62,10 +62,13 @@ DEVICE_SOUND_SERVICE_SO = f"{DEVICE_LIB_DIR}/libSoundService.so"
 DEVICE_SOUND_SERVICE_SO_REAL = f"{DEVICE_SOUND_SERVICE_SO}.real"
 DEVICE_USB_DAC_SO = f"{DEVICE_LIB_DIR}/libUsbDeviceAudioPlayerService.so"
 DEVICE_USB_DAC_SO_REAL = f"{DEVICE_USB_DAC_SO}.real"
-# Verified A50-port libUsbDeviceAudioPlayerService.so low-latency patch offsets:
+# Verified A50-port libUsbDeviceAudioPlayerService.so low-latency & fast rate-switch offsets:
 # - 0x33874 (u32): RingBuffer prefill threshold 500/100 ms -> 20 ms
 # - 0x179c0 (f64): ReadThread pause ceiling divisor 100.0 (1.05x) -> 2.0 (3.5x = 70 ms)
 # - 0x1885c / 0x18866 (Thumb-2 movw/movt r8): WriteThread sleep_for 10 ms -> 1 ms
+# - 0x17eb8 (u32): OpenInhal wait_avail_ms 100 ms -> 4 ms (eliminates 96 ms switch/start stall)
+# - 0x17ebc (u32): OpenInhal f_start_ms 100 ms -> 10 ms (faster UAC2 async feedback lock)
+# - 0x1ca5e (Thumb movs r4, #imm8): Inhal::Read PCM snd_pcm_wait timeout 100 ms -> 10 ms
 USB_DAC_PREFILL_OFF = 0x33874
 USB_DAC_PREFILL_TARGET_MS = 20
 USB_DAC_CEILING_DIV_OFF = 0x179C0
@@ -75,6 +78,15 @@ USB_DAC_WRITE_SLEEP_PATCHES = (
     (0x1885C, bytes.fromhex("49f28068"), bytes.fromhex("44f24028")),
     (0x18866, bytes.fromhex("c0f29808"), bytes.fromhex("c0f20f08")),
 )
+USB_DAC_WAIT_AVAIL_OFF = 0x17EB8
+USB_DAC_WAIT_AVAIL_ORIG = 100
+USB_DAC_WAIT_AVAIL_NEW = 4
+USB_DAC_F_START_OFF = 0x17EBC
+USB_DAC_F_START_ORIG = 100
+USB_DAC_F_START_NEW = 10
+USB_DAC_PCM_WAIT_OFF = 0x1CA5E
+USB_DAC_PCM_WAIT_ORIG = bytes.fromhex("6424")
+USB_DAC_PCM_WAIT_NEW = bytes.fromhex("0a24")
 # Verified 7-byte WM1-identical SoundService::CreateTrack() 384/352.8 kHz unlock.
 SOUND_SERVICE_384K_PATCHES = (
     (0x01745E, 0x4E, 0x4D),
@@ -536,19 +548,27 @@ def _prepare_v221_bt_patches(adb: AdbClient, scratch: Path):
 
 
 def patch_usb_dac_low_latency(data: bytes) -> bytes:
-    """Tune libUsbDeviceAudioPlayerService.so for A/V lip-sync (~40-50 ms) without EPIPE.
+    """Tune libUsbDeviceAudioPlayerService.so for A/V lip-sync and fast rate switching.
 
-    Lowering prefill to 20 ms requires widening ReadThread's pause-read ceiling
-    (1.05x -> 3.5x = 70 ms) and cutting WriteThread's 10 ms poll sleep to 1 ms,
-    otherwise ReadThread pauses card4 reads and triggers f_uac2 Broken pipe.
+    - Lowers RingBuffer prefill to 20 ms, widens ReadThread pause ceiling
+      (1.05x -> 3.5x = 70 ms), and cuts WriteThread poll sleep (10 -> 1 ms).
+    - Cuts OpenInhal initial wait_avail_ms (100 -> 4 ms), UAC2 f_start (100 -> 10 ms),
+      and PCM snd_pcm_wait timeout (100 -> 10 ms) so rapid host sample-rate switches
+      (e.g. macOS CoreAudio) tear down and rebind without racing or timing out.
     """
     if len(data) < USB_DAC_PREFILL_OFF + 4:
         return data
     prefill = struct.unpack_from("<I", data, USB_DAC_PREFILL_OFF)[0]
     ceiling = data[USB_DAC_CEILING_DIV_OFF:USB_DAC_CEILING_DIV_OFF + 8]
+    wait_avail = struct.unpack_from("<I", data, USB_DAC_WAIT_AVAIL_OFF)[0]
+    f_start = struct.unpack_from("<I", data, USB_DAC_F_START_OFF)[0]
+    pcm_wait = data[USB_DAC_PCM_WAIT_OFF:USB_DAC_PCM_WAIT_OFF + 2]
     already_patched = (
         prefill == USB_DAC_PREFILL_TARGET_MS
         and ceiling == USB_DAC_CEILING_DIV_NEW
+        and wait_avail == USB_DAC_WAIT_AVAIL_NEW
+        and f_start == USB_DAC_F_START_NEW
+        and pcm_wait == USB_DAC_PCM_WAIT_NEW
         and all(data[off:off + len(new)] == new for off, _old, new in USB_DAC_WRITE_SLEEP_PATCHES)
     )
     if already_patched:
@@ -556,6 +576,12 @@ def patch_usb_dac_low_latency(data: bytes) -> bytes:
     if prefill not in (500, 100, USB_DAC_PREFILL_TARGET_MS):
         return data
     if ceiling not in (USB_DAC_CEILING_DIV_ORIG, USB_DAC_CEILING_DIV_NEW):
+        return data
+    if wait_avail not in (USB_DAC_WAIT_AVAIL_ORIG, USB_DAC_WAIT_AVAIL_NEW):
+        return data
+    if f_start not in (USB_DAC_F_START_ORIG, USB_DAC_F_START_NEW):
+        return data
+    if pcm_wait not in (USB_DAC_PCM_WAIT_ORIG, USB_DAC_PCM_WAIT_NEW):
         return data
     if not all(
         data[off:off + len(old)] in (old, new)
@@ -565,6 +591,9 @@ def patch_usb_dac_low_latency(data: bytes) -> bytes:
     buf = bytearray(data)
     struct.pack_into("<I", buf, USB_DAC_PREFILL_OFF, USB_DAC_PREFILL_TARGET_MS)
     buf[USB_DAC_CEILING_DIV_OFF:USB_DAC_CEILING_DIV_OFF + 8] = USB_DAC_CEILING_DIV_NEW
+    struct.pack_into("<I", buf, USB_DAC_WAIT_AVAIL_OFF, USB_DAC_WAIT_AVAIL_NEW)
+    struct.pack_into("<I", buf, USB_DAC_F_START_OFF, USB_DAC_F_START_NEW)
+    buf[USB_DAC_PCM_WAIT_OFF:USB_DAC_PCM_WAIT_OFF + 2] = USB_DAC_PCM_WAIT_NEW
     for off, _old, new in USB_DAC_WRITE_SLEEP_PATCHES:
         buf[off:off + len(new)] = new
     return bytes(buf)
