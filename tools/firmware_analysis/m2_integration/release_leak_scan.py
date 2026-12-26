@@ -23,6 +23,7 @@ ELF_ALLOWLIST = {
     "libOggOpusVfs.so",
     "test_custom_dsp_arm",
     "logwrapper",
+    "uac2_kpatch",
 }
 SONY_MARKERS = (b"pst::services", b"Sony Corporation", b"HgrmMediaPlayerApp")
 ARCHIVE_SUFFIXES = {".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".rar", ".tgz"}
