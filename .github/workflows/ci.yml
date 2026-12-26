@@ -101,12 +101,13 @@ jobs:
           mkdir -p dist/custom_dsp_armv7hf
           cp tools/custom_dsp/libCustomDsp.so \
              tools/custom_dsp/libCustomDspHook.so \
+             tools/custom_dsp/uac2_kpatch \
              tools/custom_dsp/tests/test_custom_dsp_arm \
              tools/custom_dsp/README.md \
              tools/logwrapper/logwrapper \
              tools/ogg_opus_vfs/libOggOpusVfs.so \
              dist/custom_dsp_armv7hf/
-          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so test_custom_dsp_arm logwrapper libOggOpusVfs.so > SHA256SUMS.txt)
+          (cd dist/custom_dsp_armv7hf && sha256sum libCustomDsp.so libCustomDspHook.so uac2_kpatch test_custom_dsp_arm logwrapper libOggOpusVfs.so > SHA256SUMS.txt)
           cat dist/custom_dsp_armv7hf/SHA256SUMS.txt
           python3 -B tools/firmware_analysis/m2_integration/release_leak_scan.py --target dist/custom_dsp_armv7hf
 

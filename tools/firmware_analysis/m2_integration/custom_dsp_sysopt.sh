@@ -51,9 +51,18 @@ unlock_uac2_384k() {
     fi
 }
 
+# Patch Linux 3.10.26 f_uac2.c in RAM to fix macOS CoreAudio UAC2 sample-rate lockup/stall.
+patch_uac2_kernel() {
+    kpatch="${SYSOPT_ROOT}/system/vendor/sony/bin/uac2_kpatch"
+    if [ -x "$kpatch" ]; then
+        "$kpatch" >/dev/null 2>&1 || true
+    fi
+}
+
 offload_irqs
 tune_cpufreq_ui
 unlock_uac2_384k
+patch_uac2_kernel
 
 # #11: Reduce kernel printk console noise.
 printk_file="${SYSOPT_ROOT}/proc/sys/kernel/printk"

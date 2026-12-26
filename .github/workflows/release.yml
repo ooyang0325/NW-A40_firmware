@@ -131,6 +131,7 @@ jobs:
           path: |
             tools/custom_dsp/libCustomDsp.so
             tools/custom_dsp/libCustomDspHook.so
+            tools/custom_dsp/uac2_kpatch
             tools/custom_dsp/tests/test_custom_dsp_arm
             tools/ogg_opus_vfs/libOggOpusVfs.so
             tools/logwrapper/logwrapper
@@ -193,12 +194,12 @@ jobs:
           cp "$M2"/ui/{CustomDspPanel,CustomDspQuickToggle,CustomDspSettingsEntry,DspButton,DspConfig}.qml "$stage/$M2/ui/"
           cp "$M2/launchers/NW-A40-Installer.bat" "$stage/$M2/launchers/"
           install -m 755 "$M2/launchers/install.sh" "$stage/install.sh"
-          install -m 755 "release-dsp/custom_dsp/libCustomDsp.so" "release-dsp/custom_dsp/libCustomDspHook.so" "$stage/$DSP/"
+          install -m 755 "release-dsp/custom_dsp/libCustomDsp.so" "release-dsp/custom_dsp/libCustomDspHook.so" "release-dsp/custom_dsp/uac2_kpatch" "$stage/$DSP/"
           install -m 755 "release-dsp/custom_dsp/tests/test_custom_dsp_arm" "$stage/$DSP/tests/"
           install -m 755 "release-dsp/ogg_opus_vfs/libOggOpusVfs.so" "$stage/$VFS/"
           install -m 755 "release-dsp/logwrapper/logwrapper" "$stage/$LOGWRAPPER/"
           cp "$DSP/README.md" "$stage/$DSP/"
-          (cd "$stage" && sha256sum "$DSP/libCustomDsp.so" "$DSP/libCustomDspHook.so" \
+          (cd "$stage" && sha256sum "$DSP/libCustomDsp.so" "$DSP/libCustomDspHook.so" "$DSP/uac2_kpatch" \
             "$DSP/tests/test_custom_dsp_arm" "$VFS/libOggOpusVfs.so" "$LOGWRAPPER/logwrapper" > SHA256SUMS.txt)
           python3 -B "$M2/release_leak_scan.py" --target release-stage
           tarfile="$root-linux-macos.tar.gz"

@@ -77,6 +77,32 @@ status=0
 emulate "$logwrapper" "$work/no-such-command" || status=$?
 [[ "$status" == 255 ]]
 echo 'ARMv7 logwrapper: PASS'
+
+# Test ARMv7 uac2_kpatch against a synthetic 4096-byte kernel page and mock kallsyms.
+/usr/bin/python3 - "$work/uac2_page.bin" "$work/kallsyms.txt" <<'PY'
+import struct, sys
+from pathlib import Path
+page = bytearray(4096)
+for off, word in ((0x034, 0xe5c02200), (0x0d8, 0xe5c02200), (0x1c8, 0xe5c03200), (0x228, 0xe3a05f87)):
+    struct.pack_into("<I", page, off, word)
+Path(sys.argv[1]).write_bytes(page)
+Path(sys.argv[2]).write_text("c0534eb4 t afunc_setup\nc05351e4 t uac2_set_complete\n", encoding="ascii")
+PY
+status=0
+emulate -E UAC2_KPATCH_KALLSYMS="$work/kallsyms.txt" -E UAC2_KPATCH_MEM="$work/uac2_page.bin" \
+    -E UAC2_KPATCH_OFFSET=0 "$dsp/uac2_kpatch" --check || status=$?
+[[ "$status" == 2 ]]
+emulate -E UAC2_KPATCH_KALLSYMS="$work/kallsyms.txt" -E UAC2_KPATCH_MEM="$work/uac2_page.bin" \
+    -E UAC2_KPATCH_OFFSET=0 "$dsp/uac2_kpatch"
+emulate -E UAC2_KPATCH_KALLSYMS="$work/kallsyms.txt" -E UAC2_KPATCH_MEM="$work/uac2_page.bin" \
+    -E UAC2_KPATCH_OFFSET=0 "$dsp/uac2_kpatch" --check
+emulate -E UAC2_KPATCH_KALLSYMS="$work/kallsyms.txt" -E UAC2_KPATCH_MEM="$work/uac2_page.bin" \
+    -E UAC2_KPATCH_OFFSET=0 "$dsp/uac2_kpatch" --revert
+status=0
+emulate -E UAC2_KPATCH_KALLSYMS="$work/kallsyms.txt" -E UAC2_KPATCH_MEM="$work/uac2_page.bin" \
+    -E UAC2_KPATCH_OFFSET=0 "$dsp/uac2_kpatch" --check || status=$?
+[[ "$status" == 2 ]]
+echo 'ARMv7 uac2_kpatch: PASS'
 echo '::endgroup::'
 
 echo '::group::Layer 2: RTLD_LOCAL ARMv7 service mocks and telemetry'

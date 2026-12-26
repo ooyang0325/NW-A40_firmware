@@ -41,6 +41,7 @@ armv7-hf: $(ARM_STUB_LINKS)
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE -shared -Wl,-soname,libCustomDsp.so $(CORE) -Lstubs -lm $(ARM_LIBS) -o libCustomDsp.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) -D_GNU_SOURCE -shared $(SHIM) $(ARM_SOXR_LIBS) $(ARM_SOXR_HOOK_FLAGS) -L. -lCustomDsp $(ARM_LIBS) -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o libCustomDspHook.so
 	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) $(ARM_SOXR_FLAGS) $(ARM_SOXR_TEST_FLAGS) -D_GNU_SOURCE tests/arm_start.c tests/test_custom_dsp.c srconv_neon.c -L. -lCustomDsp $(ARM_SOXR_LIBS) -Lstubs -lm $(ARM_LIBS) -Wl,--wrap=__libc_start_main -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN:$$ORIGIN/..' -o tests/test_custom_dsp_arm
+	$(ARM_CC) $(CFLAGS) $(ARMFLAGS) -D_GNU_SOURCE tests/arm_start.c uac2_kpatch.c -Wl,--wrap=__libc_start_main -o uac2_kpatch
 
 stubs/libpthread.so: stubs/libpthread.so.0
 stubs/libdl.so: stubs/libdl.so.2
@@ -62,4 +63,4 @@ arm-verify:
 	$(PYTHON) tests/verify_arm_abi.py
 
 clean:
-	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_host tests/mock/libasound.so tests/mock/libBtMw.so tests/test_custom_dsp_arm libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)
+	$(RM) tests/test_custom_dsp.exe tests/test_custom_dsp_host tests/mock/libasound.so tests/mock/libBtMw.so tests/test_custom_dsp_arm uac2_kpatch libCustomDsp.so libCustomDspHook.so $(ARM_STUBS) $(ARM_STUB_LINKS)

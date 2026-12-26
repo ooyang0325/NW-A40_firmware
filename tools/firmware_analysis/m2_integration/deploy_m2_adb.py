@@ -41,6 +41,7 @@ DEVICE_VERSION_REAL = f"{DEVICE_VERSION}.real"
 DEVICE_HAGODAEMON = "/system/vendor/sony/bin/hagodaemon"
 DEVICE_HAGODAEMON_REAL = "/system/vendor/sony/bin/hagodaemon.real"
 DEVICE_SYSOPT = "/system/vendor/sony/bin/custom_dsp_sysopt.sh"
+DEVICE_UAC2_KPATCH = "/system/vendor/sony/bin/uac2_kpatch"
 DEVICE_SYSOPT_DONE = "/tmp/.custom_dsp_sysopt_done"
 DEVICE_EXFAT_CONF = "/system/etc/exfatfuse.conf"
 DEVICE_EXFAT_CONF_REAL = f"{DEVICE_EXFAT_CONF}.real"
@@ -759,6 +760,7 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
              logwrapper: Optional[Path] = None) -> int:
     core_so = CUSTOM_DSP_DIR / "libCustomDsp.so"
     hook_so = CUSTOM_DSP_DIR / "libCustomDspHook.so"
+    uac2_kpatch = CUSTOM_DSP_DIR / "uac2_kpatch"
     vfs_so = OGG_OPUS_VFS_DIR / "libOggOpusVfs.so"
     wrapper = SCRIPT_DIR / "hagodaemon_dsp_wrapper.sh"
     sysopt = SCRIPT_DIR / "custom_dsp_sysopt.sh"
@@ -778,6 +780,10 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
         expected[DEVICE_VFS_SO] = sha256_file(vfs_so)
     else:
         print(f"[install] Optional ARMv7 libOggOpusVfs.so not found at {vfs_so}; skipping.")
+    if uac2_kpatch.is_file():
+        expected[DEVICE_UAC2_KPATCH] = sha256_file(uac2_kpatch)
+    else:
+        print(f"[install] Optional ARMv7 uac2_kpatch not found at {uac2_kpatch}; skipping.")
     staged_player = f"{DEVICE_PLAYER}.custom-dsp-new"
     staged_files = [staged_player]
 
@@ -821,6 +827,9 @@ def _install(adb: AdbClient, player: Path, original_hash: str, force_config: boo
         if vfs_so.is_file():
             adb.push(vfs_so, DEVICE_VFS_SO)
             adb.shell(f"chmod 0755 '{DEVICE_VFS_SO}' && chown 0:0 '{DEVICE_VFS_SO}'")
+        if uac2_kpatch.is_file():
+            adb.push(uac2_kpatch, DEVICE_UAC2_KPATCH)
+            adb.shell(f"chmod 0755 '{DEVICE_UAC2_KPATCH}' && chown 0:0 '{DEVICE_UAC2_KPATCH}'")
 
         print("[install] Checking DSP configs and resetting bootcount...")
         # UID/GID 100 belongs to both Sony processes. Keep the directory
@@ -1014,7 +1023,7 @@ def cmd_uninstall(adb: AdbClient) -> int:
 
         print("[uninstall] Removing installed DSP libraries, sysopt script, and bootcount state...")
         adb.shell(
-            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_VFS_SO}' '{DEVICE_SYSOPT}' "
+            f"busybox rm -f '{DEVICE_CORE_SO}' '{DEVICE_HOOK_SO}' '{DEVICE_VFS_SO}' '{DEVICE_SYSOPT}' '{DEVICE_UAC2_KPATCH}' "
             f"'{DEVICE_BOOTCOUNT}' '{DEVICE_DISABLED}' "
             f"'{DEVICE_BOOTCOUNT_MEDIAPLAYER}' '{DEVICE_DISABLED_MEDIAPLAYER}' && "
             f"busybox rm -rf '{DEVICE_SYSOPT_DONE}'",

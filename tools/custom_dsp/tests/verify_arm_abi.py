@@ -6,7 +6,7 @@ from elftools.elf.elffile import ELFFile
 
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("libCustomDsp.so", "libCustomDspHook.so", "tests/test_custom_dsp_arm")
+FILES = ("libCustomDsp.so", "libCustomDspHook.so", "uac2_kpatch", "tests/test_custom_dsp_arm")
 LOGWRAPPER = "../logwrapper/logwrapper"
 VFS_FILES = ("libOggOpusVfs.so", "test_ogg_opus_vfs_arm")
 ALLOWED = {"GLIBC_2.4"}
