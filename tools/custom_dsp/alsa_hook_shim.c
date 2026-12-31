@@ -139,18 +139,25 @@ static void update_sony_eq10(dsp_engine *e) {
     static char previous[96];
     char text[sizeof(previous)];
     sony_eq10_state state;
-    int i, len;
+    size_t len;
+    int i, n;
     if (!g_sys_state.seen) return;
     state.enabled=dsp_sys_eq10_enabled(&g_sys_state);
     state.direct=g_sys_state.direct_source;
     memcpy(state.steps,g_sys_state.eq10_steps,sizeof(state.steps));
     apply_sony_eq10(e,&state);
-    len=snprintf(text,sizeof(text),"enabled=%d direct=%d steps=",state.enabled,state.direct);
-    for (i=0;i<DSP_SONY_EQ10_BANDS;++i)
-        len+=snprintf(text+len,sizeof(text)-(size_t)len,"%d%c",state.steps[i],
-                      i+1==DSP_SONY_EQ10_BANDS ? '\n' : ',');
-    if (strcmp(text,previous)!=0 && write_atomic(SONY_EQ10_FILE,SONY_EQ10_FILE ".tmp",text,(size_t)len))
-        memcpy(previous,text,(size_t)len+1);
+    n=snprintf(text,sizeof(text),"enabled=%d direct=%d steps=",state.enabled,state.direct);
+    if (n<0 || (size_t)n>=sizeof(text)) return;
+    len=(size_t)n;
+    for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
+        size_t rem=sizeof(text)-len;
+        n=snprintf(text+len,rem,"%d%c",state.steps[i],
+                   i+1==DSP_SONY_EQ10_BANDS ? '\n' : ',');
+        if (n<0 || (size_t)n>=rem) return;
+        len+=(size_t)n;
+    }
+    if (strcmp(text,previous)!=0 && write_atomic(SONY_EQ10_FILE,SONY_EQ10_FILE ".tmp",text,len))
+        memcpy(previous,text,len+1);
 }
 
 static void capture_sony_eq10_state(int has_enabled, int enabled, const int *gains) {

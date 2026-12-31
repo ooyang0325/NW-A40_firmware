@@ -349,7 +349,8 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     dsp_config c;
     char preset[DSP_PRESET_NAME_MAX+1], escaped[6*DSP_PRESET_NAME_MAX+1];
     char last_param[2*DSP_SYS_PARAM_MAX+1];
-    char eq10_db[DSP_SONY_EQ10_BANDS*6+1], *eq10_end=eq10_db;
+    char eq10_db[DSP_SONY_EQ10_BANDS*6+1];
+    size_t eq10_len=0;
     char preamp[32], manual[32], effective[32], cutoff_text[32], feed_text[32], balance[32];
     double gain=1, cutoff=0, feed=0;
     const char *decimal=localeconv()->decimal_point;
@@ -384,12 +385,21 @@ int dsp_format_chain_json(char *out, size_t size, dsp_engine *engine,
     number(cutoff_text,cutoff,decimal);
     number(feed_text,feed,decimal);
     number(balance,c.balance,decimal);
+    eq10_db[0]=0;
     for (i=0;i<DSP_SONY_EQ10_BANDS;++i) {
         int step=s->sys.eq10_steps[i];
+        size_t rem=sizeof(eq10_db)-eq10_len;
+        int n;
         if (step>DSP_SONY_EQ10_MAX_STEP) step=DSP_SONY_EQ10_MAX_STEP;
         if (step< -DSP_SONY_EQ10_MAX_STEP) step=-DSP_SONY_EQ10_MAX_STEP;
-        eq10_end+=snprintf(eq10_end,(size_t)(eq10_db+sizeof(eq10_db)-eq10_end),
-                           "%s%s%d.%d",i ? "," : "",step<0 ? "-" : "",abs(step)/2,(step%2) ? 5 : 0);
+        n=snprintf(eq10_db+eq10_len,rem,
+                   "%s%s%d.%d",i ? "," : "",step<0 ? "-" : "",abs(step)/2,(step%2) ? 5 : 0);
+        if (n<0) break;
+        if ((size_t)n>=rem) {
+            eq10_len=sizeof(eq10_db)-1;
+            break;
+        }
+        eq10_len+=(size_t)n;
     }
     len=snprintf(out,size,
         "{\"active\":%s,\"updated_ms\":%lld,\"route\":\"%s\",\"bt_codec\":\"%s\",\"usb_in\":%s,"
