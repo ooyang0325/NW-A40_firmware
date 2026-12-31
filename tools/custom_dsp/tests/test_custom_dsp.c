@@ -1394,6 +1394,59 @@ static void srconv_bench(void)
     free(delay0); free(delay1); free(filtered0); free(filtered1);
 }
 
+#ifdef DSP_TEST_BT_HOOK
+extern int dc_phase_linearizer_reset(void *state);
+extern int dc_phase_linearizer_proc_CortexA7_ASM(void *state, const int32_t *in, int32_t *out, int frames);
+
+static int dc_phase_linearizer_stereo(void) {
+    /* 1st-order 4 Hz HPF at 48 kHz on stage 0, identity pass-through on stages 1 & 2. */
+    float state[16];
+    int32_t buf[128 * 2] = {0};
+    int iter, f;
+    memset(state, 0, sizeof(state));
+    state[0] = -0.9994765f; state[1] = 0.9997383f; state[2] = -0.9997383f;
+    state[3] = 0.0f;        state[4] = 1.0f;       state[5] = 0.0f;
+    state[6] = 0.0f;        state[7] = 1.0f;       state[8] = 0.0f;
+
+    CHECK(dc_phase_linearizer_proc_CortexA7_ASM(state, buf, buf, 0) == 1);
+    CHECK(dc_phase_linearizer_proc_CortexA7_ASM(state, buf, buf, -4) == 1);
+    CHECK(dc_phase_linearizer_reset(state) == 0);
+
+    /* One-sided DC (L = +0.25 FS, R = 0): R must remain exact 0, L must decay toward 0. */
+    for (iter = 0; iter < 150; ++iter) {
+        for (f = 0; f < 128; ++f) {
+            buf[f * 2 + 0] = 536870912;
+            buf[f * 2 + 1] = 0;
+        }
+        CHECK(dc_phase_linearizer_proc_CortexA7_ASM(state, buf, buf, 128) == 0);
+        for (f = 0; f < 128; ++f) {
+            CHECK(buf[f * 2 + 1] == 0);
+        }
+    }
+    CHECK(abs(buf[127 * 2 + 0]) < 100000);
+
+    /* Anti-phase stereo must produce exact opposite outputs with zero crosstalk. */
+    CHECK(dc_phase_linearizer_reset(state) == 0);
+    for (f = 0; f < 128; ++f) {
+        int32_t s = (int32_t)(100000000.0 * sin(2.0 * 3.14159265358979323846 * 20.0 * f / 48000.0));
+        buf[f * 2 + 0] = s;
+        buf[f * 2 + 1] = -s;
+    }
+    CHECK(dc_phase_linearizer_proc_CortexA7_ASM(state, buf, buf, 128) == 0);
+    for (f = 0; f < 128; ++f) {
+        CHECK(buf[f * 2 + 0] == -buf[f * 2 + 1]);
+    }
+
+    /* Clamping must bound output to Sony's [-2147483648, 2147483392] range. */
+    state[0] = 0.0f; state[1] = 4.0f; state[2] = 0.0f;
+    CHECK(dc_phase_linearizer_reset(state) == 0);
+    buf[0] = 1000000000; buf[1] = -1000000000;
+    CHECK(dc_phase_linearizer_proc_CortexA7_ASM(state, buf, buf, 1) == 0);
+    CHECK(buf[0] == 2147483392 && buf[1] == (-2147483647 - 1));
+    return 0;
+}
+#endif
+
 int main(void) {
     int result=peq(); if (!result) result=band_balance(); if (!result) result=autoeq(); if (!result) result=crossfeed(); if (!result) result=tags(); if (!result) result=fade(); if (!result) result=rapid_fade(); if (!result) result=watcher(); if (!result) result=formats();
     if (!result) result=usb_to_bt_ini();
@@ -1411,6 +1464,9 @@ int main(void) {
     if (!result) result=srconv_split_phase();
     if (!result) result=chain_json();
     if (!result) result=sony_system_dsp();
+#ifdef DSP_TEST_BT_HOOK
+    if (!result) result=dc_phase_linearizer_stereo();
+#endif
 #if defined(HAVE_LIBSOXR) && defined(DSP_TEST_SRCONV)
     if (!result) {
         result=srconv_soxr();

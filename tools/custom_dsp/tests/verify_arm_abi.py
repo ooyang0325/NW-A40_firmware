@@ -130,6 +130,8 @@ def verify(relative):
                 "_ZN3pst8services8funcarch7connmgr14ConnMgrService20SetDeviceHandleRulesERNS1_17DeviceHandleRulesE",
                 "EffectSetParamHQEQ_10bandEQ",
                 "SRConv_RateConvert",
+                "dc_phase_linearizer_proc_CortexA7_ASM",
+                "dc_phase_linearizer_reset",
             }
             if not hooks <= exported:
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")

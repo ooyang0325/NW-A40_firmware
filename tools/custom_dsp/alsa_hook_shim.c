@@ -1479,3 +1479,109 @@ int dsp_alsa_set_direct_source(int direct) { (void)direct; return DSP_ERROR; }
 int dsp_alsa_set_native_dsd(int native) { (void)native; return DSP_ERROR; }
 int dsp_alsa_toggle_bypass(void) { return DSP_ERROR; }
 #endif
+
+/*
+ * Fix Sony libSoundServiceFw.so dc_phase_linearizer_proc_CortexA7_ASM bug:
+ * stock NEON assembly filters interleaved stereo (L0 R0 L1 R1 ...) as a single
+ * mono stream with 6 shared state floats (vext #3 + adjacent vmls recursion),
+ * causing 2x cutoff shift on in-phase audio, near-bypass on out-of-phase audio,
+ * low-frequency L/R crosstalk, and +/-0.5 DC leakage on one-sided DC.
+ * Maintain independent L/R filter state (12 doubles per instance) keyed by the
+ * caller's state struct pointer without overflowing Sony's fixed +0x3c layout.
+ */
+#define DCPL_MAX_INSTANCES 8
+#define DCPL_CLAMP_MAX 2147483392.0
+#define DCPL_CLAMP_MIN (-2147483648.0)
+
+typedef struct {
+    const void *key;
+    double x_prev[2][3];
+    double y_prev[2][3];
+} dcpl_stereo_slot_t;
+
+static dcpl_stereo_slot_t dcpl_slots[DCPL_MAX_INSTANCES];
+static unsigned int dcpl_next_evict = 0;
+static volatile int dcpl_lock = 0;
+
+static void dcpl_acquire(void) {
+    while (__sync_lock_test_and_set(&dcpl_lock, 1)) { }
+}
+
+static void dcpl_release(void) {
+    __sync_lock_release(&dcpl_lock);
+}
+
+static dcpl_stereo_slot_t *dcpl_find_or_alloc_locked(const void *state) {
+    int i;
+    int free_idx = -1;
+    for (i = 0; i < DCPL_MAX_INSTANCES; ++i) {
+        if (dcpl_slots[i].key == state) return &dcpl_slots[i];
+        if (free_idx < 0 && dcpl_slots[i].key == NULL) free_idx = i;
+    }
+    if (free_idx < 0) {
+        free_idx = (int)(dcpl_next_evict++ % DCPL_MAX_INSTANCES);
+    }
+    memset(&dcpl_slots[free_idx], 0, sizeof(dcpl_slots[free_idx]));
+    dcpl_slots[free_idx].key = state;
+    return &dcpl_slots[free_idx];
+}
+
+int dc_phase_linearizer_reset(void *state) {
+    int i;
+    if (!state) return 0;
+    /* Keep stock +0x24..+0x38 zeroed in case anything inspects it. */
+    memset((unsigned char *)state + 0x24, 0, 6U * sizeof(float));
+    dcpl_acquire();
+    for (i = 0; i < DCPL_MAX_INSTANCES; ++i) {
+        if (dcpl_slots[i].key == state) {
+            memset(dcpl_slots[i].x_prev, 0, sizeof(dcpl_slots[i].x_prev));
+            memset(dcpl_slots[i].y_prev, 0, sizeof(dcpl_slots[i].y_prev));
+            break;
+        }
+    }
+    dcpl_release();
+    return 0;
+}
+
+int dc_phase_linearizer_proc_CortexA7_ASM(void *state, const int32_t *in, int32_t *out, int frames) {
+    const float *c;
+    double a1[3], b0[3], b1[3];
+    double x_prev[2][3], y_prev[2][3];
+    dcpl_stereo_slot_t *slot;
+    int f, ch;
+
+    if (frames <= 0 || !state || !in || !out) return 1;
+
+    c = (const float *)state;
+    a1[0] = (double)c[0]; b0[0] = (double)c[1]; b1[0] = (double)c[2];
+    a1[1] = (double)c[3]; b0[1] = (double)c[4]; b1[1] = (double)c[5];
+    a1[2] = (double)c[6]; b0[2] = (double)c[7]; b1[2] = (double)c[8];
+
+    dcpl_acquire();
+    slot = dcpl_find_or_alloc_locked(state);
+    memcpy(x_prev, slot->x_prev, sizeof(x_prev));
+    memcpy(y_prev, slot->y_prev, sizeof(y_prev));
+    dcpl_release();
+
+    for (f = 0; f < frames; ++f) {
+        for (ch = 0; ch < 2; ++ch) {
+            double x0 = (double)in[f * 2 + ch];
+            double y0 = b0[0] * x0 + b1[0] * x_prev[ch][0] - a1[0] * y_prev[ch][0];
+            double y1 = b0[1] * y0 + b1[1] * x_prev[ch][1] - a1[1] * y_prev[ch][1];
+            double y2 = b0[2] * y1 + b1[2] * x_prev[ch][2] - a1[2] * y_prev[ch][2];
+            x_prev[ch][0] = x0; y_prev[ch][0] = y0;
+            x_prev[ch][1] = y0; y_prev[ch][1] = y1;
+            x_prev[ch][2] = y1; y_prev[ch][2] = y2;
+            if (y2 < DCPL_CLAMP_MIN) y2 = DCPL_CLAMP_MIN;
+            else if (y2 > DCPL_CLAMP_MAX) y2 = DCPL_CLAMP_MAX;
+            out[f * 2 + ch] = (int32_t)y2;
+        }
+    }
+
+    dcpl_acquire();
+    slot = dcpl_find_or_alloc_locked(state);
+    memcpy(slot->x_prev, x_prev, sizeof(x_prev));
+    memcpy(slot->y_prev, y_prev, sizeof(y_prev));
+    dcpl_release();
+    return 0;
+}
