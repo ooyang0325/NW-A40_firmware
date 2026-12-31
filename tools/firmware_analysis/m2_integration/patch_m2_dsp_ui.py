@@ -43,7 +43,7 @@ SLOTS = (
          "c102f0455511d7848ff98376a5ee5520cc244e4372cf3f7f8a713f27226a23c1", True),
     Slot("DcPhaseLinearizer.qml", 0x671A91, 1969,
          "3f243690443c3963f4ca9eccc7a0e9c2affd466efbc5ead7a9d6231f3499bf54",
-         "1b71eeafdf48329b8552bc80ce0805965d89f1f589c42a2a3a80ed7d7fb72059", True),
+         "8f2e15966b30a5c1d2293e48ae0f30710b3f6c6c1e1606c8a96a168c0bc7ca72", True),
     # Refuse v2.30's shell-wide loaders even if the other slots look pristine.
     Slot("PlayerWindow.qml", 0x5E3108, 2357,
          "31d8d549dcff2c47826d86509cf6945fc97b99639794f7d461ecbad6ea0bb32b",
@@ -215,7 +215,7 @@ def inject(source, name):
             "        property int fade_duration: 100\n",
             "        property int fade_duration: 100\n"
             "        property int ci: -1\n"
-            "        function tl(i){return i<6?qsTr(\"02009\"+(3+i)):qsTr(\"02009\"+i).replace(\"B\",\"C\")}\n"
+            "        function tl(i){var s=qsTranslate(\"QObject\",\"02009\"+(i<6?3+i:i));return i<6?s:s.replace(\"B\",\"C\")}\n"
             "        function sy(){var cur=ci>=6?tl(ci):base.dc_phase_linearizer_type_name;cl.clear();"
             "for(var i=0;i<9;++i){var s=tl(i);cl.append({item_id:\"\"+i,label:s,isChecked:s===cur})}}\n",
         )

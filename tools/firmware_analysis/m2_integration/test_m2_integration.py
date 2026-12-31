@@ -539,6 +539,7 @@ class TestDspUiPatcher(unittest.TestCase):
                     self.assertIn(b"onLoaded: item.shortcut = true", qml)
                 elif slot.name == "DcPhaseLinearizer.qml":
                     self.assertIn(b"ListModel{id:cl}", qml)
+                    self.assertIn(b'qsTranslate("QObject"', qml)
                     self.assertIn(b'replace("B","C")', qml)
                 else:
                     self.assertEqual(slot.name, "SoundEnhancementSetting.qml")
