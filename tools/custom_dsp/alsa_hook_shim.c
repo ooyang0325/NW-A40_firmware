@@ -1054,6 +1054,9 @@ typedef const char *(*pcm_format_name_fn)(int);
 enum {
     LOW_LATENCY_PLAYBACK_BUF_US = 32000u,
     LOW_LATENCY_PLAYBACK_PER_US = 8000u,
+    /* MT8590 hw:0,4 (Direct Source PCM) fails with -EIO at 8 ms periods (384 frames @ 48 kHz). */
+    LOW_LATENCY_DIRECT_BUF_US = 64000u,
+    LOW_LATENCY_DIRECT_PER_US = 16000u,
     LOW_LATENCY_CAPTURE_PER_US = 4000u,
     LOW_LATENCY_CAPTURE_PCM_MAX_US = 20000u
 };
@@ -1341,22 +1344,32 @@ int dsp_alsa_toggle_bypass(void) {
     return dsp_set_config(a2dp_engine,&c);
 }
 
+static int pcm_is_direct(void *pcm, pcm_name_fn name_fn) {
+    const char *name=name_fn ? name_fn(pcm) : NULL;
+    return !name || strstr(name,",4")!=NULL;
+}
+
 int snd_pcm_hw_params_set_period_time_near(void *pcm, void *params, unsigned int *val, int *dir) {
     hw_set_time_fn set_period;
     pcm_stream_fn stream_fn;
+    pcm_name_fn name_fn;
     pthread_mutex_lock(&hook_lock);
     resolve_alsa();
     set_period=real_set_period_time_near;
     stream_fn=pcm_stream;
+    name_fn=pcm_name;
     pthread_mutex_unlock(&hook_lock);
     if (!set_period) return -ENOSYS;
     if (pcm && val && stream_fn) {
         int stream=stream_fn(pcm);
-        if (stream==0 && *val>LOW_LATENCY_PLAYBACK_PER_US)
-            *val=LOW_LATENCY_PLAYBACK_PER_US;
-        else if (stream==1 && *val>LOW_LATENCY_CAPTURE_PER_US &&
-                 *val<=LOW_LATENCY_CAPTURE_PCM_MAX_US)
+        if (stream==0) {
+            unsigned int cap=pcm_is_direct(pcm,name_fn) ?
+                LOW_LATENCY_DIRECT_PER_US : LOW_LATENCY_PLAYBACK_PER_US;
+            if (*val>cap) *val=cap;
+        } else if (stream==1 && *val>LOW_LATENCY_CAPTURE_PER_US &&
+                 *val<=LOW_LATENCY_CAPTURE_PCM_MAX_US) {
             *val=LOW_LATENCY_CAPTURE_PER_US;
+        }
     }
     return set_period(pcm,params,val,dir);
 }
@@ -1364,15 +1377,20 @@ int snd_pcm_hw_params_set_period_time_near(void *pcm, void *params, unsigned int
 int snd_pcm_hw_params_set_buffer_time_near(void *pcm, void *params, unsigned int *val, int *dir) {
     hw_set_time_fn set_buffer;
     pcm_stream_fn stream_fn;
+    pcm_name_fn name_fn;
     pthread_mutex_lock(&hook_lock);
     resolve_alsa();
     set_buffer=real_set_buffer_time_near;
     stream_fn=pcm_stream;
+    name_fn=pcm_name;
     pthread_mutex_unlock(&hook_lock);
     if (!set_buffer) return -ENOSYS;
     /* Only clamp playback; capture keeps its 500 ms overrun cushion. */
-    if (pcm && val && stream_fn && stream_fn(pcm)==0 && *val>LOW_LATENCY_PLAYBACK_BUF_US)
-        *val=LOW_LATENCY_PLAYBACK_BUF_US;
+    if (pcm && val && stream_fn && stream_fn(pcm)==0) {
+        unsigned int cap=pcm_is_direct(pcm,name_fn) ?
+            LOW_LATENCY_DIRECT_BUF_US : LOW_LATENCY_PLAYBACK_BUF_US;
+        if (*val>cap) *val=cap;
+    }
     return set_buffer(pcm,params,val,dir);
 }
 

@@ -537,6 +537,10 @@ class TestDspUiPatcher(unittest.TestCase):
                     self.assertIn(b"width: 148; height: 54", qml)
                     self.assertIn(b"y: (main_separator.y - height) / 2; clip: true", qml)
                     self.assertIn(b"onLoaded: item.shortcut = true", qml)
+                elif slot.name == "DcPhaseLinearizer.qml":
+                    self.assertIn(b"Type C LOW", qml)
+                    self.assertIn(b"Type C STANDARD", qml)
+                    self.assertIn(b"Type C HIGH", qml)
                 else:
                     self.assertEqual(slot.name, "SoundEnhancementSetting.qml")
                     self.assertEqual(qml.count(b"CustomDspSettingsEntry.qml"), 1)
@@ -553,7 +557,7 @@ class TestDspUiPatcher(unittest.TestCase):
         self.assertEqual(len(patched), 9_055_736)
         for slot in ui_patcher.SLOTS:
             qml = ui_patcher.decode_slot(patched, slot)
-            if slot.patched is not None and slot.name != "SettingTop.qml":
+            if slot.patched is not None and slot.name not in ("SettingTop.qml", "DcPhaseLinearizer.qml"):
                 self.assertIn(b"CustomDsp", qml)
         v221 = deploy_m2_adb.v221_bt
         comp_len, raw_len = struct.unpack_from(">II", patched, v221.INFO_HEADER)

@@ -468,7 +468,7 @@ static int hold_hotkey(void) {
 
 #ifdef DSP_TEST_ALSA_HOOK
 static int wired_alsa(void) {
-    struct mock_pcm pcm={{192000,2,10,0,0,0,0},NULL,{0},1,0,0,0};
+    struct mock_pcm pcm={{192000,2,10,0,0,0,0},NULL,{0},1,0,0,0,"hw:0,0"};
     struct mock_params params={44100,2,6,0,0,0,0};
     const unsigned char data[8]={0x12,0x34,0x56,0x20,0xab,0xcd,0xef,0xd0};
     void *lib;
@@ -490,14 +490,17 @@ static int wired_alsa(void) {
 
     CHECK(snd_pcm_close(&pcm)==0);
     {
-        struct mock_pcm play={{48000,2,10,0,0,1536,384},NULL,{0},1,0,0,0};
-        struct mock_pcm cap={{48000,2,10,0,0,24000,480},NULL,{0},1,0,1,0};
+        struct mock_pcm play={{48000,2,10,0,0,1536,384},NULL,{0},1,0,0,0,"hw:0,0"};
+        struct mock_pcm direct={{48000,2,10,0,0,6144,768},NULL,{0},1,0,0,0,"hw:0,4"};
+        struct mock_pcm cap={{48000,2,10,0,0,24000,480},NULL,{0},1,0,1,0,"hw:4,0"};
         struct mock_params hp={48000,2,10,0,0,1536,384};
-        unsigned int bt=500000, pt=125000, cap_bt=500000, cap_pt=10000, dsd_pt=40000;
+        unsigned int bt=500000, pt=125000, d_bt=500000, d_pt=125000, cap_bt=500000, cap_pt=10000, dsd_pt=40000;
         CHECK(snd_pcm_hw_params_set_period_time_near(&play,&hp,&pt,NULL)==0 && pt==8000 && hp.period_time==8000);
         CHECK(snd_pcm_hw_params_set_buffer_time_near(&play,&hp,&bt,NULL)==0 && bt==32000 && hp.buffer_time==32000);
         CHECK(snd_pcm_hw_params(&play,&hp)==0);
         CHECK(snd_pcm_sw_params_set_start_threshold(&play,NULL,1536)==0 && play.start_threshold==768);
+        CHECK(snd_pcm_hw_params_set_period_time_near(&direct,&hp,&d_pt,NULL)==0 && d_pt==16000 && hp.period_time==16000);
+        CHECK(snd_pcm_hw_params_set_buffer_time_near(&direct,&hp,&d_bt,NULL)==0 && d_bt==64000 && hp.buffer_time==64000);
         CHECK(snd_pcm_hw_params_set_buffer_time_near(&cap,&hp,&cap_bt,NULL)==0 && cap_bt==500000);
         CHECK(snd_pcm_hw_params_set_period_time_near(&cap,&hp,&cap_pt,NULL)==0 && cap_pt==4000);
         CHECK(snd_pcm_hw_params_set_period_time_near(&cap,&hp,&dsd_pt,NULL)==0 && dsd_pt==40000);
@@ -1139,7 +1142,9 @@ static int sony_system_dsp(void) {
         {"dcphaselinear:type=0", "\"sys_dc_phase\":\"Off\""},
         {"dcphaselinear:on", "\"sys_dc_phase\":\"Type A Low\""},
         {"dcphaselinear:filtertype=5", "\"sys_dc_phase\":\"Type B High\""},
-        {"dcphaselinear:filtertype=9", "\"sys_dc_phase\":\"Type B High\""},
+        {"dcphaselinear:filtertype=6", "\"sys_dc_phase\":\"Type C Low\""},
+        {"dcphaselinear:filtertype=8", "\"sys_dc_phase\":\"Type C High\""},
+        {"dcphaselinear:filtertype=9", "\"sys_dc_phase\":\"Type C High\""},
         {"dynamicnormalizer:mode=1", "\"sys_dyn_norm\":true"},
         {"dynamicnormalizer:off", "\"sys_dyn_norm\":false"},
         {"vinylizer:on", "\"sys_vinyl\":\"On\""},

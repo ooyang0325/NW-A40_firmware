@@ -16,6 +16,7 @@ struct mock_pcm {
     int current_error;
     int stream;
     unsigned long start_threshold;
+    const char *name;
 };
 
 #endif

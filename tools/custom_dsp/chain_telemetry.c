@@ -39,7 +39,8 @@ enum sys_key { SYS_BARE, SYS_MODE, SYS_TYPE, SYS_BAND, SYS_VALUE, SYS_IGNORE };
 
 static const char *const sys_eq[]={"Off","10-Band EQ","6-Band EQ","Tone Control"};
 static const char *const sys_dc[]={"On","Type A Low","Type A Std","Type A High",
-                                  "Type B Low","Type B Std","Type B High"};
+                                  "Type B Low","Type B Std","Type B High",
+                                  "Type C Low","Type C Std","Type C High"};
 static const char *const sys_vinyl[]={"On","Standard","Arm","Turntable","Surface"};
 static const char *const sys_vpt[]={"On","Studio","Club","Concert Hall","Matrix"};
 static const char *const sys_dsee_hx[]={"Off","DSEE HX","DSEE HX (Standard)","DSEE HX (Female)",
@@ -196,7 +197,7 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
                 !state->dsee)) state->dsee=-module;
             break;
         case SYS_DC:
-            if (!toggle && number>=0 && number<6) selected=number+1;
+            if (!toggle && number>=0 && number<9) selected=number+1;
             sys_select_mode(&state->dc_phase,toggle,selected);
             break;
         case SYS_VINYL:

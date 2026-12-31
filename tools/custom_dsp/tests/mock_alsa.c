@@ -33,6 +33,11 @@ int snd_pcm_hw_params_current(void *pcm, void *params) {
 
 int snd_pcm_stream(void *pcm) { return ((struct mock_pcm *)pcm)->stream; }
 
+const char *snd_pcm_name(void *pcm) {
+    const char *name=((struct mock_pcm *)pcm)->name;
+    return name ? name : "hw:0,0";
+}
+
 int snd_pcm_sw_params_set_start_threshold(void *pcm, void *swparams, unsigned long val) {
     (void)swparams;
     ((struct mock_pcm *)pcm)->start_threshold=val;

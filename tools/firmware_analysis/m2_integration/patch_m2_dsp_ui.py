@@ -41,6 +41,9 @@ SLOTS = (
     Slot("MusicPlayerDefaultForSimpleMode.qml", 0x635671, 2353,
          "e5c64f8b2cc20057eda253490deb34936ea2a4899c0221ed534238ccc2cefd6e",
          "c102f0455511d7848ff98376a5ee5520cc244e4372cf3f7f8a713f27226a23c1", True),
+    Slot("DcPhaseLinearizer.qml", 0x671A91, 1969,
+         "3f243690443c3963f4ca9eccc7a0e9c2affd466efbc5ead7a9d6231f3499bf54",
+         "42dd5cf1e16344f4b924aad3ca2b3717ec7e5a460a61c6a2b058b333f1f8b544", True),
     # Refuse v2.30's shell-wide loaders even if the other slots look pristine.
     Slot("PlayerWindow.qml", 0x5E3108, 2357,
          "31d8d549dcff2c47826d86509cf6945fc97b99639794f7d461ecbad6ea0bb32b",
@@ -94,6 +97,31 @@ BYTE_PATCHES = (
         bytes.fromhex("c11e"),
         bytes.fromhex("0129"),
         bytes.fromhex("0029"),
+    ),
+    # Unlock hidden DC Phase Linearizer Type C (engine types 7/8/9, UI indices 6/7/8).
+    BytePatch(
+        "DcPhaseLinearizer type index range 5->8",
+        0x2FCF3A,
+        0x2FCF36,
+        bytes.fromhex("04462048"),
+        bytes.fromhex("0529"),
+        bytes.fromhex("0829"),
+    ),
+    BytePatch(
+        "DcPhaseLinearizer type switch tbb->add1",
+        0x2FCF4C,
+        0x2FCF48,
+        bytes.fromhex("019006d8"),
+        bytes.fromhex("dfe801f0"),
+        bytes.fromhex("481c0fe0"),
+    ),
+    BytePatch(
+        "DcPhaseLinearizer selection check 5->8",
+        0x2FCFE2,
+        0x2FCFDE,
+        bytes.fromhex("b4ff461e"),
+        bytes.fromhex("052e"),
+        bytes.fromhex("082e"),
     ),
 )
 
@@ -181,6 +209,33 @@ def inject(source, name):
                             '    width: output_audio_info.visible ? (base.width - p.cover_art_dimension_in_output_audio_connect) / 2 : 48\n'
                             '    height: output_audio_info.visible ? 44 : p.cover_art_top_margin\n'
                             f'    source: {QUICK_URL} }}\n' + anchor)
+    elif name == "DcPhaseLinearizer.qml":
+        text = replace_once(
+            text,
+            "        property int fade_duration: 100\n",
+            "        property int fade_duration: 100\n"
+            "        property int ci: -1\n"
+            "        property var cn: [\"Type C LOW\",\"Type C STANDARD\",\"Type C HIGH\"]\n"
+            "        function cl(s){var o=[],i;if(s)for(i=0;i<s.length;++i)o.push(s[i]);"
+            "for(i=0;i<3;++i)o.push({item_id:\"\"+(6+i),label:cn[i],isChecked:ci===6+i});return o}\n",
+        )
+        text = replace_once(
+            text,
+            "        listData: dc_phase_linearizer_type_list\n"
+            "        currentText: base.dc_phase_linearizer_type_name\n",
+            "        listData: p.cl(dc_phase_linearizer_type_list)\n"
+            "        currentText: p.ci>=6?p.cn[p.ci-6]:(base.dc_phase_linearizer_type_name||\"Type C\")\n",
+        )
+        text = replace_once(
+            text,
+            "        onSelected: dcPhaseLinearizerTypeNameChange((parseInt)(item_id))\n",
+            "        onSelected: {var i=parseInt(item_id);p.ci=i>=6&&i<=8?i:-1;dcPhaseLinearizerTypeNameChange(i)}\n",
+        )
+        prefix, body = text.split("\nimport ", 1)
+        body = re.sub(r"/\*.*?\*/", "", body, flags=re.DOTALL)
+        body = re.sub(r"(?m)(?:^[ \t]*//[^\n]*|[ \t]+//[^\n]*)", "", body)
+        body = "\n".join(line.strip() for line in body.split("\n") if line.strip())
+        return (prefix + "\nimport " + body).encode("utf-8")
     else:
         raise ValueError(f"Unknown QML patch target: {name}")
     # Keep the original copyright header; discard standalone comments and
