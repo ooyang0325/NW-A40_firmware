@@ -1148,9 +1148,12 @@ static int sony_system_dsp(void) {
         {"dynamicnormalizer:mode=1", "\"sys_dyn_norm\":true"},
         {"dynamicnormalizer:off", "\"sys_dyn_norm\":false"},
         {"vinylizer:on", "\"sys_vinyl\":\"On\""},
-        {"vinylizer;type=2", "\"sys_vinyl\":\"Turntable\""},
+        {"vinylizer;type=1", "\"sys_vinyl\":\"Standard\""},
+        {"vinylizer;type=2", "\"sys_vinyl\":\"Arm\""},
+        {"vinylizer;type=3", "\"sys_vinyl\":\"Turntable\""},
+        {"vinylizer;type=4", "\"sys_vinyl\":\"Surface\""},
         {"vinylizer:off", "\"sys_vinyl\":\"Off\""},
-        {"vinylizer:mode=on", "\"sys_vinyl\":\"Turntable\""},
+        {"vinylizer:mode=on", "\"sys_vinyl\":\"Surface\""},
         {"filter::master:set:vpt,mode=1", "\"sys_vpt\":\"Off\""},
         {"vpt:on", "\"sys_vpt\":\"Club\""},
         {"vpt:mode=2", "\"sys_vpt\":\"Concert Hall\""},
@@ -1196,7 +1199,7 @@ static int sony_system_dsp(void) {
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0x10, 1)); /* SS_DN_ONOFF */
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0xfb, 1)); /* DSEEAI_ONOFF */
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0xfc, 1)); /* VINYL_ONOFF */
-    CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0xfd, 2)); /* VINYL_TYPE = Turntable */
+    CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0xfd, 3)); /* VINYL_TYPE = Turntable (1-based) */
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0x0e, 1)); /* SS_VPT_ONOFF */
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0x0f, 1)); /* SS_VPT_MODE = Club */
     CHECK(dsp_sys_observe_dmpconfig(&signal.sys, 0x3b, 1)); /* SS_CAPLUS_ONOFF */

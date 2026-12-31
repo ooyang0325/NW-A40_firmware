@@ -204,7 +204,11 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
         case SYS_VINYL:
         case SYS_VPT: {
             const char *const *names=module==SYS_VINYL ? vinyl_names : vpt_names;
-            if (!toggle && number>=0 && number<4) selected=number+1;
+            if (!toggle) {
+                /* Sony Vinylizer types are 1-based (1=Standard..4=Surface); VPT is 0-based (0..3). */
+                if (module==SYS_VINYL && number>=1 && number<=4) selected=number;
+                else if (module==SYS_VPT && number>=0 && number<4) selected=number+1;
+            }
             for (i=0;i<4;++i)
                 if (token_is(tok,len,names[i])) selected=(int)i+1;
             sys_select_mode(module==SYS_VINYL ? &state->vinyl : &state->vpt,toggle,selected);
@@ -243,7 +247,8 @@ int dsp_sys_observe_dmpconfig(dsp_sys_state *state, int key, int value) {
         break;
     case DMP_VINYL_ONOFF: sys_select_mode(&state->vinyl,value ? 1 : -1,0); break;
     case DMP_VINYL_TYPE:
-        if (value>=0 && value<4) sys_select_mode(&state->vinyl,0,value+1);
+        if (value>=1 && value<=4) sys_select_mode(&state->vinyl,0,value);
+        else if (value==0) state->vinyl.selected=0;
         break;
     case DMP_VPT_ONOFF: sys_select_mode(&state->vpt,value ? 1 : -1,0); break;
     case DMP_VPT_MODE:
