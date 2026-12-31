@@ -56,17 +56,31 @@ int dsp_biquad_design(dsp_biquad *b, const dsp_filter *f, unsigned int rate) {
     return DSP_OK;
 }
 
-double dsp_biquad_response(const dsp_biquad *b, double frequency, unsigned int rate) {
-    double w = 2.0 * DSP_PI * frequency / rate, c = cos(w), s = sin(w);
-    double nr = b->b0+b->b1*c+b->b2*cos(2.0*w);
-    double ni = -b->b1*s-b->b2*sin(2.0*w);
-    double dr = 1.0+b->a1*c+b->a2*cos(2.0*w);
-    double di = -b->a1*s-b->a2*sin(2.0*w);
+typedef struct { double c, s, c2, s2; } response_point;
+
+static response_point response_at(double frequency, unsigned int rate) {
+    double w = 2.0 * DSP_PI * frequency / rate;
+    response_point p;
+    p.c = cos(w); p.s = sin(w); p.c2 = cos(2.0*w); p.s2 = sin(2.0*w);
+    return p;
+}
+
+static double biquad_magnitude(const dsp_biquad *b, const response_point *p) {
+    double nr = b->b0+b->b1*p->c+b->b2*p->c2;
+    double ni = -b->b1*p->s-b->b2*p->s2;
+    double dr = 1.0+b->a1*p->c+b->a2*p->c2;
+    double di = -b->a1*p->s-b->a2*p->s2;
     return sqrt((nr*nr+ni*ni)/(dr*dr+di*di));
 }
 
+double dsp_biquad_response(const dsp_biquad *b, double frequency, unsigned int rate) {
+    response_point p = response_at(frequency,rate);
+    return biquad_magnitude(b,&p);
+}
+
 double dsp_eq_peak_db(const dsp_eq *eq, unsigned int rate) {
-    double peak = 0.0, f, gain;
+    double peak = 1.0, f, gain;
+    response_point p;
     int i, j, k, n;
     dsp_biquad b[DSP_MAX_BANDS];
     if (!eq || !eq->enabled || !rate) return 0.0;
@@ -84,11 +98,13 @@ double dsp_eq_peak_db(const dsp_eq *eq, unsigned int rate) {
             if (f<20 || f>20000) continue;
         }
         gain = 1.0;
+        /* The trigonometry depends only on frequency, so all bands share it. */
+        p = response_at(f,rate);
         for (k = 0; k < eq->count && k < DSP_MAX_BANDS; ++k)
-            if (eq->filters[k].enabled) gain *= dsp_biquad_response(&b[k], f, rate);
-        if (gain > 0.0) { double db = dsp_linear_to_db(gain); if (db > peak) peak = db; }
+            if (eq->filters[k].enabled) gain *= biquad_magnitude(&b[k], &p);
+        if (gain > peak) peak = gain;
     }
-    return peak;
+    return dsp_linear_to_db(peak);
 }
 
 double dsp_eq_auto_preamp(const dsp_eq *eq, unsigned int rate) {
