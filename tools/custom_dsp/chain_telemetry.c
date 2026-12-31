@@ -197,7 +197,8 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
                 !state->dsee)) state->dsee=-module;
             break;
         case SYS_DC:
-            if (!toggle && number>=0 && number<9) selected=number+1;
+            /* Sony DcPhaseLinearizer filter types are 1-based (1=A Low .. 9=C High, 0=none). */
+            if (!toggle && number>=1 && number<=9) selected=number;
             sys_select_mode(&state->dc_phase,toggle,selected);
             break;
         case SYS_VINYL:
@@ -218,6 +219,74 @@ void dsp_sys_parse_param(dsp_sys_state *state, const char *param) {
 static const char *sys_mode_name(dsp_sys_mode mode, const char *const *names, size_t count) {
     if (mode.enabled<=0) return "Off";
     return names[(unsigned int)mode.selected<count ? mode.selected : 0];
+}
+
+int dsp_sys_observe_dmpconfig(dsp_sys_state *state, int key, int value) {
+    enum {
+        DMP_DSEE_ONOFF=0x0b, DMP_DSEECUST_ONOFF=0x0c, DMP_DSEECUST_MODE=0x0d,
+        DMP_VPT_ONOFF=0x0e, DMP_VPT_MODE=0x0f, DMP_DN_ONOFF=0x10,
+        DMP_EQ6_ONOFF=0x11, DMP_EQ10_ONOFF=0x25, DMP_TONE_ONOFF=0x31,
+        DMP_EQ_USE=0x38, DMP_DCLINEAR_ONOFF=0x39, DMP_DCLINEAR_FILTER=0x3a,
+        DMP_CAPLUS_ONOFF=0x3b, DMP_SRCDIRECT_ONOFF=0x3c,
+        DMP_DSEEAI_ONOFF=0xfb, DMP_VINYL_ONOFF=0xfc, DMP_VINYL_TYPE=0xfd
+    };
+    int eq_idx=-1, sel=0;
+    if (!state) return 0;
+    switch (key) {
+    case DMP_SRCDIRECT_ONOFF: state->direct_source=value!=0; break;
+    case DMP_CAPLUS_ONOFF: state->clearaudio=value!=0; break;
+    case DMP_DN_ONOFF: state->dyn_norm=value!=0; break;
+    case DMP_DCLINEAR_ONOFF: sys_select_mode(&state->dc_phase,value ? 1 : -1,0); break;
+    case DMP_DCLINEAR_FILTER:
+        if (value>=1 && value<=9) sys_select_mode(&state->dc_phase,0,value);
+        else if (value==0) state->dc_phase.selected=0;
+        break;
+    case DMP_VINYL_ONOFF: sys_select_mode(&state->vinyl,value ? 1 : -1,0); break;
+    case DMP_VINYL_TYPE:
+        if (value>=0 && value<4) sys_select_mode(&state->vinyl,0,value+1);
+        break;
+    case DMP_VPT_ONOFF: sys_select_mode(&state->vpt,value ? 1 : -1,0); break;
+    case DMP_VPT_MODE:
+        if (value>=0 && value<4) sys_select_mode(&state->vpt,0,value+1);
+        break;
+    case DMP_DSEEAI_ONOFF:
+        if (value) state->dsee=SYS_DSEE_AI;
+        else if (state->dsee==SYS_DSEE_AI || !state->dsee) state->dsee=-SYS_DSEE_AI;
+        break;
+    case DMP_DSEE_ONOFF:
+        if (value) state->dsee=SYS_DSEE_LEGACY;
+        else if (state->dsee==SYS_DSEE_LEGACY) state->dsee=-SYS_DSEE_LEGACY;
+        break;
+    case DMP_DSEECUST_ONOFF:
+        if (value) state->dsee=SYS_DSEE_CUSTOM;
+        else if (state->dsee==SYS_DSEE_CUSTOM) state->dsee=-SYS_DSEE_CUSTOM;
+        break;
+    case DMP_DSEECUST_MODE:
+        if (value>=0 && value<5) state->dsee_hx_mode[0]=value+1;
+        break;
+    case DMP_EQ_USE:
+        /* Sony SS_EQ_USE: 1=6-Band EQ, 2=10-Band EQ, 3=Tone Control. */
+        if (value==2) sel=1;
+        else if (value==1) sel=2;
+        else if (value==3) sel=3;
+        if (sel) {
+            state->eq.selected=sel;
+            if (state->eq_on[sel-1]) state->eq.enabled=state->eq_on[sel-1];
+        }
+        break;
+    case DMP_EQ10_ONOFF: eq_idx=0; break;
+    case DMP_EQ6_ONOFF: eq_idx=1; break;
+    case DMP_TONE_ONOFF: eq_idx=2; break;
+    default: return 0;
+    }
+    if (eq_idx>=0) {
+        int toggle=value ? 1 : -1;
+        state->eq_on[eq_idx]=toggle;
+        if (state->eq.selected==eq_idx+1 || (!state->eq.selected && toggle>0))
+            sys_select_mode(&state->eq,toggle,state->eq.selected ? 0 : eq_idx+1);
+    }
+    state->seen=1;
+    return 1;
 }
 
 static int take_literal(const char **input, const char *literal) {

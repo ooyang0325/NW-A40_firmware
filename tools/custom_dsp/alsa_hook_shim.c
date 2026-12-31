@@ -93,6 +93,8 @@ typedef struct {
 #define SYS_DMP_SET_PARAMS "_ZN3pst8services5sound7profile21SoundServiceParamsDmp9SetParamsERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
 #define SYS_FILTER_MGR_SET_PARAMS "_ZN3pst8services5sound17FilterChainMgrDmp9SetParamsERKNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE"
 #define SYS_FILTER_CHAIN_SET_PARAM "_ZN3pst8services5sound6mobile11FilterChain8SetParamERKNSt3__112basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEE"
+#define DMP_CONFIG_GET "_ZN3pst9dmpconfig9DmpConfig3GetERKNS0_3KeyERi"
+#define DMP_CONFIG_SET "_ZN3pst9dmpconfig9DmpConfig3SetERKNS0_3KeyERKib"
 #define SYS_STRING_C_STR "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE5c_strEv"
 #define SONY_LOAD_GAIN "_ZN3pst8services5sound6mobile8Eq10band14LoadGainConfigERKNSt3__15arrayINS_9dmpconfig3KeyELj10EEERNS5_IiLj10EEE"
 #define SONY_SET_EQ10 "_ZN3pst8services5sound6mobile8Eq10band14SetEffectParamERKNSt3__15arrayIiLj10EEEjRKNS2_16Eq10bandVolTableERKNS1_10TrackParamEP22HQEQ_10bandEQ_Config_tj"
@@ -105,6 +107,8 @@ typedef struct {
 
 typedef const char *(*sys_c_str_fn)(const void *);
 typedef int (*sys_set_params_fn)(void *,const void *);
+typedef int (*dmp_config_get_fn)(void *,const int *,int *);
+typedef int (*dmp_config_set_fn)(void *,const int *,const int *,int);
 typedef int (*sony_load_gain_fn)(void *,const void *,int *);
 typedef int (*sony_set_eq10_fn)(void *,const int *,uint32_t,const void *,const void *,void *,uint32_t);
 typedef int (*sony_update_eq10_fn)(void *,int,int);
@@ -409,6 +413,48 @@ int sony_filter_mgr_set_params(void *self,const void *string) {
 int sony_filter_chain_set_param(void *,const void *) __asm__(SYS_FILTER_CHAIN_SET_PARAM);
 int sony_filter_chain_set_param(void *self,const void *string) {
     return observe_set_params(self,string,SYS_FILTER_CHAIN_SET_PARAM);
+}
+
+static void observe_dmpconfig_value(int key, int value) {
+    int updated;
+    pthread_mutex_lock(&sys_lock);
+    updated=dsp_sys_observe_dmpconfig(&g_sys_state,key,value);
+    if (updated) update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
+    pthread_mutex_unlock(&sys_lock);
+    if (updated) {
+        dsp_engine *wired=__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE);
+        if (wired) report_wired(wired,-1);
+    }
+}
+
+int sony_dmpconfig_get(void *,const int *,int *) __asm__(DMP_CONFIG_GET);
+int sony_dmpconfig_get(void *self,const int *key,int *value) {
+    dmp_config_get_fn real;
+    void *handle=resolve_local_hook(&real,"libDmpConfig.so",
+                                    "/system/vendor/sony/lib/libDmpConfig.so",DMP_CONFIG_GET);
+    int saved_errno=errno, result;
+    errno=saved_errno;
+    result=real ? real(self,key,value) : -ENOSYS;
+    saved_errno=errno;
+    if (result==0 && key && value) observe_dmpconfig_value(*key,*value);
+    errno=saved_errno;
+    close_local_hook(handle);
+    return result;
+}
+
+int sony_dmpconfig_set(void *,const int *,const int *,int) __asm__(DMP_CONFIG_SET);
+int sony_dmpconfig_set(void *self,const int *key,const int *value,int flush) {
+    dmp_config_set_fn real;
+    void *handle=resolve_local_hook(&real,"libDmpConfig.so",
+                                    "/system/vendor/sony/lib/libDmpConfig.so",DMP_CONFIG_SET);
+    int saved_errno=errno, result;
+    errno=saved_errno;
+    result=real ? real(self,key,value,flush) : -ENOSYS;
+    saved_errno=errno;
+    if (result==0 && key && value) observe_dmpconfig_value(*key,*value);
+    errno=saved_errno;
+    close_local_hook(handle);
+    return result;
 }
 
 int sony_eq10_load_gain(void *,const void *,int *) __asm__(SONY_LOAD_GAIN);

@@ -1137,14 +1137,14 @@ static int sony_system_dsp(void) {
         {"dseehxcustom:off", "\"sys_dsee\":\"Off\""},
         {"dseehxlegacy:on", "\"sys_dsee\":\"DSEE HX\""},
         {"filter::master:set:dcphaselinear:filtertype=3", "\"sys_dc_phase\":\"Off\""},
-        {"dcphaselinear:on", "\"sys_dc_phase\":\"Type B Low\""},
+        {"dcphaselinear:on", "\"sys_dc_phase\":\"Type A High\""},
         {"dcphaselinear:off", "\"sys_dc_phase\":\"Off\""},
-        {"dcphaselinear:type=0", "\"sys_dc_phase\":\"Off\""},
+        {"dcphaselinear:type=1", "\"sys_dc_phase\":\"Off\""},
         {"dcphaselinear:on", "\"sys_dc_phase\":\"Type A Low\""},
-        {"dcphaselinear:filtertype=5", "\"sys_dc_phase\":\"Type B High\""},
-        {"dcphaselinear:filtertype=6", "\"sys_dc_phase\":\"Type C Low\""},
-        {"dcphaselinear:filtertype=8", "\"sys_dc_phase\":\"Type C High\""},
+        {"dcphaselinear:filtertype=6", "\"sys_dc_phase\":\"Type B High\""},
+        {"dcphaselinear:filtertype=7", "\"sys_dc_phase\":\"Type C Low\""},
         {"dcphaselinear:filtertype=9", "\"sys_dc_phase\":\"Type C High\""},
+        {"dcphaselinear:filtertype=0", "\"sys_dc_phase\":\"Type C High\""},
         {"dynamicnormalizer:mode=1", "\"sys_dyn_norm\":true"},
         {"dynamicnormalizer:off", "\"sys_dyn_norm\":false"},
         {"vinylizer:on", "\"sys_vinyl\":\"On\""},
@@ -1183,6 +1183,37 @@ static int sony_system_dsp(void) {
     CHECK(end);
     end[1]=',';
     CHECK(!dsp_sys_observed_json_tail(json));
+    /* Cold-boot DmpConfig::Get restoration: EQ_USE order independence + 1-based DC Phase. */
+    memset(&sig, 0, sizeof(sig));
+    CHECK(!dsp_sys_observe_dmpconfig(&sig.sys, 0x01, 1));
+    CHECK(!dsp_sys_observe_dmpconfig(&sig.sys, 0x6f, 1)); /* _P1 preset key ignored */
+    CHECK(!sig.sys.seen);
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x25, 1)); /* SS_EQ10_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x38, 2)); /* SS_EQ_USE = 10-Band */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x11, 0)); /* SS_EQ6_ONOFF = 0 must not clear EQ10 */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x39, 1)); /* SS_DCLINEAR_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x3a, 1)); /* SS_DCLINEAR_FILTER = Type A Low */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x10, 1)); /* SS_DN_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0xfb, 1)); /* DSEEAI_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0xfc, 1)); /* VINYL_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0xfd, 2)); /* VINYL_TYPE = Turntable */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x0e, 1)); /* SS_VPT_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x0f, 1)); /* SS_VPT_MODE = Club */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x3b, 1)); /* SS_CAPLUS_ONOFF */
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x3c, 1)); /* SS_SRCDIRECT_ONOFF */
+    CHECK(dsp_format_chain_json(json, sizeof(json), NULL, &sig, 0) > 0);
+    CHECK(strstr(json, "\"sys_seen\":true") != NULL);
+    CHECK(strstr(json, "\"sys_direct_source\":true") != NULL);
+    CHECK(strstr(json, "\"sys_clearaudio\":true") != NULL);
+    CHECK(strstr(json, "\"sys_eq_enabled\":true,\"sys_eq_type\":\"10-Band EQ\"") != NULL);
+    CHECK(strstr(json, "\"sys_dsee\":\"DSEE AI\"") != NULL);
+    CHECK(strstr(json, "\"sys_dc_phase\":\"Type A Low\"") != NULL);
+    CHECK(strstr(json, "\"sys_dyn_norm\":true") != NULL);
+    CHECK(strstr(json, "\"sys_vinyl\":\"Turntable\"") != NULL);
+    CHECK(strstr(json, "\"sys_vpt\":\"Club\"") != NULL);
+    CHECK(dsp_sys_observe_dmpconfig(&sig.sys, 0x3a, 9)); /* Type C High */
+    CHECK(dsp_format_chain_json(json, sizeof(json), NULL, &sig, 0) > 0);
+    CHECK(strstr(json, "\"sys_dc_phase\":\"Type C High\"") != NULL);
     return 0;
 }
 

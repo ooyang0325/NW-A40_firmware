@@ -132,6 +132,8 @@ def verify(relative):
                 "SRConv_RateConvert",
                 "dc_phase_linearizer_proc_CortexA7_ASM",
                 "dc_phase_linearizer_reset",
+                "_ZN3pst9dmpconfig9DmpConfig3GetERKNS0_3KeyERi",
+                "_ZN3pst9dmpconfig9DmpConfig3SetERKNS0_3KeyERKib",
             }
             if not hooks <= exported:
                 raise ValueError(f"{relative}: missing hook exports: {', '.join(sorted(hooks - exported))}")

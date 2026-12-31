@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     int seen, direct_source, clearaudio, dyn_norm, effects_disabled;
     dsp_sys_mode eq, dc_phase, vinyl, vpt;
+    int eq_on[3];
     int eq10_steps[DSP_SONY_EQ10_BANDS];
     int dsee;
     int dsee_hx_mode[2];
@@ -37,6 +38,7 @@ typedef struct {
 } dsp_chain_signal;
 
 void dsp_sys_parse_param(dsp_sys_state *state, const char *param);
+int dsp_sys_observe_dmpconfig(dsp_sys_state *state, int key, int value);
 int dsp_sys_eq10_enabled(const dsp_sys_state *state);
 const char *dsp_sys_observed_json_tail(const char *json);
 long long dsp_chain_now_ms(void);
