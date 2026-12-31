@@ -416,9 +416,13 @@ int sony_filter_chain_set_param(void *self,const void *string) {
 }
 
 static void observe_dmpconfig_value(int key, int value) {
+    dsp_sys_state before;
     int updated;
     pthread_mutex_lock(&sys_lock);
-    updated=dsp_sys_observe_dmpconfig(&g_sys_state,key,value);
+    memcpy(&before,&g_sys_state,sizeof(before));
+    /* Services re-read settings often; only a real change is worth a report. */
+    updated=dsp_sys_observe_dmpconfig(&g_sys_state,key,value) &&
+        memcmp(&before,&g_sys_state,sizeof(before))!=0;
     if (updated) update_sony_eq10(__atomic_load_n(&wired_report_engine,__ATOMIC_ACQUIRE));
     pthread_mutex_unlock(&sys_lock);
     if (updated) {
@@ -1187,6 +1191,8 @@ static void poll_resampler_standalone(void) {
         paths[2]=DSP_DATA_DIR "/custom_dsp.ini";
         for (i=0;i<3;++i) {
             if (!paths[i]) continue;
+            /* The parser only overrides keys that are present in the file. */
+            dsp_config_init(&c);
             if (dsp_parse_ini_file(paths[i],&c)==DSP_OK) {
                 __sync_lock_test_and_set(&resampler_settings,(c.resampler_phase<<8)|c.resampler);
                 break;
@@ -1557,7 +1563,7 @@ int dsp_alsa_toggle_bypass(void) { return DSP_ERROR; }
  * mono stream with 6 shared state floats (vext #3 + adjacent vmls recursion),
  * causing 2x cutoff shift on in-phase audio, near-bypass on out-of-phase audio,
  * low-frequency L/R crosstalk, and +/-0.5 DC leakage on one-sided DC.
- * Maintain independent L/R filter state (12 doubles per instance) keyed by the
+ * Maintain independent L/R filter state (8 doubles per instance) keyed by the
  * caller's state struct pointer without overflowing Sony's fixed +0x3c layout.
  */
 #define DCPL_MAX_INSTANCES 8
@@ -1566,8 +1572,9 @@ int dsp_alsa_toggle_bypass(void) { return DSP_ERROR; }
 
 typedef struct {
     const void *key;
-    double x_prev[2][3];
-    double y_prev[2][3];
+    /* Per channel: previous input, then the previous output of each stage.
+       A stage's previous input is the previous output of the stage before it. */
+    double prev[2][4];
 } dcpl_stereo_slot_t;
 
 static dcpl_stereo_slot_t dcpl_slots[DCPL_MAX_INSTANCES];
@@ -1605,8 +1612,7 @@ int dc_phase_linearizer_reset(void *state) {
     dcpl_acquire();
     for (i = 0; i < DCPL_MAX_INSTANCES; ++i) {
         if (dcpl_slots[i].key == state) {
-            memset(dcpl_slots[i].x_prev, 0, sizeof(dcpl_slots[i].x_prev));
-            memset(dcpl_slots[i].y_prev, 0, sizeof(dcpl_slots[i].y_prev));
+            memset(dcpl_slots[i].prev, 0, sizeof(dcpl_slots[i].prev));
             break;
         }
     }
@@ -1614,45 +1620,54 @@ int dc_phase_linearizer_reset(void *state) {
     return 0;
 }
 
+static int32_t dcpl_clamp(double y) {
+    if (y < DCPL_CLAMP_MIN) y = DCPL_CLAMP_MIN;
+    else if (y > DCPL_CLAMP_MAX) y = DCPL_CLAMP_MAX;
+    return (int32_t)y;
+}
+
 int dc_phase_linearizer_proc_CortexA7_ASM(void *state, const int32_t *in, int32_t *out, int frames) {
     const float *c;
-    double a1[3], b0[3], b1[3];
-    double x_prev[2][3], y_prev[2][3];
+    double a10, b00, b10, a11, b01, b11, a12, b02, b12;
+    double prev[2][4];
+    double l0, l1, l2, l3, r0, r1, r2, r3;
     dcpl_stereo_slot_t *slot;
-    int f, ch;
+    int f;
 
     if (frames <= 0 || !state || !in || !out) return 1;
 
     c = (const float *)state;
-    a1[0] = (double)c[0]; b0[0] = (double)c[1]; b1[0] = (double)c[2];
-    a1[1] = (double)c[3]; b0[1] = (double)c[4]; b1[1] = (double)c[5];
-    a1[2] = (double)c[6]; b0[2] = (double)c[7]; b1[2] = (double)c[8];
+    a10 = (double)c[0]; b00 = (double)c[1]; b10 = (double)c[2];
+    a11 = (double)c[3]; b01 = (double)c[4]; b11 = (double)c[5];
+    a12 = (double)c[6]; b02 = (double)c[7]; b12 = (double)c[8];
 
     dcpl_acquire();
     slot = dcpl_find_or_alloc_locked(state);
-    memcpy(x_prev, slot->x_prev, sizeof(x_prev));
-    memcpy(y_prev, slot->y_prev, sizeof(y_prev));
+    memcpy(prev, slot->prev, sizeof(prev));
     dcpl_release();
+    l0 = prev[0][0]; l1 = prev[0][1]; l2 = prev[0][2]; l3 = prev[0][3];
+    r0 = prev[1][0]; r1 = prev[1][1]; r2 = prev[1][2]; r3 = prev[1][3];
 
+    /* State stays in registers, and L/R alternate to hide VFP latency. */
     for (f = 0; f < frames; ++f) {
-        for (ch = 0; ch < 2; ++ch) {
-            double x0 = (double)in[f * 2 + ch];
-            double y0 = b0[0] * x0 + b1[0] * x_prev[ch][0] - a1[0] * y_prev[ch][0];
-            double y1 = b0[1] * y0 + b1[1] * x_prev[ch][1] - a1[1] * y_prev[ch][1];
-            double y2 = b0[2] * y1 + b1[2] * x_prev[ch][2] - a1[2] * y_prev[ch][2];
-            x_prev[ch][0] = x0; y_prev[ch][0] = y0;
-            x_prev[ch][1] = y0; y_prev[ch][1] = y1;
-            x_prev[ch][2] = y1; y_prev[ch][2] = y2;
-            if (y2 < DCPL_CLAMP_MIN) y2 = DCPL_CLAMP_MIN;
-            else if (y2 > DCPL_CLAMP_MAX) y2 = DCPL_CLAMP_MAX;
-            out[f * 2 + ch] = (int32_t)y2;
-        }
+        double xl = (double)in[f * 2], xr = (double)in[f * 2 + 1];
+        double yl0 = b00 * xl + b10 * l0 - a10 * l1;
+        double yr0 = b00 * xr + b10 * r0 - a10 * r1;
+        double yl1 = b01 * yl0 + b11 * l1 - a11 * l2;
+        double yr1 = b01 * yr0 + b11 * r1 - a11 * r2;
+        double yl2 = b02 * yl1 + b12 * l2 - a12 * l3;
+        double yr2 = b02 * yr1 + b12 * r2 - a12 * r3;
+        l0 = xl; l1 = yl0; l2 = yl1; l3 = yl2;
+        r0 = xr; r1 = yr0; r2 = yr1; r3 = yr2;
+        out[f * 2] = dcpl_clamp(yl2);
+        out[f * 2 + 1] = dcpl_clamp(yr2);
     }
 
+    prev[0][0] = l0; prev[0][1] = l1; prev[0][2] = l2; prev[0][3] = l3;
+    prev[1][0] = r0; prev[1][1] = r1; prev[1][2] = r2; prev[1][3] = r3;
     dcpl_acquire();
     slot = dcpl_find_or_alloc_locked(state);
-    memcpy(slot->x_prev, x_prev, sizeof(x_prev));
-    memcpy(slot->y_prev, y_prev, sizeof(y_prev));
+    memcpy(slot->prev, prev, sizeof(prev));
     dcpl_release();
     return 0;
 }

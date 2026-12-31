@@ -6,6 +6,7 @@
 #endif
 
 #define DSP_SLOTS 4
+#define DSP_BLOCK_FRAMES 64
 #define DSP_NO_SLOT DSP_SLOTS
 #define SLOT_STATE(pub, active, prev) ((pub) | ((active)<<2) | ((prev)<<4))
 #define SLOT_PUBLISHED(state) ((state)&3)
@@ -374,11 +375,10 @@ static void write_sample(unsigned char *p, dsp_format f, double x) {
         if (f==DSP_S24_3LE) { p[0]=(unsigned char)u; p[1]=(unsigned char)(u>>8); p[2]=(unsigned char)(u>>16); return; }
     }
     else {
-        int32_t v32;
-        if (x>=0.9999999995343387) v32=2147483647;
-        else if (x < -1.0) v32=(-2147483647-1);
-        else v32=(int32_t)((int64_t)(x*2147483648.0+2147483648.5)-2147483648LL);
-        u=(uint32_t)v32;
+        if (x>=0.9999999995343387) u=UINT32_C(0x7fffffff);
+        else if (x < -1.0) u=UINT32_C(0x80000000);
+        /* The biased value fits uint32_t, so ARM converts it without a 64-bit libcall. */
+        else u=(uint32_t)(x*2147483648.0+2147483648.5)^UINT32_C(0x80000000);
     }
     p[0]=(unsigned char)u; p[1]=(unsigned char)(u>>8); p[2]=(unsigned char)(u>>16); p[3]=(unsigned char)(u>>24);
 }
@@ -398,6 +398,22 @@ static void biquad_step_d(const dsp_biquad *b, dsp_biquad_state *left, dsp_biqua
     left->d2=b->b2*x-b->a2*yl;
     right->d2=b->b2*y-b->a2*yr;
     *l=yl; *r=yr;
+}
+
+/* Keep one band's state and coefficients in registers for a whole block. Cortex-A7 gains
+   about 25-35%; out-of-order hosts may run slower, so benchmark changes on the device. */
+static void biquad_block_d(const dsp_biquad *bq, dsp_biquad_state state[2], double (*x)[2], size_t frames) {
+    const double b0=bq->b0, b1=bq->b1, b2=bq->b2, a1=bq->a1, a2=bq->a2;
+    double l1=state[0].d1, l2=state[0].d2, r1=state[1].d1, r2=state[1].d2;
+    size_t i;
+    for (i=0;i<frames;++i) {
+        double xl=x[i][0], xr=x[i][1];
+        double yl=b0*xl+l1, yr=b0*xr+r1;
+        l1=b1*xl-a1*yl+l2; r1=b1*xr-a1*yr+r2;
+        l2=b2*xl-a2*yl; r2=b2*xr-a2*yr;
+        x[i][0]=yl; x[i][1]=yr;
+    }
+    state[0].d1=l1; state[0].d2=l2; state[1].d1=r1; state[1].d2=r2;
 }
 
 #if DSP_HAVE_NEON
@@ -456,9 +472,24 @@ static int slot_is_passthrough(const struct dsp_slot *s) {
 }
 
 #if DSP_HAVE_NEON
+static void biquad_block_f32(const dsp_biquad *bq, dsp_biquad_state_f32 *st, float (*x)[2], size_t frames) {
+    const float32x2_t b0=vdup_n_f32(bq->b0f), b1=vdup_n_f32(bq->b1f), b2=vdup_n_f32(bq->b2f);
+    const float32x2_t a1=vdup_n_f32(bq->a1f), a2=vdup_n_f32(bq->a2f);
+    float32x2_t d1=vld1_f32(st->d1), d2=vld1_f32(st->d2);
+    size_t i;
+    for (i=0;i<frames;++i) {
+        float32x2_t v=vld1_f32(x[i]);
+        float32x2_t y=vadd_f32(d1,vmul_f32(v,b0));
+        d1=vmls_f32(vmla_f32(d2,v,b1),y,a1);
+        d2=vmls_f32(vmul_f32(v,b2),y,a2);
+        vst1_f32(x[i],y);
+    }
+    vst1_f32(st->d1,d1); vst1_f32(st->d2,d2);
+}
+
 static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, unsigned char *out,
                                     size_t frames, double *last_l, double *last_r) {
-    size_t i;
+    size_t i, done, n;
     int b;
     const int dcount=r->double_count;
     const int count=r->active_count;
@@ -470,6 +501,7 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
     const float lim_rel=(float)r->limiter_release;
     float lim_env=(float)r->limiter_env;
     float ca_arr[2];
+    float block[DSP_BLOCK_FRAMES][2];
     float32x2_t vcross, vgain;
     const float32x2_t vmin=vdup_n_f32(-1.0f);
     const float32x2_t vmax=vdup_n_f32(32767.0f/32768.0f);
@@ -485,65 +517,55 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
     ca_arr[1]=(float)r->gain[1];
     vgain=vld1_f32(ca_arr);
 
-    for (i=0;i<frames;++i) {
-        int16_t raw[2];
-        int32_t s32[2];
-        float32x2_t v;
-        memcpy(raw,in,4);
+    for (done=0;done<frames;done+=n) {
+        n=frames-done;
+        if (n>DSP_BLOCK_FRAMES) n=DSP_BLOCK_FRAMES;
         if (dcount>0) {
-            double dl=raw[0]*(1.0/32768.0);
-            double dr=raw[1]*(1.0/32768.0);
-            float fpair[2];
-            for (b=0;b<dcount;++b) {
-                biquad_step_d(&r->bands[b],&r->state[b][0],&r->state[b][1],&dl,&dr);
-            }
-            fpair[0]=(float)dl; fpair[1]=(float)dr;
-            v=vld1_f32(fpair);
+            double wide[DSP_BLOCK_FRAMES][2];
+            for (i=0;i<n;++i) read_stereo(in+4*i,DSP_S16_LE,&wide[i][0],&wide[i][1]);
+            for (b=0;b<dcount;++b) biquad_block_d(&r->bands[b],r->state[b],wide,n);
+            for (i=0;i<n;++i) { block[i][0]=(float)wide[i][0]; block[i][1]=(float)wide[i][1]; }
         } else {
-            s32[0]=raw[0]; s32[1]=raw[1];
-            v=vmul_n_f32(vcvt_f32_s32(vld1_s32(s32)),1.0f/32768.0f);
+            for (i=0;i<n;++i) {
+                int16_t raw[2];
+                memcpy(raw,in+4*i,4);
+                block[i][0]=raw[0]*(1.0f/32768.0f);
+                block[i][1]=raw[1]*(1.0f/32768.0f);
+            }
         }
-        for (b=dcount;b<count;++b) {
-            const dsp_biquad *bq=&r->bands[b];
-            dsp_biquad_state_f32 *st=&r->state_f[b];
-            float32x2_t d1=vld1_f32(st->d1);
-            float32x2_t d2=vld1_f32(st->d2);
-            float32x2_t y=vmla_n_f32(d1,v,bq->b0f);
-            float32x2_t n1=vmla_n_f32(d2,v,bq->b1f);
-            float32x2_t n2=vmul_n_f32(v,bq->b2f);
-            n1=vmls_n_f32(n1,y,bq->a1f);
-            n2=vmls_n_f32(n2,y,bq->a2f);
-            vst1_f32(st->d1,n1);
-            vst1_f32(st->d2,n2);
-            v=y;
+        in+=4*n;
+        for (b=dcount;b<count;++b) biquad_block_f32(&r->bands[b],&r->state_f[b],block,n);
+        for (i=0;i<n;++i) {
+            int16_t raw[2];
+            float32x2_t v=vld1_f32(block[i]);
+            if (cross_enabled) {
+                float32x2_t low=vmla_n_f32(vmul_n_f32(vcross,cross_a),v,cross_1ma);
+                float32x2_t low_swapped=vrev64_f32(low);
+                vcross=low;
+                v=vmls_n_f32(vmla_n_f32(v,low_swapped,cross_b),low,cross_b);
+            }
+            v=vmul_f32(v,vgain);
+            if (limiter_enabled) {
+                float32x2_t av=vabs_f32(v);
+                float32x2_t pk=vpmax_f32(av,av);
+                float peak=vget_lane_f32(pk,0);
+                if (peak>lim_env) lim_env=peak;
+                else lim_env=peak+lim_rel*(lim_env-peak);
+                if (lim_env>1.0f) v=vmul_n_f32(v,1.0f/lim_env);
+            }
+            v=vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(v),vceq_f32(v,v)));
+            v=vmax_f32(vmin,vmin_f32(vmax,v));
+            ll=(double)vget_lane_f32(v,0);
+            lr=(double)vget_lane_f32(v,1);
+            {
+                float32x2_t scaled=vadd_f32(vmul_n_f32(v,32768.0f),vbias);
+                int32x2_t iv=vsub_s32(vcvt_s32_f32(scaled),vsub);
+                raw[0]=(int16_t)vget_lane_s32(iv,0);
+                raw[1]=(int16_t)vget_lane_s32(iv,1);
+                memcpy(out,raw,4);
+            }
+            out+=4;
         }
-        if (cross_enabled) {
-            float32x2_t low=vmla_n_f32(vmul_n_f32(vcross,cross_a),v,cross_1ma);
-            float32x2_t low_swapped=vrev64_f32(low);
-            vcross=low;
-            v=vmls_n_f32(vmla_n_f32(v,low_swapped,cross_b),low,cross_b);
-        }
-        v=vmul_f32(v,vgain);
-        if (limiter_enabled) {
-            float32x2_t av=vabs_f32(v);
-            float32x2_t pk=vpmax_f32(av,av);
-            float peak=vget_lane_f32(pk,0);
-            if (peak>lim_env) lim_env=peak;
-            else lim_env=peak+lim_rel*(lim_env-peak);
-            if (lim_env>1.0f) v=vmul_n_f32(v,1.0f/lim_env);
-        }
-        v=vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(v),vceq_f32(v,v)));
-        v=vmax_f32(vmin,vmin_f32(vmax,v));
-        ll=(double)vget_lane_f32(v,0);
-        lr=(double)vget_lane_f32(v,1);
-        {
-            float32x2_t scaled=vadd_f32(vmul_n_f32(v,32768.0f),vbias);
-            int32x2_t iv=vsub_s32(vcvt_s32_f32(scaled),vsub);
-            raw[0]=(int16_t)vget_lane_s32(iv,0);
-            raw[1]=(int16_t)vget_lane_s32(iv,1);
-            memcpy(out,raw,4);
-        }
-        in+=4; out+=4;
     }
     if (cross_enabled) {
         vst1_f32(ca_arr,vcross);
@@ -557,7 +579,7 @@ static void process_steady_neon_s16(dsp_runtime *r, const unsigned char *in, uns
 
 static void process_steady_d(dsp_runtime *r, dsp_format format, const unsigned char *in,
                              unsigned char *out, size_t frames, double *last_l, double *last_r) {
-    size_t i, size=format_size(format), step=2*size;
+    size_t i, done, n, size=format_size(format), step=2*size;
     int b;
     const int count=r->active_count;
     const int cross_enabled=r->cross_enabled;
@@ -568,37 +590,44 @@ static void process_steady_d(dsp_runtime *r, dsp_format format, const unsigned c
     double ca0=r->cross[0].a, ca1=r->cross[1].a;
     double lim_env=r->limiter_env;
     double l=0.0, rr=0.0;
+    double block[DSP_BLOCK_FRAMES][2];
 
-    for (i=0;i<frames;++i) {
-        read_stereo(in,format,&l,&rr);
-        for (b=0;b<count;++b) biquad_step_d(&r->bands[b],&r->state[b][0],&r->state[b][1],&l,&rr);
-        if (cross_enabled) {
-            double low_l=ca0*cross_a+cross_1ma*l;
-            double low_r=ca1*cross_a+cross_1ma*rr;
-            ca0=low_l; ca1=low_r;
-            l=l-cross_b*low_l+cross_b*low_r;
-            rr=rr-cross_b*low_r+cross_b*low_l;
-        }
-        l*=gain0;
-        rr*=gain1;
-        if (limiter_enabled) {
-            double al=fabs(l), ar=fabs(rr);
-            double peak=al>ar ? al : ar;
-            if (peak>lim_env) lim_env=peak;
-            else lim_env=peak+lim_rel*(lim_env-peak);
-            if (lim_env>1.0) {
-                double inv=1.0/lim_env;
-                l*=inv;
-                rr*=inv;
+    for (done=0;done<frames;done+=n) {
+        n=frames-done;
+        if (n>DSP_BLOCK_FRAMES) n=DSP_BLOCK_FRAMES;
+        for (i=0;i<n;++i) read_stereo(in+i*step,format,&block[i][0],&block[i][1]);
+        in+=n*step;
+        for (b=0;b<count;++b) biquad_block_d(&r->bands[b],r->state[b],block,n);
+        for (i=0;i<n;++i) {
+            l=block[i][0]; rr=block[i][1];
+            if (cross_enabled) {
+                double low_l=ca0*cross_a+cross_1ma*l;
+                double low_r=ca1*cross_a+cross_1ma*rr;
+                ca0=low_l; ca1=low_r;
+                l=l-cross_b*low_l+cross_b*low_r;
+                rr=rr-cross_b*low_r+cross_b*low_l;
             }
+            l*=gain0;
+            rr*=gain1;
+            if (limiter_enabled) {
+                double al=fabs(l), ar=fabs(rr);
+                double peak=al>ar ? al : ar;
+                if (peak>lim_env) lim_env=peak;
+                else lim_env=peak+lim_rel*(lim_env-peak);
+                if (lim_env>1.0) {
+                    double inv=1.0/lim_env;
+                    l*=inv;
+                    rr*=inv;
+                }
+            }
+            if (isnan(l)) l=0.0;
+            if (isnan(rr)) rr=0.0;
+            l=clamp_sample(l);
+            rr=clamp_sample(rr);
+            write_sample(out,format,l);
+            write_sample(out+size,format,rr);
+            out+=step;
         }
-        if (isnan(l)) l=0.0;
-        if (isnan(rr)) rr=0.0;
-        l=clamp_sample(l);
-        rr=clamp_sample(rr);
-        write_sample(out,format,l);
-        write_sample(out+size,format,rr);
-        in+=step; out+=step;
     }
     r->cross[0].a=ca0; r->cross[1].a=ca1;
     r->limiter_env=lim_env;

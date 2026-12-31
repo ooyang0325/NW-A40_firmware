@@ -1312,6 +1312,50 @@ static int srconv_split_phase(void)
     return 0;
 }
 
+/* Output must not depend on how the caller splits the stream. */
+static int chunk_invariance(void) {
+    enum { CHUNK_FRAMES=1500 };
+    static const size_t chunks[]={1,63,64,65,7,128,129,2};
+    static unsigned char in[CHUNK_FRAMES*8], whole[CHUNK_FRAMES*8], split[CHUNK_FRAMES*8];
+    static const double sony[DSP_SONY_EQ10_BANDS]={3,-2,0,1,0,4,0,-5,2,1};
+    dsp_config c;
+    unsigned int seed=1;
+    size_t i;
+    int f, k;
+    dsp_config_init(&c);
+    c.eq.count=4; c.crossfeed.preset=DSP_CROSS_DEFAULT; c.balance=1.5; c.manual_preamp_db=6;
+    for (k=0;k<c.eq.count;++k) {
+        c.eq.filters[k].frequency=100.0*(k+1)*(k+1);
+        c.eq.filters[k].gain_db=k%2 ? -4 : 5;
+    }
+    for (f=DSP_S16_LE;f<=DSP_S24_LE;++f) {
+        size_t step=2*(size_t)(f==DSP_S16_LE ? 2 : (f==DSP_S24_3LE ? 3 : 4)), done=0;
+        dsp_engine *a=dsp_create(RATE), *b=dsp_create(RATE);
+        CHECK(a && b);
+        CHECK(dsp_set_config(a,&c)==DSP_OK && dsp_set_config(b,&c)==DSP_OK);
+        CHECK(dsp_set_sony_eq10(a,1,sony)==DSP_OK && dsp_set_sony_eq10(b,1,sony)==DSP_OK);
+        for (i=0;i<sizeof(in);++i) { seed=seed*1103515245u+12345u; in[i]=(unsigned char)(seed>>16); }
+        if (f==DSP_FLOAT_LE)
+            for (i=0;i<sizeof(in)/4;++i) {
+                float v=(float)in[4*i]/128.0f-1.0f;
+                memcpy(in+4*i,&v,4);
+            }
+        /* The first pass includes the 50 ms fade; the second is entirely steady. */
+        for (k=0;k<3;++k) {
+            CHECK(dsp_process(a,(dsp_format)f,in,whole,CHUNK_FRAMES)==DSP_OK);
+            for (done=0,i=0;done<CHUNK_FRAMES;++i) {
+                size_t n=chunks[i%(sizeof(chunks)/sizeof(*chunks))];
+                if (n>CHUNK_FRAMES-done) n=CHUNK_FRAMES-done;
+                CHECK(dsp_process(b,(dsp_format)f,in+done*step,split+done*step,n)==DSP_OK);
+                done+=n;
+            }
+            CHECK(memcmp(whole,split,CHUNK_FRAMES*step)==0);
+        }
+        dsp_destroy(a); dsp_destroy(b);
+    }
+    return 0;
+}
+
 static double bench_now_ms(void)
 {
 #ifdef CLOCK_MONOTONIC
@@ -1499,6 +1543,7 @@ int main(void) {
     if (!result) result=limiter_transparency_and_clamp();
     if (!result) result=shelf_high_q();
     if (!result) result=peq16_bs2b_limiter_stress();
+    if (!result) result=chunk_invariance();
     if (!result) result=srconv_equivalence();
     if (!result) result=srconv_split_phase();
     if (!result) result=chain_json();
