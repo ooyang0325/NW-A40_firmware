@@ -43,7 +43,7 @@ SLOTS = (
          "c102f0455511d7848ff98376a5ee5520cc244e4372cf3f7f8a713f27226a23c1", True),
     Slot("DcPhaseLinearizer.qml", 0x671A91, 1969,
          "3f243690443c3963f4ca9eccc7a0e9c2affd466efbc5ead7a9d6231f3499bf54",
-         "42dd5cf1e16344f4b924aad3ca2b3717ec7e5a460a61c6a2b058b333f1f8b544", True),
+         "1b71eeafdf48329b8552bc80ce0805965d89f1f589c42a2a3a80ed7d7fb72059", True),
     # Refuse v2.30's shell-wide loaders even if the other slots look pristine.
     Slot("PlayerWindow.qml", 0x5E3108, 2357,
          "31d8d549dcff2c47826d86509cf6945fc97b99639794f7d461ecbad6ea0bb32b",
@@ -215,21 +215,29 @@ def inject(source, name):
             "        property int fade_duration: 100\n",
             "        property int fade_duration: 100\n"
             "        property int ci: -1\n"
-            "        property var cn: [\"Type C LOW\",\"Type C STANDARD\",\"Type C HIGH\"]\n"
-            "        function cl(s){var o=[],i;if(s)for(i=0;i<s.length;++i)o.push(s[i]);"
-            "for(i=0;i<3;++i)o.push({item_id:\"\"+(6+i),label:cn[i],isChecked:ci===6+i});return o}\n",
+            "        function tl(i){return i<6?qsTr(\"02009\"+(3+i)):qsTr(\"02009\"+i).replace(\"B\",\"C\")}\n"
+            "        function sy(){var cur=ci>=6?tl(ci):base.dc_phase_linearizer_type_name;cl.clear();"
+            "for(var i=0;i<9;++i){var s=tl(i);cl.append({item_id:\"\"+i,label:s,isChecked:s===cur})}}\n",
+        )
+        text = replace_once(
+            text,
+            "    onUsb_connectChanged: {\n",
+            "    ListModel{id:cl}\n"
+            "    Component.onCompleted:p.sy()\n"
+            "    onDc_phase_linearizer_type_nameChanged:p.sy()\n"
+            "    onUsb_connectChanged: {\n",
         )
         text = replace_once(
             text,
             "        listData: dc_phase_linearizer_type_list\n"
             "        currentText: base.dc_phase_linearizer_type_name\n",
-            "        listData: p.cl(dc_phase_linearizer_type_list)\n"
-            "        currentText: p.ci>=6?p.cn[p.ci-6]:(base.dc_phase_linearizer_type_name||\"Type C\")\n",
+            "        listData: cl\n"
+            "        currentText: p.ci>=6?p.tl(p.ci):(base.dc_phase_linearizer_type_name||p.tl(6).replace(\" LOW\",\"\"))\n",
         )
         text = replace_once(
             text,
             "        onSelected: dcPhaseLinearizerTypeNameChange((parseInt)(item_id))\n",
-            "        onSelected: {var i=parseInt(item_id);p.ci=i>=6&&i<=8?i:-1;dcPhaseLinearizerTypeNameChange(i)}\n",
+            "        onSelected: {var i=parseInt(item_id);p.ci=i>=6&&i<=8?i:-1;dcPhaseLinearizerTypeNameChange(i);p.sy()}\n",
         )
         prefix, body = text.split("\nimport ", 1)
         body = re.sub(r"/\*.*?\*/", "", body, flags=re.DOTALL)

@@ -538,9 +538,8 @@ class TestDspUiPatcher(unittest.TestCase):
                     self.assertIn(b"y: (main_separator.y - height) / 2; clip: true", qml)
                     self.assertIn(b"onLoaded: item.shortcut = true", qml)
                 elif slot.name == "DcPhaseLinearizer.qml":
-                    self.assertIn(b"Type C LOW", qml)
-                    self.assertIn(b"Type C STANDARD", qml)
-                    self.assertIn(b"Type C HIGH", qml)
+                    self.assertIn(b"ListModel{id:cl}", qml)
+                    self.assertIn(b'replace("B","C")', qml)
                 else:
                     self.assertEqual(slot.name, "SoundEnhancementSetting.qml")
                     self.assertEqual(qml.count(b"CustomDspSettingsEntry.qml"), 1)
